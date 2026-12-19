@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14181c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Tank Party Controller</title>
+<style>
+:root{
+  --bg:#14181c; --panel:#1f252b; --line:#323a42; --fg:#eef1f3; --dim:#8d99a4;
+  --me:#e0483a; --danger:#ff5a4e; --ok:#4cd08a;
+  --display:"Arial Black","Segoe UI Black",Impact,system-ui,sans-serif;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;overscroll-behavior:none;touch-action:none}
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;
+  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+[hidden]{display:none!important}
+h1{font-family:var(--display);font-size:28px;letter-spacing:.02em;margin:0;line-height:1}
+.muted{color:var(--dim)}
+
+/* Join */
+#join{align-items:center;justify-content:center;gap:18px;text-align:center}
+#join form{display:flex;flex-direction:column;gap:12px;width:min(340px,100%)}
+input#room{font:800 22px var(--display);letter-spacing:.2em;text-transform:uppercase;padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--fg);text-align:center;-webkit-user-select:text;user-select:text}
+input#room:focus{outline:none;border-color:var(--fg)}
+input#name{font:600 20px var(--body);padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--fg);text-align:center;-webkit-user-select:text;user-select:text}
+input#name:focus{outline:none;border-color:var(--fg)}
+.btn{font:800 18px var(--body);letter-spacing:.04em;text-transform:uppercase;padding:16px 20px;border-radius:12px;border:0;background:var(--fg);color:var(--bg);touch-action:manipulation}
+.btn:active{transform:scale(.98)}
+.btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--line)}
+#joinStatus{min-height:1.3em;font-size:14px}
+
+/* Pad */
+#pad{gap:8px}
+.bar{display:flex;align-items:center;gap:12px;min-height:44px}
+.chip{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;min-width:0}
+.chip i{width:18px;height:18px;border-radius:5px;background:var(--me);flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hp{flex:1;height:12px;border-radius:6px;background:var(--panel);overflow:hidden;min-width:60px;border:1px solid var(--line)}
+.hp b{display:block;height:100%;width:100%;background:var(--me);transition:width .15s}
+.stat{font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;white-space:nowrap}
+.stat em{font-style:normal;color:var(--dim);font-weight:600;margin-left:3px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+#ping{font-size:12px;color:var(--dim);min-width:46px;text-align:right}
+#ping.bad{color:var(--danger)}
+#status{text-align:center;font-weight:700;font-size:15px;min-height:22px;color:var(--dim)}
+#status.big{font-family:var(--display);font-size:22px;color:var(--fg)}
+.controls{flex:1;display:flex;gap:10px;min-height:0;position:relative}
+.zone{flex:1;position:relative;border-radius:22px;background:
+  radial-gradient(circle at 50% 50%,rgba(255,255,255,.04),transparent 60%),var(--panel);border:1px solid var(--line);overflow:hidden}
+.zone .hint{position:absolute;inset:auto 0 12px;text-align:center;font-size:12px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+.zone .base{position:absolute;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(0,0,0,.18);left:50%;top:50%;pointer-events:none;transition:border-color .1s,background-color .1s}
+.zone .base svg{position:absolute;inset:-9px;width:calc(100% + 18px);height:calc(100% + 18px);transform:rotate(-90deg)}
+.zone .knob{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:var(--me);left:50%;top:50%;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2)}
+.zone .knob.aim{background:var(--fg);box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 5px var(--me)}
+#aimZone .base{border-style:dashed;border-color:rgba(255,255,255,.35)}
+#aimZone.hot .base{border-style:solid;border-color:var(--danger);background:rgba(255,90,78,.14)}
+#aimZone.hot .knob{background:var(--danger)}
+.dead .controls{opacity:.35}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:rgba(20,24,28,.88);border-radius:22px;padding:16px}
+#overlay p{margin:0}
+#overlay{overflow:auto}
+.pick{display:flex;flex-direction:column;gap:8px;width:min(620px,100%)}
+.pick .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-align:left}
+.pick .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.pick .grid.r{grid-template-columns:repeat(4,1fr)}
+.pick .opt{font:700 14px var(--body);padding:10px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation}
+.pick .opt.on{border-color:var(--me);background:color-mix(in srgb,var(--me) 25%,var(--panel))}
+.pick .acts{display:flex;gap:8px;justify-content:flex-end}
+.pick .btn{padding:11px 18px;font-size:15px}
+.btn:disabled{opacity:.35}
+#rankBig{font:900 64px/1 var(--display)}
+#fsBtn{font-size:12px;padding:8px 10px}
+@media (orientation:portrait){
+  .controls{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<section id="join" class="screen">
+  <h1>Tank Party</h1>
+  <p class="muted" style="margin:0">Your phone is the controller.</p>
+  <form id="joinForm" autocomplete="off">
+    <input id="room" maxlength="8" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" hidden>
+    <input id="name" maxlength="12" placeholder="Your name" enterkeyhint="go" required>
+    <button class="btn" type="submit">Join game</button>
+  </form>
+  <div id="joinStatus" class="muted"></div>
+</section>
+
+<section id="pad" class="screen" hidden>
+  <div class="bar">
+    <div class="chip"><i id="swatch"></i><span id="myName">Player</span></div>
+    <div class="hp"><b id="hpFill"></b></div>
+    <div class="stat"><span id="kills">0</span><em>kills</em></div>
+    <div id="ping">-- ms</div>
+    <button id="fsBtn" class="btn ghost" type="button">Full screen</button>
+  </div>
+  <div id="status">Connecting...</div>
+  <div class="controls">
+    <div id="stickZone" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Drive</div></div>
+    <div id="aimZone" class="zone">
+      <div class="base">
+        <svg viewBox="0 0 100 100"><circle id="ring" cx="50" cy="50" r="47" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="296" stroke-dashoffset="296"/></svg>
+      </div>
+      <div class="knob aim"></div>
+      <div class="hint">Aim · push past the ring to fire</div>
+    </div>
+    <div id="overlay" hidden></div>
+  </div>
+</section>
+
+<script src="vendor/peerjs.min.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
+};
+let myId = store.get('tp_id');
+if (!myId) { myId = Math.random().toString(36).slice(2, 12); store.set('tp_id', myId); }
+$('#name').value = store.get('tp_name') || '';
+
+let ws = null, wantOpen = false, retry = 0, myName = '';
+let state = { phase:'lobby', alive:false, chargeTime:1.15 };
+const input = { x:0, y:0, ax:0, ay:0, f:0 };
+let lastSent = '', lastSendAt = 0, sendTimer = 0;
+
+// ---------- Networking ----------
+// Local mode (node server.js): WebSocket relay. Online mode (Vercel): WebRTC straight to the big screen.
+const PEER_PREFIX = 'tankparty-v1-';
+let mode = null, room = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const modeReady = (async () => {
+  try {
+    const r = await fetch('/info', { cache: 'no-store' });
+    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { mode = 'local'; return; }
+  } catch (e) {}
+  mode = 'peer';
+  if (!room) $('#room').hidden = false, $('#room').required = true;
+})();
+
+function onLinkOpen(){ retry = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName })); }
+function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
+
+function connectWs(){
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  ws = new WebSocket(`${proto}://${location.host}/ws?role=pad&id=${myId}`);
+  ws.onopen = onLinkOpen;
+  ws.onmessage = e => onMessage(e.data);
+  ws.onclose = () => {
+    if (!wantOpen) return;
+    setStatus('Reconnecting...', false);
+    setTimeout(connectWs, Math.min(2000, 300 + retry++ * 300));
+  };
+  ws.onerror = () => {};
+}
+
+let peer = null, conn = null, dialTimer = 0, openTimer = 0;
+function connectPeer(){
+  if (!window.Peer) { setStatus('Could not load the connection library. Check your internet and reload.', false); return; }
+  if (peer && !peer.destroyed) { if (peer.open) dial(); return; }
+  setStatus(`Joining room ${room}...`, false);
+  peer = new Peer({ debug: 1 });
+  peer.on('open', dial);
+  peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
+  peer.on('error', err => {
+    if (err.type === 'peer-unavailable') { setStatus(`Room ${room} isn't open. Check the code on the big screen.`, false); redial(); }
+    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { setStatus('Connection problem. Retrying...', false); redial(); }
+  });
+}
+function dial(){
+  const c = peer.connect(PEER_PREFIX + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
+  conn = c;
+  clearTimeout(openTimer);
+  openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus('Still connecting. Make sure you are on the same Wi-Fi as the screen.', false); try { c.close(); } catch (e) {} redial(); } }, 12000);
+  c.on('open', () => { if (conn !== c) return; clearTimeout(openTimer); onLinkOpen(); });
+  c.on('data', d => onMessage(typeof d === 'string' ? d : String(d)));
+  c.on('close', () => { if (conn === c && wantOpen) { setStatus('Reconnecting...', false); redial(); } });
+  c.on('error', () => { if (conn === c) redial(); });
+}
+function redial(){
+  if (dialTimer) return;
+  dialTimer = setTimeout(() => { dialTimer = 0; if (peer && !peer.destroyed && peer.open) dial(); else { if (peer) try { peer.destroy(); } catch (e) {} peer = null; connectPeer(); } }, Math.min(4000, 800 + retry++ * 600));
+}
+function raw(s){
+  if (mode === 'local') { if (ws && ws.readyState === 1) ws.send(s); }
+  else if (conn && conn.open) { try { conn.send(s); } catch (e) {} }
+}
+
+// Inputs go out immediately on change (at most ~120/s), plus a keepalive.
+function pushInput(force){
+  const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f}`;
+  const now = performance.now();
+  if (!force && s === lastSent) return;
+  if (!force && now - lastSendAt < 8) { clearTimeout(sendTimer); sendTimer = setTimeout(() => pushInput(true), 8); return; }
+  lastSent = s; lastSendAt = now; raw(s);
+}
+setInterval(() => pushInput(true), 250);
+setInterval(() => raw(`p,${performance.now().toFixed(1)}`), 1000);
+
+function onMessage(data){
+  let m; try { m = JSON.parse(data); } catch(e){ return; }
+  if (m.t === 'p') {
+    const rtt = Math.round(performance.now() - m.ts);
+    const el = $('#ping'); el.textContent = rtt + ' ms'; el.classList.toggle('bad', rtt > 80);
+  } else if (m.t === 'nohost') {
+    setStatus('Open the game on the big screen.', false);
+  } else if (m.t === 'full') {
+    setStatus('The game is full (6 players).', false);
+  } else if (m.t === 's') {
+    Object.assign(state, m); render();
+  } else if (m.t === 'buzz') {
+    buzz(m.ms || 40);
+  } else if (m.t === 'hello?') {
+    raw(JSON.stringify({ t:'hello', name: myName }));
+  }
+}
+
+// ---------- UI ----------
+function setStatus(text, big){ const el = $('#status'); el.textContent = text; el.classList.toggle('big', !!big); }
+function render(){
+  const s = state;
+  document.documentElement.style.setProperty('--me', s.color || '#e0483a');
+  $('#myName').textContent = s.name || myName;
+  $('#hpFill').style.width = Math.max(0, Math.round((s.hp ?? 1) * 100)) + '%';
+  $('#kills').textContent = s.kills ?? 0;
+  $('#pad').classList.toggle('dead', s.phase === 'play' && !s.alive);
+  const ov = $('#overlay');
+  ov.hidden = true; ov.innerHTML = '';
+  if (s.setup && (s.phase === 'lobby' || s.phase === 'over')) {
+    setStatus(s.vip ? 'Set up the session' : 'Picking a map...', false);
+    if (!s.vip) { showOverlay(`<p class="muted">The first player is choosing the map and rounds.</p>`, false); return; }
+    ov.hidden = false;
+    ov.innerHTML = `<div class="pick"><div class="muted lbl">Map</div><div class="grid">${s.setup.maps.map(([k, n]) =>
+      `<button type="button" class="opt${s.setup.map === k ? ' on' : ''}" data-map="${k}">${esc(n)}</button>`).join('')}</div>
+      <div class="muted lbl">Rounds</div><div class="grid r">${[3, 5, 7, 10].map(r =>
+      `<button type="button" class="opt${s.setup.rounds === r ? ' on' : ''}" data-r="${r}">${r}</button>`).join('')}</div>
+      <div class="acts"><button type="button" class="btn ghost" data-act="back">Back</button>
+      <button type="button" class="btn" data-act="go" ${s.setup.map && s.setup.rounds ? '' : 'disabled'}>Start</button></div></div>`;
+    return;
+  }
+  if (s.phase === 'lobby') {
+    setStatus(s.count > 1 ? `${s.count} players in. Waiting for start.` : 'Waiting for more players...', false);
+    showOverlay(`<p class="muted">You're in as</p><h1 style="color:var(--me)">${esc(s.name)}</h1>
+      <p class="muted">Look for your color on the big screen.</p>`, s.vip);
+  } else if (s.phase === 'intro') {
+    setStatus(`Round ${s.round} of ${s.rounds}. Get ready!`, true);
+  } else if (s.phase === 'play') {
+    setStatus(s.alive ? `Round ${s.round} of ${s.rounds}` : 'Destroyed. You are back next round.', !s.alive);
+  } else if (s.phase === 'outro') {
+    setStatus(s.msg || 'Round over', true);
+  } else if (s.phase === 'over') {
+    setStatus('Session over', true);
+    showOverlay(`<p class="muted">Your rank</p><div id="rankBig" style="color:var(--me)">#${s.rank}</div>
+      <p><b>${s.kills}</b> kills · <b>${s.deaths}</b> deaths</p><p class="muted">of ${s.total} players</p>`, s.vip, 'New session');
+  } else if (s.phase === 'waiting') {
+    setStatus('You join at the start of the next round.', false);
+  }
+}
+function showOverlay(html, vip, label){
+  const ov = $('#overlay'); ov.hidden = false; ov.innerHTML = html;
+  if (vip && state.canStart) {
+    const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
+    b.textContent = label || 'Start session';
+    b.addEventListener('click', () => { raw(JSON.stringify({ t:'start' })); buzz(20); });
+    ov.appendChild(b);
+  } else if (vip) {
+    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'You can start once 2 players have joined.'; ov.appendChild(p);
+  }
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
+
+$('#overlay').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
+  else if (b.dataset.r) raw(JSON.stringify({ t:'pick', rounds: +b.dataset.r }));
+  else if (b.dataset.act) raw(JSON.stringify({ t: b.dataset.act }));
+  else return;
+  buzz(12);
+});
+
+// ---------- Join ----------
+$('#joinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  await modeReady;
+  if (mode === 'peer' && !room) {
+    room = $('#room').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (!room) { $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; return; }
+  }
+  myName = $('#name').value.trim().slice(0, 12) || 'Player';
+  store.set('tp_name', myName);
+  $('#name').blur();
+  $('#join').hidden = true; $('#pad').hidden = false;
+  requestAnimationFrame(resetStick);
+  goFullscreen();
+  keepAwake();
+  connect();
+});
+// Keep the phone screen on while playing (works on HTTPS, e.g. the Vercel site).
+let wakeLock = null;
+function keepAwake(){ try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {} }
+document.addEventListener('visibilitychange', () => { if (!document.hidden && wantOpen) keepAwake(); });
+function goFullscreen(){
+  const el = document.documentElement;
+  try {
+    const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI:'hide' }) : el.webkitRequestFullscreen && el.webkitRequestFullscreen();
+    if (p && p.then) p.then(() => { try { screen.orientation.lock('landscape').catch(()=>{}); } catch(e){} }).catch(()=>{});
+  } catch(e){}
+}
+$('#fsBtn').addEventListener('click', goFullscreen);
+
+// ---------- Sticks (floating: they appear where your thumb lands) ----------
+const R = 62;                       // knob travel to the ring edge, in px
+const FIRE_ON = R * 1.1, FIRE_OFF = R * 0.98;
+function makeStick(zone, travel, onMove, onEnd){
+  const base = zone.querySelector('.base'), knob = zone.querySelector('.knob');
+  const st = { id: null, cx: 0, cy: 0 };
+  const place = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; knob.style.left = x + 'px'; knob.style.top = y + 'px'; };
+  st.reset = () => { const r = zone.getBoundingClientRect(); st.cx = r.width / 2; st.cy = r.height / 2; place(st.cx, st.cy); };
+  zone.addEventListener('pointerdown', e => {
+    if (st.id !== null) return;
+    st.id = e.pointerId; zone.setPointerCapture(e.pointerId);
+    const r = zone.getBoundingClientRect(); st.cx = e.clientX - r.left; st.cy = e.clientY - r.top;
+    place(st.cx, st.cy); zone.classList.add('active'); e.preventDefault();
+  });
+  zone.addEventListener('pointermove', e => {
+    if (e.pointerId !== st.id) return;
+    const r = zone.getBoundingClientRect();
+    let dx = e.clientX - r.left - st.cx, dy = e.clientY - r.top - st.cy;
+    const d = Math.hypot(dx, dy);
+    const kd = Math.min(d, travel), k = d > 0 ? kd / d : 0;
+    knob.style.left = (st.cx + dx * k) + 'px'; knob.style.top = (st.cy + dy * k) + 'px';
+    onMove(dx, dy, d); e.preventDefault();
+  });
+  const end = e => { if (e.pointerId !== st.id) return; st.id = null; zone.classList.remove('active'); st.reset(); onEnd(); };
+  zone.addEventListener('pointerup', end);
+  zone.addEventListener('pointercancel', end);
+  if (window.ResizeObserver) new ResizeObserver(() => { if (st.id === null) st.reset(); }).observe(zone);
+  return st;
+}
+
+// Left: drive. The tank turns toward where you point.
+const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
+  const m = Math.min(d, R) / R;
+  if (m < 0.12) { input.x = 0; input.y = 0; }
+  else { input.x = Math.round(dx / d * m * 100); input.y = Math.round(-dy / d * m * 100); }
+  pushInput();
+}, () => { input.x = 0; input.y = 0; pushInput(); });
+
+// Right: aim the turret. Inside the ring it only aims.
+// Push past the ring edge to start charging; let go or come back inside to fire.
+const aimZone = $('#aimZone'), ring = $('#ring');
+let chargeStart = 0, autoFired = false;
+function setFire(on){
+  if (on === !!input.f) return;
+  input.f = on ? 1 : 0;
+  aimZone.classList.toggle('hot', on);
+  if (on) { chargeStart = performance.now(); autoFired = false; buzz(12); }
+  else if (!autoFired) buzz(22);
+}
+const aimStick = makeStick(aimZone, R * 1.35, (dx, dy, d) => {
+  if (d > R * 0.25) { input.ax = Math.round(dx / d * 100); input.ay = Math.round(-dy / d * 100); }
+  if (!input.f && d > FIRE_ON) setFire(true);
+  else if (input.f && d < FIRE_OFF) setFire(false);
+  pushInput();
+}, () => { input.ax = 0; input.ay = 0; setFire(false); pushInput(); });
+
+function resetStick(){ moveStick.reset(); aimStick.reset(); }
+addEventListener('resize', () => { if (moveStick.id === null && aimStick.id === null) resetStick(); });
+requestAnimationFrame(resetStick);
+
+(function ringLoop(){
+  let p = 0;
+  if (input.f && state.phase === 'play' && state.alive && !autoFired) {
+    p = Math.min(1, (performance.now() - chargeStart) / 1000 / (state.chargeTime || 1.15));
+    if (p >= 1) { autoFired = true; buzz(25); p = 0; }
+  }
+  ring.style.strokeDashoffset = String(289 * (1 - p));
+  requestAnimationFrame(ringLoop);
+})();
+
+document.addEventListener('gesturestart', e => e.preventDefault());
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('visibilitychange', () => { if (document.hidden) { input.x = input.y = input.ax = input.ay = input.f = 0; pushInput(true); } });
+</script>
+</body>
+</html>
