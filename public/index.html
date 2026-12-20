@@ -75,6 +75,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 @keyframes kfin{from{transform:translateX(20px);opacity:0}}
 #labels{position:fixed;inset:0;pointer-events:none;overflow:hidden}
 .tag{position:absolute;left:0;top:0;width:96px;margin-left:-48px;display:flex;flex-direction:column;align-items:center;gap:3px;will-change:transform}
+.tag .tb{font:900 11px var(--display);letter-spacing:.08em;color:var(--accent);text-shadow:0 1px 0 #000,0 0 6px rgba(0,0,0,.8);min-height:13px}
 .tag .tn{font-weight:900;font-size:14px;color:#fff;text-shadow:0 1px 0 #000,0 0 6px rgba(0,0,0,.8);white-space:nowrap}
 .tag .th,.tag .tc{width:70px;height:7px;border-radius:4px;background:rgba(0,0,0,.55);overflow:hidden;border:1px solid rgba(255,255,255,.25)}
 .tag .tc{height:5px;opacity:0;transition:opacity .1s}
@@ -209,9 +210,17 @@ const COLORS = [
   { name: 'Purple', hex: '#9b5de5' }, { name: 'Cyan',   hex: '#19b9cc' },
 ];
 const KB_SCHEMES = [
-  { label: 'WASD + Space', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'] },
-  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'] },
+  { label: 'WASD + Space', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], ab: { h: 'KeyQ', s: 'KeyE', o: 'KeyR' } },
+  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], ab: { h: 'Comma', s: 'Period', o: 'Slash' } },
 ];
+// Power-ups: each slot starts empty every round and recharges over time.
+const AB = { h: { total: 15 }, s: { total: 30 }, o: { total: 20 } };
+const HEAL_AMOUNT = 0.5, SHIELD_TIME = 4, RAPID_TIME = 6;
+const OFFENSIVE = {
+  triple: { name: 'Triple Shot', badge: 'x3' },
+  big:    { name: 'Heavy Shell', badge: 'HEAVY' },
+  rapid:  { name: 'Rapid Fire',  badge: 'RAPID' },
+};
 
 // ---------------- Renderer & scene ----------------
 const canvas = $('#c');
@@ -557,6 +566,7 @@ function buildTank(hex) {
 }
 
 const ringGeo = new THREE.RingGeometry(0.75, 1.05, 28);
+const bubbleGeo = new THREE.SphereGeometry(2.2, 20, 14);
 const players = [];   // everyone in the room
 let tanksInRound = [];
 
@@ -570,14 +580,17 @@ function makePlayer(kind, id, name) {
   aim.rotation.x = -Math.PI / 2; aim.visible = false; scene.add(aim);
   const tag = document.createElement('div');
   tag.className = 'tag';
-  tag.innerHTML = `<div class="tn"></div><div class="th"><b style="background:${col.hex}"></b></div><div class="tc"><b></b></div>`;
+  tag.innerHTML = `<div class="tb"></div><div class="tn"></div><div class="th"><b style="background:${col.hex}"></b></div><div class="tc"><b></b></div>`;
+  const bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: 0x8eeaff, transparent: true, opacity: 0.28, depthWrite: false }));
+  bubble.visible = false; group.add(bubble);
   $('#labels').appendChild(tag);
   const p = {
     kind, id, name: name || col.name, colorIdx, color: col.hex, connected: true,
     input: { x: 0, y: 0, ax: 0, ay: 0, f: false }, kbScheme: null, turret, tr: 0,
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, waiting: false,
     x: 0, z: 0, h: 0, vx: 0, vz: 0, hp: 1, alive: true, charge: 0, charging: false, cool: 0, locked: false, rev: false,
-    group, bodyMat, aim, tag, tagName: tag.querySelector('.tn'), tagHp: tag.querySelector('.th b'), tagCh: tag.querySelector('.tc'), tagChB: tag.querySelector('.tc b'),
+    group, bodyMat, aim, tag, tagName: tag.querySelector('.tn'), tagHp: tag.querySelector('.th b'), tagCh: tag.querySelector('.tc'), tagChB: tag.querySelector('.tc b'), tagBadge: tag.querySelector('.tb'), bubble,
+    cd: { h: 0, s: 0, o: 0 }, off: kind === 'cpu' ? Object.keys(OFFENSIVE)[(Math.random() * 3) | 0] : 'triple', shieldT: 0, next: null, rapidT: 0, abPrev: {},
     ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, wander: rand(0, TAU) } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0,
   };
@@ -606,6 +619,9 @@ function placeAtSpawn(p, i, n, offset) {
 }
 function resetTank(p) {
   p.tr = 0; p.turret.rotation.y = 0;
+  // Lobby practice: everything ready. In a round: all slots start empty and recharge.
+  for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
+  p.shieldT = 0; p.next = null; p.rapidT = 0;
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.locked = true;
   p.group.visible = true; p.group.rotation.set(0, p.h, 0); p.group.position.set(p.x, 0, p.z);
   p.bodyMat.color.set(p.color); p.bodyMat.emissive.setHex(0);
@@ -628,18 +644,26 @@ function chargeFor(dist) {
 const shells = [];
 const shellGeo = new THREE.SphereGeometry(0.24, 10, 8);
 const shellMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, emissive: 0x3a2200, roughness: 0.4 });
-function fire(p) {
-  const v = lerp(CFG.minV, CFG.maxV, p.charge);
-  const fx = Math.sin(p.h + p.tr), fz = Math.cos(p.h + p.tr);
+function spawnShell(p, ang, v, big) {
+  const fx = Math.sin(ang), fz = Math.cos(ang);
   const m = new THREE.Mesh(shellGeo, shellMat); m.castShadow = true; scene.add(m);
+  if (big) m.scale.setScalar(1.8);
   const s = {
-    owner: p, mesh: m, age: 0, trailT: 0,
+    owner: p, mesh: m, age: 0, trailT: 0, splash: CFG.splashR * (big ? 1.7 : 1), dmgMul: big ? 1.4 : 1, big,
     x: p.x + fx * CFG.muzzleFwd, y: CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
     vx: fx * v * Math.cos(CFG.pitch), vy: v * Math.sin(CFG.pitch), vz: fz * v * Math.cos(CFG.pitch),
   };
   m.position.set(s.x, s.y, s.z);
   shells.push(s);
-  p.charge = 0; p.charging = false; p.cool = CFG.cooldown; p.shots++;
+  return s;
+}
+function fire(p) {
+  const v = lerp(CFG.minV, CFG.maxV, p.charge);
+  const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
+  const s = spawnShell(p, ang, v, p.next === 'big');
+  if (p.next === 'triple') { spawnShell(p, ang - 0.2, v, false); spawnShell(p, ang + 0.2, v, false); }
+  if (p.next) { p.next = null; syncPads(true); }
+  p.charge = 0; p.charging = false; p.cool = p.rapidT > 0 ? 0.12 : CFG.cooldown; p.shots++;
   p.vx -= fx * 2.2; p.vz -= fz * 2.2;  // recoil
   stopTone(p);
   emit(s.x, s.y, s.z, { count: 6, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [fx, 0.3, fz], spread: 0.6 });
@@ -654,13 +678,15 @@ function explode(s, x, y, z) {
     if (!t.alive) continue;
     const dx = t.x - x, dz = t.z - z, dy = Math.max(0, y - 1);
     const d = Math.hypot(dx, dz, dy);
-    if (d > CFG.splashR) continue;
-    const f = 1 - d / CFG.splashR;
+    if (d > s.splash) continue;
+    const f = 1 - d / s.splash;
     const dl = Math.hypot(dx, dz) || 1;
-    t.vx += dx / dl * CFG.knock * f; t.vz += dz / dl * CFG.knock * f;
+    const shielded = t.shieldT > 0, kb = CFG.knock * f * (shielded ? 0.35 : 1) * (s.big ? 1.3 : 1);
+    t.vx += dx / dl * kb; t.vz += dz / dl * kb;
+    if (shielded) { emit(t.x, 1.4, t.z, { count: 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: 0.35, speed: 6, up: 2 }); sfxTone(0.15, 900, 1400, 0.12, 'triangle'); continue; }
     if (phase === 'lobby') continue;        // practice: knockback only
     if (phase !== 'play') continue;
-    const dmg = clamp(CFG.maxDmg * (0.25 + 0.75 * f), 0, 1) * (d < CFG.tankR ? 1.35 : 1);
+    const dmg = clamp(CFG.maxDmg * (0.25 + 0.75 * f), 0, 1) * (d < CFG.tankR ? 1.35 : 1) * s.dmgMul;
     t.hp -= dmg;
     if (t !== owner) hitEnemy = true;
     sendTo(t, { t: 'buzz', ms: Math.round(40 + 120 * f) });
@@ -668,17 +694,41 @@ function explode(s, x, y, z) {
   }
   if (hitEnemy) owner.hits++;
   // Visuals
-  emit(x, y + 0.3, z, { count: 18, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6, grow: 2.6, life: 0.42, speed: 7, up: 3 });
+  const vs = s.big ? 1.6 : 1;
+  emit(x, y + 0.3, z, { count: s.big ? 30 : 18, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * vs, grow: 2.6, life: 0.42, speed: 7 * vs, up: 3 });
   emit(x, y + 0.5, z, { count: 12, color: [0x8b8f93, 0x5f6468, 0xa7abae], size: 0.8, grow: 3.4, life: 1.6, speed: 2.6, up: 2.5, opacity: 0.75 });
   emit(x, y + 0.2, z, { count: 10, color: [0x3a3632, 0x6b6157], size: 0.18, grow: 0.9, life: 0.9, speed: 9, up: 7, gravity: 22 });
-  scorch(x, z, 1.6);
-  flash(x, y + 1, z, 3.2);
-  shake(0.35);
-  sfxBoom(1);
+  scorch(x, z, 1.6 * vs);
+  flash(x, y + 1, z, 3.2 * vs);
+  shake(0.35 * vs);
+  sfxBoom(vs);
+}
+
+function useAbility(p, k) {
+  if (!AB[k] || !p.alive || (phase !== 'play' && phase !== 'lobby') || p.cd[k] > 0) return false;
+  if (k === 'h') {
+    if (p.hp >= 0.999) { sendTo(p, { t: 'buzz', ms: 15 }); return false; }   // full health: keep it for later
+    p.hp = Math.min(1, p.hp + HEAL_AMOUNT);
+    emit(p.x, 0.6, p.z, { count: 18, color: [0x6dff9a, 0xc8ffd6, 0x3ddc84], size: 0.22, grow: 1.4, life: 0.9, speed: 2.5, up: 4 });
+    sfxTone(0.12, 520, 780, 0.18, 'triangle'); setTimeout(() => sfxTone(0.18, 780, 1170, 0.16, 'triangle'), 110);
+  } else if (k === 's') {
+    p.shieldT = SHIELD_TIME;
+    emit(p.x, 1.2, p.z, { count: 14, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
+    sfxTone(0.35, 300, 900, 0.16, 'sine');
+  } else {
+    if (p.off === 'rapid') p.rapidT = RAPID_TIME; else p.next = p.off;
+    emit(p.x, 1.4, p.z, { count: 12, color: [0xffb347, 0xfff1a8], size: 0.25, grow: 1.4, life: 0.5, speed: 4, up: 2 });
+    sfxTone(0.2, 400, 1000, 0.16, 'square');
+  }
+  p.cd[k] = AB[k].total;
+  sendTo(p, { t: 'buzz', ms: 35 });
+  syncPads(true);
+  return true;
 }
 
 function killTank(t, killer) {
   t.alive = false; t.hp = 0; t.charging = false; t.aim.visible = false; stopTone(t);
+  t.shieldT = 0; t.rapidT = 0; t.next = null; t.bubble.visible = false;
   t.deaths++;
   if (killer && killer !== t) { killer.kills++; sendTo(killer, { t: 'buzz', ms: 200 }); }
   t.bodyMat.color.setHex(0x2c2a28);
@@ -799,7 +849,9 @@ function controlFor(p, dt) {
   if (p.kind === 'cpu') return aiControl(p, dt);
   if (p.kind === 'kb') {
     const s = KB_SCHEMES[p.kbScheme];
-    return { move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0), turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0), fire: s.fire.some(k => keys[k]) };
+    let use = null;
+    for (const k in s.ab) { const down = !!keys[s.ab[k]]; if (down && !p.abPrev[k]) use = k; p.abPrev[k] = down; }
+    return { use, move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0), turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0), fire: s.fire.some(k => keys[k]) };
   }
   // Phone: the stick points where the tank should go (screen up = away from you).
   const { x, y, f, ax, ay } = p.input;
@@ -880,6 +932,12 @@ function aiControl(p, dt) {
   if (Math.abs(out.move) > 0.5 && sp < 0.9) ai.stuck += dt; else ai.stuck = Math.max(0, ai.stuck - dt);
   if (ai.stuck > 0.8) { ai.revT = 0.7; ai.revDir = -Math.sign(out.move) || -1; ai.revTurn = Math.random() < 0.5 ? 1 : -1; ai.stuck = 0; }
   if (ai.revT > 0) { ai.revT -= dt; out.move = ai.revDir; out.turn = ai.revTurn; }
+  if (phase === 'play') {
+    const incoming = shells.some(sh => sh.owner !== p && sh.vy < 0 && Math.hypot(sh.x - p.x, sh.z - p.z) < 5);
+    if (p.cd.h <= 0 && p.hp < 0.5) out.use = 'h';
+    else if (p.cd.s <= 0 && (incoming || p.hp < 0.3)) out.use = 's';
+    else if (p.cd.o <= 0 && tg && Math.hypot(tg.x - p.x, tg.z - p.z) < 40 && Math.random() < dt * 0.8) out.use = 'o';
+  }
   return out;
 }
 
@@ -888,6 +946,10 @@ function updateTank(p, dt, ctl, enabled) {
   if (p.cool > 0) p.cool -= dt;
   let move = 0, turn = 0;
   if (enabled && p.alive) {
+    for (const k in AB) if (p.cd[k] > 0) { p.cd[k] = Math.max(0, p.cd[k] - dt); if (p.cd[k] === 0) syncPads(true); }
+    if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
+    if (p.rapidT > 0) { p.rapidT = Math.max(0, p.rapidT - dt); if (p.rapidT === 0) syncPads(true); }
+    if (ctl.use) useAbility(p, ctl.use);
     move = ctl.move; turn = ctl.turn;
     p.h = wrap(p.h + turn * CFG.turnRate * dt);
     if (ctl.aim != null) {
@@ -897,7 +959,7 @@ function updateTank(p, dt, ctl, enabled) {
     // Charging: hold to fill, release to fire; a full bar fires on its own.
     if (ctl.fire && p.cool <= 0 && !p.locked) {
       if (!p.charging) { p.charging = true; p.charge = 0; startTone(p); }
-      p.charge += dt / CFG.chargeTime;
+      p.charge += dt / (CFG.chargeTime * (p.rapidT > 0 ? 0.5 : 1));
       if (p.tone) p.tone.o.frequency.value = 180 + p.charge * 420;
       if (p.charge >= 1) { p.charge = 1; fire(p); p.locked = true; }
     } else if (p.charging && !ctl.fire) fire(p);
@@ -1028,6 +1090,8 @@ function updateLabels() {
     p.tagCh.style.opacity = p.charging ? 1 : 0;
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
+    const badge = p.next ? OFFENSIVE[p.next].badge : p.rapidT > 0 ? 'RAPID' : p.shieldT > 0 ? 'SHIELD' : '';
+    if (p.tagBadge.textContent !== badge) p.tagBadge.textContent = badge;
   }
 }
 
@@ -1054,6 +1118,7 @@ function nextRound() {
   tanksInRound = players.slice();
   const offset = (Math.random() * 6) | 0;
   tanksInRound.forEach((p, i) => { placeAtSpawn(p, i, tanksInRound.length, offset); resetTank(p); });
+  for (const p of tanksInRound) for (const k in AB) p.cd[k] = AB[k].total;   // power-ups start empty each round
   endDelay = -1;
   setPhase('intro', 3);
   banner(`Round ${round}`, `of ${roundsPerSession} · ${MAP.name}`);
@@ -1327,6 +1392,10 @@ function onPadMsg(id, body) {
     if (!p) return;
     p.connected = false; p.input.x = p.input.y = 0; p.input.f = false; p.goneAt = performance.now();
     refreshLobby();
+  } else if (m.t === 'use') {
+    if (p) useAbility(p, String(m.k));
+  } else if (m.t === 'loadout') {
+    if (p && OFFENSIVE[m.off] && !(phase === 'play' && p.alive)) { p.off = m.off; syncPads(true); }
   } else if (m.t === 'start' || m.t === 'pick' || m.t === 'go' || m.t === 'back') {
     if (!p || players.find(q => q.kind === 'pad' && q.connected) !== p) return;
     if (phase !== 'lobby' && phase !== 'over') return;
@@ -1355,8 +1424,16 @@ function syncPads(force) {
       rank: ranked ? ranked.indexOf(p) + 1 : 0, total: count,
       setup: setupOpen ? { map: pickMap, rounds: pickRounds, maps: [...MAPS, MIX].map(x => [x.key, x.name]) } : null,
     };
+    s.off = p.off;
+    s.ticking = (phase === 'play' || phase === 'lobby') && p.alive;
+    s.act = { sh: p.shieldT > 0, nx: p.next, rp: p.rapidT > 0 };
+    s.rdy = Object.keys(AB).filter(k => p.cd[k] <= 0).join('');
     const str = JSON.stringify(s);
-    if (str !== p.lastSync) { p.lastSync = str; rawTo(p.id, str); }
+    if (str !== p.lastSync) {
+      p.lastSync = str;
+      s.ab = {}; for (const k in AB) s.ab[k] = [+p.cd[k].toFixed(2), AB[k].total];
+      rawTo(p.id, JSON.stringify(s));
+    }
   }
 }
 
@@ -1374,6 +1451,8 @@ function frame(now) {
     p.group.position.set(p.x, 0, p.z);
     p.group.rotation.y = p.h;
     p.turret.rotation.y = p.tr;
+    p.bubble.visible = p.alive && p.shieldT > 0 && (p.shieldT > 1 || Math.floor(p.shieldT * 10) % 2 === 0);
+    if (p.bubble.visible) p.bubble.scale.setScalar(1 + Math.sin(now / 90) * 0.03);
     if (p.charging && p.alive) {
       const r = rangeFor(p.charge);
       p.aim.visible = true; p.aim.position.set(p.x + Math.sin(p.h + p.tr) * r, 0.06, p.z + Math.cos(p.h + p.tr) * r);

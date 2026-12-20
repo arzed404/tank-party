@@ -63,6 +63,26 @@ input#name:focus{outline:none;border-color:var(--fg)}
 .dead .controls{opacity:.35}
 #overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:rgba(20,24,28,.88);border-radius:22px;padding:16px}
 #overlay p{margin:0}
+#abil{display:flex;flex-direction:column;gap:8px;justify-content:center;width:86px;flex:none}
+.ab{position:relative;flex:1;max-height:96px;min-height:56px;border:0;border-radius:18px;padding:0;color:var(--fg);
+  background:conic-gradient(var(--c) calc(var(--p,0) * 1turn),rgba(255,255,255,.07) 0);touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:800 11px var(--body);letter-spacing:.06em;text-transform:uppercase;isolation:isolate}
+.ab::before{content:"";position:absolute;inset:4px;border-radius:14px;background:var(--panel);z-index:-1;transition:background-color .15s}
+.ab svg{width:26px;height:26px;fill:var(--c);opacity:.45}
+.ab span{opacity:.6}
+.ab.ready::before{background:var(--c)}
+.ab.ready svg{fill:#10161b;opacity:1}
+.ab.ready span{color:#10161b;opacity:1}
+.ab.ready{animation:abpulse 1.2s ease-in-out infinite}
+.ab.on{box-shadow:0 0 0 3px #fff, 0 0 18px var(--c)}
+.ab:active{transform:scale(.95)}
+@keyframes abpulse{50%{filter:brightness(1.18)}}
+@media (prefers-reduced-motion:reduce){.ab.ready{animation:none}}
+.loadout{display:flex;flex-direction:column;gap:6px;width:min(520px,100%)}
+.loadout .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.loadout .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.loadout .opt{font:700 13px var(--body);padding:9px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation;display:flex;flex-direction:column;gap:2px;align-items:center}
+.loadout .opt small{font-weight:500;color:var(--dim);font-size:11px;line-height:1.25}
+.loadout .opt.on{border-color:#ff9f43;background:color-mix(in srgb,#ff9f43 22%,var(--panel))}
 #overlay{overflow:auto}
 .pick{display:flex;flex-direction:column;gap:8px;width:min(620px,100%)}
 .pick .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-align:left}
@@ -74,9 +94,11 @@ input#name:focus{outline:none;border-color:var(--fg)}
 .pick .btn{padding:11px 18px;font-size:15px}
 .btn:disabled{opacity:.35}
 #rankBig{font:900 64px/1 var(--display)}
-#fsBtn{font-size:12px;padding:8px 10px}
+#fsBtn,#menuBtn{font-size:12px;padding:8px 10px}
 @media (orientation:portrait){
   .controls{flex-direction:column}
+  #abil{flex-direction:row;width:auto;height:72px;flex:none}
+  .ab{max-height:none}
 }
 </style>
 </head>
@@ -99,11 +121,20 @@ input#name:focus{outline:none;border-color:var(--fg)}
     <div class="hp"><b id="hpFill"></b></div>
     <div class="stat"><span id="kills">0</span><em>kills</em></div>
     <div id="ping">-- ms</div>
+    <button id="menuBtn" class="btn ghost" type="button" hidden>Menu</button>
     <button id="fsBtn" class="btn ghost" type="button">Full screen</button>
   </div>
   <div id="status">Connecting...</div>
   <div class="controls">
     <div id="stickZone" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Drive</div></div>
+    <div id="abil">
+      <button type="button" class="ab" data-k="h" style="--c:#3ddc84" aria-label="Heal">
+        <svg viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg><span>Heal</span></button>
+      <button type="button" class="ab" data-k="s" style="--c:#5fd3f3" aria-label="Shield">
+        <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span>Shield</span></button>
+      <button type="button" class="ab" data-k="o" style="--c:#ff9f43" aria-label="Attack power-up">
+        <svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span id="offName">Triple</span></button>
+    </div>
     <div id="aimZone" class="zone">
       <div class="base">
         <svg viewBox="0 0 100 100"><circle id="ring" cx="50" cy="50" r="47" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="296" stroke-dashoffset="296"/></svg>
@@ -214,7 +245,9 @@ function onMessage(data){
   } else if (m.t === 'full') {
     setStatus('The game is full (6 players).', false);
   } else if (m.t === 's') {
-    Object.assign(state, m); render();
+    Object.assign(state, m);
+    if (m.ab) abRecv = performance.now();
+    render();
   } else if (m.t === 'buzz') {
     buzz(m.ms || 40);
   } else if (m.t === 'hello?') {
@@ -223,6 +256,15 @@ function onMessage(data){
 }
 
 // ---------- UI ----------
+const OFF = {
+  triple: ['Triple Shot', 'Triple', 'Next shot fires 3 shells'],
+  big:    ['Heavy Shell', 'Heavy', 'Next shot: much bigger blast'],
+  rapid:  ['Rapid Fire', 'Rapid', '6 s fast charge, no reload'],
+};
+function loadoutHtml(){
+  return `<div class="loadout"><div class="lbl">Your attack power-up</div><div class="grid">${Object.entries(OFF).map(([k, v]) =>
+    `<button type="button" class="opt${state.off === k ? ' on' : ''}" data-off="${k}">${v[0]}<small>${v[2]}</small></button>`).join('')}</div></div>`;
+}
 function setStatus(text, big){ const el = $('#status'); el.textContent = text; el.classList.toggle('big', !!big); }
 function render(){
   const s = state;
@@ -245,14 +287,19 @@ function render(){
       <button type="button" class="btn" data-act="go" ${s.setup.map && s.setup.rounds ? '' : 'disabled'}>Start</button></div></div>`;
     return;
   }
-  if (s.phase === 'lobby') {
+  if (s.phase !== 'lobby' && s.phase !== 'over') lobbyHidden = false;
+  $('#menuBtn').hidden = !(lobbyHidden && s.phase === 'lobby');
+  if (s.phase === 'lobby' && lobbyHidden) {
+    setStatus('Practice: drive, aim, fire and try your power-ups', false);
+  } else if (s.phase === 'lobby') {
     setStatus(s.count > 1 ? `${s.count} players in. Waiting for start.` : 'Waiting for more players...', false);
-    showOverlay(`<p class="muted">You're in as</p><h1 style="color:var(--me)">${esc(s.name)}</h1>
-      <p class="muted">Look for your color on the big screen.</p>`, s.vip);
+    showOverlay(`<p class="muted">You're in as <b style="color:var(--me)">${esc(s.name)}</b>. Find your color on the big screen.</p>${loadoutHtml()}
+      <button type="button" class="btn ghost" data-act="practice">Practice while you wait</button>`, s.vip);
   } else if (s.phase === 'intro') {
     setStatus(`Round ${s.round} of ${s.rounds}. Get ready!`, true);
   } else if (s.phase === 'play') {
     setStatus(s.alive ? `Round ${s.round} of ${s.rounds}` : 'Destroyed. You are back next round.', !s.alive);
+    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> You're back next round.</p>${loadoutHtml()}`, false);
   } else if (s.phase === 'outro') {
     setStatus(s.msg || 'Round over', true);
   } else if (s.phase === 'over') {
@@ -261,6 +308,7 @@ function render(){
       <p><b>${s.kills}</b> kills · <b>${s.deaths}</b> deaths</p><p class="muted">of ${s.total} players</p>`, s.vip, 'New session');
   } else if (s.phase === 'waiting') {
     setStatus('You join at the start of the next round.', false);
+    showOverlay(`<p>You join at the start of the next round.</p>${loadoutHtml()}`, false);
   }
 }
 function showOverlay(html, vip, label){
@@ -279,7 +327,9 @@ function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){
 
 $('#overlay').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
+  if (b.dataset.act === 'practice') { lobbyHidden = true; render(); return; }
+  if (b.dataset.off) raw(JSON.stringify({ t:'loadout', off: b.dataset.off }));
+  else if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
   else if (b.dataset.r) raw(JSON.stringify({ t:'pick', rounds: +b.dataset.r }));
   else if (b.dataset.act) raw(JSON.stringify({ t: b.dataset.act }));
   else return;
@@ -315,6 +365,36 @@ function goFullscreen(){
   } catch(e){}
 }
 $('#fsBtn').addEventListener('click', goFullscreen);
+
+// ---------- Power-ups: tap a slot when it's full ----------
+let abRecv = 0, lobbyHidden = false;
+$('#menuBtn').addEventListener('click', () => { lobbyHidden = false; render(); });
+const abWasReady = {};
+document.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  raw(JSON.stringify({ t:'use', k: b.dataset.k }));
+  buzz(b.classList.contains('ready') ? 20 : 8);
+}));
+(function abLoop(){
+  const ab = state.ab, playing = state.phase === 'play' || state.phase === 'lobby';
+  if (ab) {
+    const el = state.ticking ? (performance.now() - abRecv) / 1000 : 0;
+    document.querySelectorAll('.ab').forEach(b => {
+      const k = b.dataset.k, v = ab[k]; if (!v) return;
+      const rem = Math.max(0, v[0] - el), ready = rem <= 0 && state.alive && playing;
+      b.style.setProperty('--p', (1 - rem / v[1]).toFixed(3));
+      b.classList.toggle('ready', ready);
+      if (ready && !abWasReady[k] && state.phase === 'play') buzz([20, 40, 20]);
+      abWasReady[k] = ready;
+    });
+  }
+  const a = state.act || {};
+  document.querySelector('.ab[data-k="s"]').classList.toggle('on', !!a.sh);
+  document.querySelector('.ab[data-k="o"]').classList.toggle('on', !!(a.nx || a.rp));
+  const nm = (OFF[state.off] || OFF.triple)[1];
+  if ($('#offName').textContent !== nm) $('#offName').textContent = nm;
+  requestAnimationFrame(abLoop);
+})();
 
 // ---------- Sticks (floating: they appear where your thumb lands) ----------
 const R = 62;                       // knob travel to the ring edge, in px
@@ -379,7 +459,7 @@ requestAnimationFrame(resetStick);
 (function ringLoop(){
   let p = 0;
   if (input.f && state.phase === 'play' && state.alive && !autoFired) {
-    p = Math.min(1, (performance.now() - chargeStart) / 1000 / (state.chargeTime || 1.15));
+    p = Math.min(1, (performance.now() - chargeStart) / 1000 / ((state.chargeTime || 1.15) * (state.act && state.act.rp ? 0.5 : 1)));
     if (p >= 1) { autoFired = true; buzz(25); p = 0; }
   }
   ring.style.strokeDashoffset = String(289 * (1 - p));

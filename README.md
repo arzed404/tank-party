@@ -34,6 +34,17 @@ If a phone can't connect in online mode, it's usually the network blocking direc
 - **Green Atoll:** a round island where trees stop lobbed shells.
 - **Mix:** a different map every round.
 
+### Power-ups
+Three buttons sit between the sticks on the phone. Each one starts empty every round and fills up over time. Tap it when it's full (it lights up and the phone buzzes).
+
+| Slot | Effect | Recharge |
+|---|---|---|
+| **Heal** | +50% health, up to full (10% → 60%). Won't fire at full health. | 15 s |
+| **Shield** | A bubble that blocks all damage for 4 s and softens knockback | 30 s |
+| **Attack** (your pick) | **Triple Shot:** next shot fires 3 shells · **Heavy Shell:** next shot has a much bigger blast and more damage · **Rapid Fire:** 6 s of half-time charging and no reload | 20 s |
+
+Pick your attack power-up on the phone in the lobby, or while you wait to respawn. Keyboard players use Q / E / R (or , . /). CPU tanks use power-ups too. Recharge times are in `AB` near the top of `public/index.html`.
+
 ### Controls
 - **Left stick (drive):** the tank turns toward where you point; pull back and it reverses.
 - **Right stick (aim and fire):** the turret turns toward where you point. Inside the dashed ring it only aims. Push **past the ring** to start charging (the ring turns red and fills). Let go or slide back inside to fire; a longer charge shoots farther, and a full charge fires on its own.
