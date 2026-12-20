@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tank Party</title>
+<script>
+// Phones get the controller, never the big-screen game. Add ?screen to the URL to force the game view.
+(function () {
+  try {
+    if (/[?&]screen(=|&|$)/.test(location.search)) return;
+    var ua = navigator.userAgent || '';
+    var phoneUA = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobi/i.test(ua);
+    var smallTouch = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
+    if (phoneUA || smallTouch) location.replace('/pad' + location.search);
+  } catch (e) {}
+})();
+</script>
 <link rel="icon" href="data:,">
 <style>
 :root{
@@ -105,6 +117,14 @@ tr.first td{background:rgba(255,211,77,.08)}
 .card b{font-size:16px;padding:0 12px}
 .card span{font-size:12.5px;color:var(--dim);padding:0 12px;line-height:1.35}
 .card[aria-pressed="true"]{border-color:var(--accent);background:rgba(255,211,77,.1)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:700;font-size:14px}
+.chip .sw{width:14px;height:14px;border-radius:4px}
+.chip .kind{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.08em}
+.chip button{background:rgba(255,255,255,.08);border:0;color:var(--fg);border-radius:7px;width:28px;height:28px;font-size:15px;line-height:1}
+.chip button:hover{background:rgba(255,90,78,.35)}
+.chip.add{padding:0;border-style:dashed}
+.chip.add button{width:auto;height:auto;padding:9px 12px;background:none;font-weight:800;font-size:13px;letter-spacing:.04em}
 .seg.big button{min-width:70px;padding:12px 18px;font-size:18px}
 #serverMsg{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);padding:10px 16px;border-radius:10px;background:#3a1d1d;border:1px solid #7a3a3a;font-weight:700;max-width:calc(100% - 32px)}
 
@@ -156,6 +176,8 @@ tr.first td{background:rgba(255,211,77,.08)}
 <section id="setup" hidden>
   <div class="panel" role="dialog" aria-labelledby="setupTitle">
     <div><div class="eyebrow">New session</div><h1 id="setupTitle">Pick the battlefield</h1></div>
+    <div class="eyebrow">Players</div>
+    <div id="setupPlayers" class="chips"></div>
     <div class="eyebrow">Map</div>
     <div id="mapCards" class="cards"></div>
     <div class="eyebrow">Rounds</div>
@@ -201,7 +223,8 @@ const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const CFG = {
   arena: 30, tankR: 1.35, maxSpeed: 9, turnRate: 3.4, turretRate: 10, accelK: 7,
   chargeTime: 1.15, minV: 11, maxV: 31, pitch: 0.62, g: 22, cooldown: 0.5,
-  splashR: 5.2, maxDmg: 0.62, knock: 15, muzzleY: 1.32, muzzleFwd: 2.0,
+  // Damage: a clean (direct) hit does maxDmg * directHit = ~32%, so it takes 4 to destroy a tank; splash falls off to ~6% at the edge.
+  splashR: 5.2, maxDmg: 0.26, directHit: 1.25, knock: 15, muzzleY: 1.32, muzzleFwd: 2.0,
   maxPlayers: 6,
 };
 const COLORS = [
@@ -686,7 +709,7 @@ function explode(s, x, y, z) {
     if (shielded) { emit(t.x, 1.4, t.z, { count: 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: 0.35, speed: 6, up: 2 }); sfxTone(0.15, 900, 1400, 0.12, 'triangle'); continue; }
     if (phase === 'lobby') continue;        // practice: knockback only
     if (phase !== 'play') continue;
-    const dmg = clamp(CFG.maxDmg * (0.25 + 0.75 * f), 0, 1) * (d < CFG.tankR ? 1.35 : 1) * s.dmgMul;
+    const dmg = clamp(CFG.maxDmg * (0.25 + 0.75 * f), 0, 1) * (d < CFG.tankR ? CFG.directHit : 1) * s.dmgMul;
     t.hp -= dmg;
     if (t !== owner) hitEnemy = true;
     sendTo(t, { t: 'buzz', ms: Math.round(40 + 120 * f) });
@@ -1210,6 +1233,7 @@ function refreshLobby() {
     html += `<div class="slot"><span class="sw" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${kind}</span>${p.kind !== 'pad' ? `<button class="x" data-rm="${i}" type="button" aria-label="Remove ${esc(p.name)}">✕</button>` : ''}</div>`;
   }
   $('#slots').innerHTML = html;
+  if (typeof setupOpen !== 'undefined' && setupOpen) renderSetup();
   $('#startBtn').disabled = !canStart();
   $('#addCpu').disabled = players.length >= CFG.maxPlayers;
   $('#addKb').disabled = players.length >= CFG.maxPlayers || players.filter(p => p.kind === 'kb').length >= 2;
@@ -1244,17 +1268,26 @@ function choose(map, rounds) {
   renderSetup(); syncPads(true);
 }
 function renderSetup() {
+  $('#setupPlayers').innerHTML = players.map(p => `<span class="chip"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}
+    <span class="kind">${p.kind === 'pad' ? 'phone' : p.kind === 'cpu' ? 'CPU' : 'keys'}</span>${p.kind === 'pad' ? '' : `<button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button>`}</span>`).join('')
+    + (players.length < CFG.maxPlayers ? '<span class="chip add"><button type="button" data-addcpu="1">+ CPU tank</button></span>' : '');
   $('#mapCards').querySelectorAll('.card').forEach(c => c.setAttribute('aria-pressed', c.dataset.map === pickMap ? 'true' : 'false'));
   $('#roundsSeg').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.r === pickRounds ? 'true' : 'false'));
   const ready = pickMap && pickRounds;
-  $('#goBtn').disabled = !ready;
-  $('#setupHint').textContent = ready ? `${pickMap === 'mix' ? 'Mixed maps' : MAPS.find(m => m.key === pickMap).name}, ${pickRounds} rounds` : !pickMap ? 'Choose a map.' : 'Choose the number of rounds.';
+  $('#goBtn').disabled = !ready || !canStart();
+  $('#setupHint').textContent = !canStart() ? 'You need at least 2 players.' : ready ? `${pickMap === 'mix' ? 'Mixed maps' : MAPS.find(m => m.key === pickMap).name}, ${pickRounds} rounds` : !pickMap ? 'Choose a map.' : 'Choose the number of rounds.';
 }
 function goSetup() {
   if (!pickMap || !pickRounds || !canStart()) return;
   mapChoice = pickMap; roundsPerSession = pickRounds;
   closeSetup(); startSession();
 }
+function removeByColor(c) { const q = players.find(x => x.colorIdx === +c && x.kind !== 'pad'); if (q) removePlayer(q); }
+$('#setupPlayers').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.rmc != null) removeByColor(b.dataset.rmc);
+  else if (b.dataset.addcpu && players.length < CFG.maxPlayers) makePlayer('cpu', null, null);
+});
 $('#mapCards').addEventListener('click', e => { const c = e.target.closest('.card'); if (c) choose(c.dataset.map, null); });
 $('#roundsSeg').addEventListener('click', e => { const b = e.target.closest('button[data-r]'); if (b) choose(null, b.dataset.r); });
 $('#goBtn').addEventListener('click', goSetup);
@@ -1396,13 +1429,15 @@ function onPadMsg(id, body) {
     if (p) useAbility(p, String(m.k));
   } else if (m.t === 'loadout') {
     if (p && OFFENSIVE[m.off] && !(phase === 'play' && p.alive)) { p.off = m.off; syncPads(true); }
-  } else if (m.t === 'start' || m.t === 'pick' || m.t === 'go' || m.t === 'back') {
+  } else if (m.t === 'start' || m.t === 'pick' || m.t === 'go' || m.t === 'back' || m.t === 'rm' || m.t === 'addcpu') {
     if (!p || players.find(q => q.kind === 'pad' && q.connected) !== p) return;
     if (phase !== 'lobby' && phase !== 'over') return;
     if (m.t === 'start') openSetup();
     else if (m.t === 'pick' && setupOpen) choose(m.map, m.rounds);
     else if (m.t === 'go' && setupOpen) goSetup();
     else if (m.t === 'back' && setupOpen) closeSetup();
+    else if (m.t === 'rm') removeByColor(m.c);
+    else if (m.t === 'addcpu' && players.length < CFG.maxPlayers) makePlayer('cpu', null, null);
   }
 }
 
@@ -1422,7 +1457,7 @@ function syncPads(force) {
       kills: p.kills, deaths: p.deaths, round, rounds: roundsPerSession, count, chargeTime: CFG.chargeTime,
       vip: p === vip, canStart: canStart(), msg: phase === 'outro' ? outroMsg : '',
       rank: ranked ? ranked.indexOf(p) + 1 : 0, total: count,
-      setup: setupOpen ? { map: pickMap, rounds: pickRounds, maps: [...MAPS, MIX].map(x => [x.key, x.name]) } : null,
+      setup: setupOpen ? { map: pickMap, rounds: pickRounds, maps: [...MAPS, MIX].map(x => [x.key, x.name]), pl: players.map(q => [q.colorIdx, q.name, q.kind, q.color]) } : null,
     };
     s.off = p.off;
     s.ticking = (phase === 'play' || phase === 'lobby') && p.alive;

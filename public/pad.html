@@ -90,6 +90,11 @@ input#name:focus{outline:none;border-color:var(--fg)}
 .pick .grid.r{grid-template-columns:repeat(4,1fr)}
 .pick .opt{font:700 14px var(--body);padding:10px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation}
 .pick .opt.on{border-color:var(--me);background:color-mix(in srgb,var(--me) 25%,var(--panel))}
+.pchips{display:flex;flex-wrap:wrap;gap:6px}
+.pchip{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 8px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font:700 13px var(--body);color:var(--fg)}
+.pchip i{width:12px;height:12px;border-radius:3px}
+.pchip button{border:0;border-radius:6px;width:30px;height:30px;background:rgba(255,255,255,.1);color:var(--fg);font-size:14px;touch-action:manipulation}
+.pchip.add{padding:8px 12px;border-style:dashed;font-weight:800}
 .pick .acts{display:flex;gap:8px;justify-content:flex-end}
 .pick .btn{padding:11px 18px;font-size:15px}
 .btn:disabled{opacity:.35}
@@ -173,7 +178,7 @@ const modeReady = (async () => {
     if (r.ok && (r.headers.get('content-type') || '').includes('json')) { mode = 'local'; return; }
   } catch (e) {}
   mode = 'peer';
-  if (!room) $('#room').hidden = false, $('#room').required = true;
+  if (!room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
 })();
 
 function onLinkOpen(){ retry = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName })); }
@@ -279,12 +284,14 @@ function render(){
     setStatus(s.vip ? 'Set up the session' : 'Picking a map...', false);
     if (!s.vip) { showOverlay(`<p class="muted">The first player is choosing the map and rounds.</p>`, false); return; }
     ov.hidden = false;
-    ov.innerHTML = `<div class="pick"><div class="muted lbl">Map</div><div class="grid">${s.setup.maps.map(([k, n]) =>
+    const pl = (s.setup.pl || []).map(([c, n, k, col]) => `<span class="pchip"><i style="background:${col}"></i>${esc(n)}${k === 'pad' ? '' : `<button type="button" data-rmc="${c}" aria-label="Remove ${esc(n)}">✕</button>`}</span>`).join('')
+      + ((s.setup.pl || []).length < 6 ? '<button type="button" class="pchip add" data-addcpu="1">+ CPU</button>' : '');
+    ov.innerHTML = `<div class="pick"><div class="muted lbl">Players</div><div class="pchips">${pl}</div><div class="muted lbl">Map</div><div class="grid">${s.setup.maps.map(([k, n]) =>
       `<button type="button" class="opt${s.setup.map === k ? ' on' : ''}" data-map="${k}">${esc(n)}</button>`).join('')}</div>
       <div class="muted lbl">Rounds</div><div class="grid r">${[3, 5, 7, 10].map(r =>
       `<button type="button" class="opt${s.setup.rounds === r ? ' on' : ''}" data-r="${r}">${r}</button>`).join('')}</div>
       <div class="acts"><button type="button" class="btn ghost" data-act="back">Back</button>
-      <button type="button" class="btn" data-act="go" ${s.setup.map && s.setup.rounds ? '' : 'disabled'}>Start</button></div></div>`;
+      <button type="button" class="btn" data-act="go" ${s.setup.map && s.setup.rounds && (s.setup.pl || []).length >= 2 ? '' : 'disabled'}>Start</button></div></div>`;
     return;
   }
   if (s.phase !== 'lobby' && s.phase !== 'over') lobbyHidden = false;
@@ -328,6 +335,8 @@ function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){
 $('#overlay').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.act === 'practice') { lobbyHidden = true; render(); return; }
+  if (b.dataset.rmc != null) { raw(JSON.stringify({ t:'rm', c: +b.dataset.rmc })); buzz(12); return; }
+  if (b.dataset.addcpu) { raw(JSON.stringify({ t:'addcpu' })); buzz(12); return; }
   if (b.dataset.off) raw(JSON.stringify({ t:'loadout', off: b.dataset.off }));
   else if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
   else if (b.dataset.r) raw(JSON.stringify({ t:'pick', rounds: +b.dataset.r }));

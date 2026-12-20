@@ -4,6 +4,20 @@
 
 A local multiplayer tank battle for a TV or laptop screen. Up to 6 players join by scanning a QR code, and their phones become the controllers. Mechanics follow the TanksUnreal / Unity Tanks! tutorial design: charged shots, splash damage with knockback, last tank standing wins the round, and a shared camera that frames everyone. The art and arenas are original.
 
+![Six tanks fighting in Red Canyon](docs/screenshots/gameplay.jpg)
+
+| Lobby: scan to join | Pick the battlefield |
+|---|---|
+| ![Lobby with QR code and room code](docs/screenshots/lobby.jpg) | ![Session setup: players, map and rounds](docs/screenshots/setup.jpg) |
+
+| Phone controller | Session ranking |
+|---|---|
+| ![Phone controller with drive stick, power-ups and aim stick](docs/screenshots/phone-controller.jpg) | ![End-of-session ranking by kills](docs/screenshots/results.jpg) |
+
+| Frost Quarry | Container Yard | Green Atoll |
+|---|---|---|
+| ![Frost Quarry](docs/screenshots/map-quarry.jpg) | ![Container Yard](docs/screenshots/map-yard.jpg) | ![Green Atoll](docs/screenshots/map-atoll.jpg) |
+
 ## Two ways to run it
 
 | | **Online (Vercel)** | **Local (your PC)** |
@@ -22,7 +36,9 @@ The game picks the mode by itself. If the page can reach `server.js`, it uses lo
 
 No environment variables are needed. `server.js` is only for local mode, and Vercel ignores it.
 
-If a phone can't connect in online mode, it's usually the network blocking direct connections (some guest or office Wi-Fi does this). Put everyone on the same home Wi-Fi, or use local mode.
+**Phones on a different network than the screen.** Online mode works across networks: other Wi-Fi, mobile data, even another city. Phones try to connect straight to the screen, and if a network blocks that, PeerJS's free relay server carries the traffic instead. Expect more lag than on shared Wi-Fi, since every input travels over the internet. The free relay is shared and best-effort, so for guaranteed cross-network play, set up your own TURN server. Local mode always needs everyone on the same Wi-Fi.
+
+Opening the site on a phone always shows the controller (a room-code prompt), never the big-screen game. Add `?screen` to the URL to force the game view, for example on a tablet.
 
 ## Playing
 1. Open the game on the big screen. Players scan the QR code, type a name and tap **Join**. Their tanks drop in so they can practice.
@@ -64,7 +80,7 @@ Pick your attack power-up on the phone in the lobby, or while you wait to respaw
 | `vercel.json` | Serves `public/` with clean URLs (`/pad`) |
 
 ## Tweaking
-- Gameplay numbers (speed, charge time, damage, knockback) are in `CFG` near the top of `public/index.html`.
+- Gameplay numbers (speed, charge time, damage, knockback) are in `CFG`. A clean hit does about 32% (`maxDmg` × `directHit`), so it takes 4 to destroy a tank near the top of `public/index.html`.
 - Maps are entries in `MAPS` in `public/index.html`. Each one has a theme, a height function and a `build()` that places obstacles.
 - Tank looks are all in `buildTank()`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.
