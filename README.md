@@ -1,5 +1,7 @@
 # Tank Party
 
+**▶ Play online: [tanky.rashidzia.dev](https://tanky.rashidzia.dev)**. Open it on a laptop or TV, then scan the QR code with your phones to join. No install needed.
+
 A local multiplayer tank battle for a TV or laptop screen. Up to 6 players join by scanning a QR code, and their phones become the controllers. Mechanics follow the TanksUnreal / Unity Tanks! tutorial design: charged shots, splash damage with knockback, last tank standing wins the round, and a shared camera that frames everyone. The art and arenas are original.
 
 ## Two ways to run it
