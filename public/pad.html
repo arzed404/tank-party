@@ -83,6 +83,12 @@ input#name:focus{outline:none;border-color:var(--fg)}
 .loadout .opt{font:700 13px var(--body);padding:9px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation;display:flex;flex-direction:column;gap:2px;align-items:center}
 .loadout .opt small{font-weight:500;color:var(--dim);font-size:11px;line-height:1.25}
 .loadout .opt.on{border-color:#ff9f43;background:color-mix(in srgb,#ff9f43 22%,var(--panel))}
+/* Looping 3D preview of the selected power-up */
+.pv{position:relative;flex:none;width:100%;height:clamp(96px,27vh,170px);border-radius:12px;overflow:hidden;background:#242c34;border:1px solid var(--line)}
+.pv canvas{display:block;width:100%;height:100%}
+.pvtag{position:absolute;left:9px;top:7px;font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:#ffc98a;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+.pvnote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--dim)}
+.pv.live .pvnote{display:none}
 #overlay{overflow:auto}
 .pick{display:flex;flex-direction:column;gap:8px;width:min(620px,100%)}
 .pick .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-align:left}
@@ -267,7 +273,7 @@ const OFF = {
   rapid:  ['Rapid Fire', 'Rapid', '6 s fast charge, no reload'],
 };
 function loadoutHtml(){
-  return `<div class="loadout"><div class="lbl">Your attack power-up</div><div class="grid">${Object.entries(OFF).map(([k, v]) =>
+  return `<div class="loadout"><div class="lbl">Your attack power-up</div><div class="pvslot"></div><div class="grid">${Object.entries(OFF).map(([k, v]) =>
     `<button type="button" class="opt${state.off === k ? ' on' : ''}" data-off="${k}">${v[0]}<small>${v[2]}</small></button>`).join('')}</div></div>`;
 }
 function setStatus(text, big){ const el = $('#status'); el.textContent = text; el.classList.toggle('big', !!big); }
@@ -320,6 +326,9 @@ function render(){
 }
 function showOverlay(html, vip, label){
   const ov = $('#overlay'); ov.hidden = false; ov.innerHTML = html;
+  // The overlay is rebuilt on every sync, so move the live preview into the new slot.
+  const slot = ov.querySelector('.pvslot');
+  if (slot) PV.mount(slot, state.off, state.color);
   if (vip && state.canStart) {
     const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
     b.textContent = label || 'Start session';
@@ -337,7 +346,8 @@ $('#overlay').addEventListener('click', e => {
   if (b.dataset.act === 'practice') { lobbyHidden = true; render(); return; }
   if (b.dataset.rmc != null) { raw(JSON.stringify({ t:'rm', c: +b.dataset.rmc })); buzz(12); return; }
   if (b.dataset.addcpu) { raw(JSON.stringify({ t:'addcpu' })); buzz(12); return; }
-  if (b.dataset.off) raw(JSON.stringify({ t:'loadout', off: b.dataset.off }));
+  // Switch the preview straight away instead of waiting for the big screen to echo back.
+  if (b.dataset.off) { raw(JSON.stringify({ t:'loadout', off: b.dataset.off })); state.off = b.dataset.off; PV.show(state.off); render(); }
   else if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
   else if (b.dataset.r) raw(JSON.stringify({ t:'pick', rounds: +b.dataset.r }));
   else if (b.dataset.act) raw(JSON.stringify({ t: b.dataset.act }));
@@ -403,6 +413,279 @@ document.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', 
   const nm = (OFF[state.off] || OFF.triple)[1];
   if ($('#offName').textContent !== nm) $('#offName').textContent = nm;
   requestAnimationFrame(abLoop);
+})();
+
+// ---------- Looping 3D preview of the selected attack power-up ----------
+// A tiny scene with your tank and a practice target, replaying the chosen shot
+// on a loop so you can see what you are picking. three.js is fetched only the
+// first time the picker is shown, so joining the game stays light.
+const PV = (() => {
+  const DIST = 18;                                   // metres to the practice target
+  const G = 22, PITCH = 0.62, MINV = 11, MAXV = 31, MUZY = 1.32, MUZF = 2.0;  // same ballistics as the game
+  // [time, yaw offsets fired at that time, heavy shell?]
+  const SHOW = {
+    triple: { len: 3.4, fire: [[1.0, [-0.2, 0, 0.2], 0]] },
+    big:    { len: 3.6, fire: [[1.0, [0], 1]] },
+    rapid:  { len: 4.1, fire: [[0.5, [-0.05], 0], [0.95, [0.05], 0], [1.4, [-0.02], 0], [1.85, [0.045], 0], [2.3, [0.01], 0]] },
+  };
+  // Camera: a unit direction to look from, the point it aims at, and the half-extents
+  // of what has to stay visible (both tanks along z, the ground and the arc apex in y).
+  const FOV = 34, LOOK_Y = 2.2, HALF_W = 11.5, HALF_H = 3.4;
+  const EYE = [-0.919, 0.386, -0.092];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const rangeFor = c => {
+    const v = MINV + (MAXV - MINV) * c, vh = v * Math.cos(PITCH), vy = v * Math.sin(PITCH);
+    return MUZF + vh * ((vy + Math.sqrt(vy * vy + 2 * G * MUZY)) / G);
+  };
+  const chargeFor = d => { let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (rangeFor(m) < d) lo = m; else hi = m; } return (lo + hi) / 2; };
+
+  let el = null, cv = null, tag = null, note = null, st = 'idle';   // idle | loading | live | failed
+  let renderer, scene, cam, shooter, hull, pivot, flashLight;
+  const shells = [], pool = [], scorches = [];
+  let poolIdx = 0, kind = 'triple', clock = 0, step = 0, prev = 0, recoil = 0, lean = 0, leanV = 0;
+  let col = '#e0483a', fw = 0, fh = 0;
+
+  // The element is kept alive across re-renders: render() rebuilds the overlay's
+  // HTML, and mount() moves this same node (and its WebGL context) into the new slot.
+  function node() {
+    if (el) return el;
+    el = document.createElement('div');
+    el.className = 'pv';
+    el.innerHTML = '<canvas></canvas><span class="pvtag"></span><span class="pvnote">Loading preview\u2026</span>';
+    cv = el.querySelector('canvas'); tag = el.querySelector('.pvtag'); note = el.querySelector('.pvnote');
+    return el;
+  }
+
+  function loadThree() {
+    return new Promise((res, rej) => {
+      if (window.THREE) return res();
+      const s = document.createElement('script');
+      s.src = 'vendor/three.min.js';
+      s.onload = () => window.THREE ? res() : rej(new Error('three missing'));
+      s.onerror = () => rej(new Error('three failed'));
+      document.head.appendChild(s);
+    });
+  }
+
+  // Same shapes as the tanks on the big screen, minus the shadow casting.
+  function buildTank(hex) {
+    const g = new THREE.Group();
+    const body = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.1, flatShading: true });
+    const dark = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.85, flatShading: true });
+    let parent = g;
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); parent.add(m); return m; };
+    add(new THREE.BoxGeometry(0.62, 0.72, 2.9), dark, -1.02, 0.42, 0);
+    add(new THREE.BoxGeometry(0.62, 0.72, 2.9), dark, 1.02, 0.42, 0);
+    for (const sx of [-1.02, 1.02]) for (let i = -1; i <= 1; i++) add(new THREE.CylinderGeometry(0.3, 0.3, 0.66, 8), dark, sx, 0.33, i * 0.95).rotation.z = Math.PI / 2;
+    add(new THREE.BoxGeometry(1.7, 0.62, 2.55), body, 0, 0.78, -0.05);
+    add(new THREE.BoxGeometry(1.7, 0.36, 0.6), body, 0, 0.66, 1.4).rotation.x = -0.5;
+    const turret = new THREE.Group(); turret.position.set(0, 0, -0.15); g.add(turret); parent = turret;
+    add(new THREE.CylinderGeometry(0.62, 0.78, 0.52, 8), body, 0, 1.35, 0).rotation.y = Math.PI / 8;
+    add(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 8), dark, 0.22, 1.66, -0.2);
+    add(new THREE.CylinderGeometry(0.13, 0.15, 1.7, 8), dark, 0, 1.38, 1.1).rotation.x = Math.PI / 2 - 0.08;
+    add(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8), dark, 0, 1.45, 1.9).rotation.x = Math.PI / 2 - 0.08;
+    // A flat blob under the hull stands in for a shadow, which costs too much here.
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(2, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+    sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1, 1.35, 1); g.add(sh);
+    return { group: g, bodyMat: body, turret };
+  }
+
+  // Shared by every shell, so nothing needs disposing as shots come and go.
+  let shellGeo = null, shellMat = null, pGeo = null, scorchGeo = null;
+
+  function build() {
+    renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'low-power' });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    scene = new THREE.Scene();
+    const sky = 0x242c34;
+    scene.background = new THREE.Color(sky);
+    scene.fog = new THREE.Fog(sky, 26, 62);
+    cam = new THREE.PerspectiveCamera(FOV, 4, 0.5, 120);
+    scene.add(new THREE.HemisphereLight(0xdfe9f0, 0x4a4239, 0.7));
+    const sun = new THREE.DirectionalLight(0xfff3e2, 0.9); sun.position.set(-14, 22, 9); scene.add(sun);
+    flashLight = new THREE.PointLight(0xffa64d, 0, 22, 2); scene.add(flashLight);
+
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: 0x6f6454, roughness: 1, flatShading: true }));
+    ground.rotation.x = -Math.PI / 2; scene.add(ground);
+    // A few rocks behind the action so the depth reads on a small canvas.
+    const rockMat = new THREE.MeshStandardMaterial({ color: 0x7d7465, roughness: 1, flatShading: true });
+    for (const [x, z, r] of [[11, -7, 2.1], [9, 6, 1.5], [14, 1, 2.8]]) {
+      const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rockMat);
+      m.position.set(x, r * 0.45, z); m.scale.set(r, r * 0.8, r * 1.2); m.rotation.y = rnd(0, 6); scene.add(m);
+    }
+
+    const me = buildTank(col); shooter = me.group; hull = me.bodyMat;
+    shooter.position.set(0, 0, -DIST / 2); scene.add(shooter);
+    const target = buildTank('#8d99a4').group;
+    target.rotation.y = Math.PI;                       // the practice target faces back at you
+    pivot = new THREE.Group(); pivot.position.set(0, 0, DIST / 2); pivot.add(target); scene.add(pivot);
+
+    shellGeo = new THREE.SphereGeometry(0.24, 10, 8);
+    shellMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, emissive: 0x3a2200, roughness: 0.4 });
+    pGeo = new THREE.IcosahedronGeometry(1, 0);
+    scorchGeo = new THREE.CircleGeometry(1, 16);
+    for (let i = 0; i < 110; i++) {
+      const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
+      m.visible = false; scene.add(m);
+      pool.push({ m, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, g: 0, op: 1 });
+    }
+  }
+
+  // Mirrors the game's emit() so the preview and the real thing look alike.
+  function emit(x, y, z, o) {
+    const cols = o.color, n = o.count || 1;
+    for (let i = 0; i < n; i++) {
+      const p = pool[poolIdx = (poolIdx + 1) % pool.length];
+      let dx = rnd(-1, 1), dy = rnd(0, 1), dz = rnd(-1, 1);
+      if (o.dir) { dx = o.dir[0] + dx * o.spread; dy = o.dir[1] + dy * o.spread; dz = o.dir[2] + dz * o.spread; }
+      const l = Math.hypot(dx, dy, dz) || 1, sp = (o.speed || 1) * rnd(0.4, 1);
+      p.vx = dx / l * sp; p.vy = dy / l * sp + (o.up || 0) * rnd(0.3, 1); p.vz = dz / l * sp;
+      p.m.position.set(x + rnd(-0.2, 0.2), y, z + rnd(-0.2, 0.2));
+      p.m.material.color.setHex(cols[(Math.random() * cols.length) | 0]);
+      p.life = p.max = (o.life || 1) * rnd(0.7, 1.15);
+      const s = (o.size || 0.3) * rnd(0.7, 1.3);
+      p.s0 = s; p.s1 = s * (o.grow || 1); p.g = o.gravity || 0; p.op = o.opacity != null ? o.opacity : 1;
+      p.m.rotation.set(rnd(0, 6), rnd(0, 6), 0); p.m.visible = true;
+    }
+  }
+  function scorch(x, z, r) {
+    let s;
+    if (scorches.length > 14) s = scorches.shift();
+    else { s = { m: new THREE.Mesh(scorchGeo, new THREE.MeshBasicMaterial({ color: 0x1a1816, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })) }; s.m.rotation.x = -Math.PI / 2; scene.add(s.m); }
+    s.m.position.set(x, 0.03, z); s.m.scale.set(r * rnd(0.85, 1.15), r * rnd(0.85, 1.15), 1); s.m.rotation.z = rnd(0, 6);
+    s.life = 2.2; scorches.push(s);
+  }
+
+  function fire(spread, big) {
+    const v = MINV + (MAXV - MINV) * chargeFor(DIST);       // charged just enough to reach the target
+    for (const a of spread) {
+      const fx = Math.sin(a), fz = Math.cos(a);
+      const m = new THREE.Mesh(shellGeo, shellMat); scene.add(m);
+      if (big) m.scale.setScalar(1.8);
+      const s = {
+        mesh: m, trail: 0, big: !!big,
+        x: shooter.position.x + fx * MUZF, y: MUZY, z: shooter.position.z + fz * MUZF,
+        vx: fx * v * Math.cos(PITCH), vy: v * Math.sin(PITCH), vz: fz * v * Math.cos(PITCH),
+      };
+      m.position.set(s.x, s.y, s.z); shells.push(s);
+      emit(s.x, s.y, s.z, { count: 5, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [fx, 0.3, fz], spread: 0.6 });
+      emit(s.x, s.y, s.z, { count: 3, color: [0xd9dde0], size: 0.4, grow: 2.2, life: 0.7, speed: 1.6, up: 1, opacity: 0.5 });
+    }
+    recoil = 1;
+  }
+  function boom(x, y, z, big) {
+    const k = big ? 1.6 : 1;
+    emit(x, y + 0.3, z, { count: big ? 26 : 15, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * k, grow: 2.6, life: 0.42, speed: 7 * k, up: 3 });
+    emit(x, y + 0.5, z, { count: 9, color: [0x8b8f93, 0x5f6468, 0xa7abae], size: 0.8, grow: 3.4, life: 1.5, speed: 2.6, up: 2.5, opacity: 0.75 });
+    emit(x, y + 0.2, z, { count: 7, color: [0x3a3632, 0x6b6157], size: 0.18, grow: 0.9, life: 0.9, speed: 9, up: 7, gravity: 22 });
+    scorch(x, z, 1.6 * k);
+    flashLight.position.set(x, y + 1, z); flashLight.intensity = Math.max(flashLight.intensity, 3.2 * k);
+    // The target gets shoved, the way splash knocks tanks around in a real round.
+    const r = 5.2 * (big ? 1.7 : 1), d = Math.hypot(x - pivot.position.x, z - pivot.position.z);
+    if (d < r) leanV += 7 * (1 - d / r) * (big ? 1.3 : 1);
+  }
+  function clearShots() {
+    for (const s of shells) scene.remove(s.mesh);
+    shells.length = 0;
+    for (const p of pool) { p.life = 0; p.m.visible = false; }
+    for (const s of scorches) s.life = 0;
+    flashLight.intensity = 0; lean = leanV = 0; recoil = 0;
+  }
+
+  function tick(dt) {
+    clock += dt;
+    const show = SHOW[kind] || SHOW.triple;
+    while (step < show.fire.length && clock >= show.fire[step][0]) { const f = show.fire[step++]; fire(f[1], f[2]); }
+    if (clock >= show.len) { clock = 0; step = 0; }
+
+    recoil = Math.max(0, recoil - dt * 3.4);
+    shooter.position.z = -DIST / 2 - recoil * 0.45;
+
+    leanV -= (lean * 150 + leanV * 11) * dt;
+    lean += leanV * dt;
+    pivot.position.z = DIST / 2 + lean * 0.5;
+    pivot.rotation.x = -lean * 0.09;
+
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const s = shells[i];
+      s.vy -= G * dt;
+      s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+      s.mesh.position.set(s.x, s.y, s.z);
+      s.trail -= dt;
+      if (s.trail <= 0) { s.trail = 0.045; emit(s.x, s.y, s.z, { count: 1, color: [0xb9c0c5], size: 0.14, grow: 2, life: 0.4, speed: 0.4, opacity: 0.45 }); }
+      const onTarget = s.y < 2.4 && Math.hypot(s.x - pivot.position.x, s.z - pivot.position.z) < 1.7;
+      if (s.y <= 0.14 || onTarget) { boom(s.x, Math.max(0.14, s.y), s.z, s.big); scene.remove(s.mesh); shells.splice(i, 1); }
+    }
+
+    const drag = Math.exp(-2.2 * dt);
+    for (const p of pool) {
+      if (!p.m.visible) continue;
+      p.life -= dt;
+      if (p.life <= 0) { p.m.visible = false; continue; }
+      const t = 1 - p.life / p.max;
+      p.vy -= p.g * dt;
+      if (!p.g) { p.vx *= drag; p.vy *= drag; p.vz *= drag; }
+      p.m.position.x += p.vx * dt;
+      p.m.position.y = Math.max(0.05, p.m.position.y + p.vy * dt);
+      p.m.position.z += p.vz * dt;
+      p.m.scale.setScalar(p.s0 + (p.s1 - p.s0) * Math.sqrt(t));
+      p.m.material.opacity = p.op * (1 - t * t);
+    }
+    for (const s of scorches) { s.life -= dt; s.m.material.opacity = Math.max(0, Math.min(1, s.life / 2.2)) * 0.42; }
+    flashLight.intensity = Math.max(0, flashLight.intensity - dt * 14);
+  }
+
+  // Phone canvases come in wildly different shapes, so back the camera off just
+  // far enough that both tanks and the top of the shell's arc stay in frame.
+  function frameShot() {
+    const tv = Math.tan(FOV * Math.PI / 360);
+    const d = Math.max(HALF_H / tv, HALF_W / (tv * cam.aspect)) * 1.06;
+    cam.position.set(EYE[0] * d, LOOK_Y + EYE[1] * d, EYE[2] * d);
+    cam.lookAt(0, LOOK_Y, 0);
+  }
+  function fit() {
+    const w = cv.clientWidth, h = cv.clientHeight;
+    if (!w || !h || (w === fw && h === fh)) return;
+    fw = w; fh = h;
+    renderer.setSize(w, h, false);
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    frameShot();
+  }
+  function visible() { return el && el.isConnected && el.offsetParent !== null; }
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const dt = Math.max(0, Math.min(0.05, (now - prev) / 1000)); prev = now;
+    if (st !== 'live' || !visible()) return;
+    fit();
+    if (!fw) return;                                 // no size yet: nothing worth drawing
+    tick(dt);
+    renderer.render(scene, cam);
+  }
+
+  function start() {
+    st = 'loading';
+    loadThree().then(() => {
+      build(); st = 'live'; el.classList.add('live');
+      prev = performance.now(); requestAnimationFrame(loop);
+    }).catch(() => { st = 'failed'; note.textContent = 'Preview unavailable'; });
+  }
+
+  return {
+    // Drop the live preview into a freshly rendered slot and show power-up `k`.
+    mount(slot, k, color) {
+      slot.appendChild(node());
+      if (color && color !== col) { col = color; if (hull) hull.color.set(col); }
+      this.show(k);
+      if (st === 'idle') start();
+    },
+    show(k) {
+      if (!SHOW[k]) k = 'triple';
+      if (tag) tag.textContent = (OFF[k] || OFF.triple)[0];
+      if (k === kind) return;
+      kind = k; clock = 0; step = 0;
+      if (st === 'live') clearShots();
+    },
+  };
 })();
 
 // ---------- Sticks (floating: they appear where your thumb lands) ----------

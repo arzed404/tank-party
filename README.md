@@ -61,7 +61,9 @@ Three buttons sit between the sticks on the phone. Each one starts empty every r
 | **Shield** | A bubble that blocks all damage for 4 s and softens knockback | 30 s |
 | **Attack** (your pick) | **Triple Shot:** next shot fires 3 shells · **Heavy Shell:** next shot has a much bigger blast and more damage · **Rapid Fire:** 6 s of half-time charging and no reload | 20 s |
 
-Pick your attack power-up on the phone in the lobby, or while you wait to respawn. Keyboard players use Q / E / R (or , . /). CPU tanks use power-ups too. Recharge times are in `AB` near the top of `public/index.html`.
+Pick your attack power-up on the phone in the lobby, or while you wait to respawn. A small 3D scene above the three choices replays the one you have selected on a loop — your tank firing at a practice target — so you can see what each one does before you commit. Tap another choice and the preview switches to it. The phone fetches `three.js` the first time that picker opens.
+
+Keyboard players use Q / E / R (or , . /). CPU tanks use power-ups too. Recharge times are in `AB` near the top of `public/index.html`.
 
 ### Controls
 - **Left stick (drive):** the tank turns toward where you point; pull back and it reverses.
