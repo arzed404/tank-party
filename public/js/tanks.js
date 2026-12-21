@@ -1,0 +1,615 @@
+'use strict';
+// Tanks: how they look, how they drive over the terrain, and everything their guns do.
+
+// ---------------- Visuals ----------------
+function buildTank(hex) {
+  const g = new THREE.Group();
+  const body = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.1, flatShading: true });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.85, flatShading: true });
+  let parent = g;
+  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
+  add(new THREE.BoxGeometry(0.62, 0.72, 2.9), dark, -1.02, 0.42, 0);
+  add(new THREE.BoxGeometry(0.62, 0.72, 2.9), dark, 1.02, 0.42, 0);
+  for (const sx of [-1.02, 1.02]) for (let i = -1; i <= 1; i++) {
+    const w = add(new THREE.CylinderGeometry(0.3, 0.3, 0.66, 8), dark, sx, 0.33, i * 0.95);
+    w.rotation.z = Math.PI / 2;
+  }
+  add(new THREE.BoxGeometry(1.7, 0.62, 2.55), body, 0, 0.78, -0.05);
+  const nose = add(new THREE.BoxGeometry(1.7, 0.36, 0.6), body, 0, 0.66, 1.4); nose.rotation.x = -0.5;
+  // The turret pivots on its own so it can aim independently of the hull.
+  const turret = new THREE.Group(); turret.position.set(0, 0, -0.15); g.add(turret); parent = turret;
+  add(new THREE.CylinderGeometry(0.62, 0.78, 0.52, 8), body, 0, 1.35, 0).rotation.y = Math.PI / 8;
+  add(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 8), dark, 0.22, 1.66, -0.2);
+  const barrel = add(new THREE.CylinderGeometry(0.13, 0.15, 1.7, 8), dark, 0, 1.38, 1.1); barrel.rotation.x = Math.PI / 2 - 0.08;
+  const brake = add(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8), dark, 0, 1.45, 1.9); brake.rotation.x = Math.PI / 2 - 0.08;
+  // A flat chevron on the ground, locked to the turret: the clearest possible
+  // read on which way this tank is pointing its gun.
+  const chev = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 3),
+    new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.62, depthWrite: false }));
+  chev.rotation.set(-Math.PI / 2, 0, 0); chev.position.set(0, 0.09, 2.5);
+  turret.add(chev);
+  return { group: g, bodyMat: body, turret, barrel, brake, chev };
+}
+
+const UP3 = new THREE.Vector3(0, 1, 0);
+const ringGeo = new THREE.RingGeometry(0.82, 1, 40);
+const dotGeo = new THREE.SphereGeometry(0.12, 6, 5);
+const guideGeo = new THREE.OctahedronGeometry(0.18, 0);
+const bubbleGeo = new THREE.SphereGeometry(2.2, 20, 14);
+const GUIDE_DOTS = 34;
+
+const players = [];            // everyone in the room
+const byId = new Map();        // remote seat id -> player
+let tanksInRound = [];
+
+function teamColor(team) { return TEAMS[team % 2].hex; }
+function colorFor(idx, team) {
+  if (team == null) return COLORS[idx % COLORS.length].hex;
+  const pal = TEAMS[team % 2].pal;
+  return pal[idx % pal.length];
+}
+
+function makePlayer(kind, id, name, opts) {
+  opts = opts || {};
+  const used = new Set(players.map(p => p.colorIdx));
+  let colorIdx = 0; while (used.has(colorIdx)) colorIdx++;
+  const botName = () => { const used = new Set(players.map(q => q.name)); return BOT_NAMES.find(n => !used.has(n)) || 'Bot ' + (colorIdx + 1); };
+  const p = {
+    kind, id, name: name || (kind === 'cpu' ? botName() : COLORS[colorIdx % COLORS.length].name), colorIdx,
+    color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null,
+    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false }, kbScheme: null,
+    weapon: kind === 'cpu' ? WEAPON_KEYS[(Math.random() * WEAPON_KEYS.length) | 0] : 'cannon',
+    off: kind === 'cpu' ? Object.keys(OFFENSIVE)[(Math.random() * 3) | 0] : 'triple',
+    kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
+    x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
+    charge: 0, charging: false, cool: 0, rev: false, respawnT: 0,
+    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, next: null, rapidT: 0, abPrev: {},
+    lockOn: null, lockPrev: false, carrying: null, aligned: false,
+    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, wander: rand(0, TAU), goal: null, goalT: 0 } : null,
+    smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
+    streak: 0, best: 0, multi: 0, multiAt: 0,
+  };
+  attachAvatar(p);
+  players.push(p);
+  const s = ffaSpawn(players.length - 1, CFG.maxPlayers);
+  p.x = s.x; p.z = s.z; p.h = s.h; p.y = groundHeight(p.x, p.z);
+  resetTank(p);
+  return p;
+}
+
+// The 3D body, labels and aim guide. Guest screens build the same avatar for a
+// streamed player, which is why this is split out from makePlayer.
+function attachAvatar(p) {
+  const { group, bodyMat, turret, chev } = buildTank(p.color);
+  scene.add(group);
+  p.group = group; p.bodyMat = bodyMat; p.turret = turret; p.chev = chev;
+  p.aimRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, depthWrite: false }));
+  p.aimRing.visible = false; scene.add(p.aimRing);
+  p.aimDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.95, depthWrite: false }));
+  p.aimDot.visible = false; scene.add(p.aimDot);
+  p.guide = new THREE.InstancedMesh(guideGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.7, depthWrite: false }), GUIDE_DOTS);
+  p.guide.count = 0; p.guide.frustumCulled = false; scene.add(p.guide);
+  p.bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: 0x8eeaff, transparent: true, opacity: 0.28, depthWrite: false }));
+  p.bubble.visible = false; group.add(p.bubble);
+  p.teamRing = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.95, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
+  p.teamRing.rotation.x = -Math.PI / 2; p.teamRing.position.y = 0.07; p.teamRing.visible = false; group.add(p.teamRing);
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  tag.innerHTML = `<div class="tb"></div><div class="tn"></div><div class="th"><b style="background:${p.color}"></b></div><div class="tc"><b></b></div>`;
+  $('#labels').appendChild(tag);
+  p.tag = tag; p.tagName = tag.querySelector('.tn'); p.tagHp = tag.querySelector('.th b');
+  p.tagCh = tag.querySelector('.tc'); p.tagChB = tag.querySelector('.tc b'); p.tagBadge = tag.querySelector('.tb');
+  p.tagName.textContent = p.name;
+  return p;
+}
+
+function recolor(p, hex) {
+  p.color = hex;
+  p.bodyMat.color.set(hex);
+  p.chev.material.color.set(hex);
+  p.aimRing.material.color.set(hex);
+  p.aimDot.material.color.set(hex);
+  p.guide.material.color.set(hex);
+  p.tagHp.style.background = hex;
+}
+
+function removePlayer(p) {
+  const i = players.indexOf(p); if (i < 0) return;
+  players.splice(i, 1);
+  if (p.id) byId.delete(p.id);
+  scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide);
+  p.tag.remove(); stopTone(p);
+  tanksInRound = tanksInRound.filter(t => t !== p);
+  for (const q of players) if (q.lockOn === p) q.lockOn = null;
+  dropFlagOf(p, false);
+  refreshLobby();
+  checkAbandoned();
+}
+
+function placeAtSpawn(p, i, n) {
+  const s = match.teams ? teamSpawn(p.team || 0, i) : ffaSpawn(i, n);
+  p.x = s.x; p.z = s.z; p.h = s.h; p.y = groundHeight(p.x, p.z); p.vx = p.vz = 0;
+}
+function resetTank(p) {
+  p.tr = 0; p.turret.rotation.y = 0; p.lockOn = null;
+  for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
+  p.shieldT = 0; p.next = null; p.rapidT = 0;
+  p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
+  p.group.visible = true; p.y = groundHeight(p.x, p.z);
+  p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
+  p.bodyMat.color.set(p.color); p.bodyMat.emissive.setHex(0);
+  if (p.ai) { p.ai.target = null; p.ai.stuck = 0; p.ai.revT = 0; p.ai.goal = null; }
+  stopTone(p);
+}
+
+// ---------------- Ballistics ----------------
+// Flat guns barely drop, artillery lobs. The barrel also picks up some of the
+// slope under the tank, which is what makes shooting downhill feel good.
+function shotPitch(p, ang, w) {
+  return w.pitch + Math.atan(slopeAlong(p.x, p.z, ang)) * 0.6;
+}
+// Ground range for a charge level, allowing for a target above or below you.
+function rangeFor(w, charge, pitch, dy) {
+  const v = muzzleSpeed(w, charge), g = CFG.g * w.grav;
+  const vh = v * Math.cos(pitch), vy = v * Math.sin(pitch);
+  const disc = vy * vy + 2 * g * Math.max(0.05, CFG.muzzleY - (dy || 0));
+  if (disc < 0) return 0;
+  return CFG.muzzleFwd + vh * ((vy + Math.sqrt(disc)) / g);
+}
+function chargeFor(w, dist, pitch, dy) {
+  if (!Array.isArray(w.v)) return 1;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (rangeFor(w, m, pitch, dy) < dist) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+// Walk the exact trajectory the gun would fire, so the on-screen guide never lies.
+const guidePts = [];
+function predictShot(p, chargeOverride) {
+  const w = weaponOf(p);
+  const charge = chargeOverride != null ? chargeOverride : (w.charge ? p.charge : 1);
+  const ang = p.h + p.tr, pitch = shotPitch(p, ang, w);
+  const v = muzzleSpeed(w, charge), g = CFG.g * w.grav;
+  const fx = Math.sin(ang), fz = Math.cos(ang);
+  let x = p.x + fx * CFG.muzzleFwd, z = p.z + fz * CFG.muzzleFwd, y = p.y + CFG.muzzleY;
+  let vx = fx * v * Math.cos(pitch), vy = v * Math.sin(pitch), vz = fz * v * Math.cos(pitch);
+  const dt = w.flat ? 1 / 90 : 1 / 45;
+  guidePts.length = 0;
+  let t = 0, hitTank = null;
+  for (let i = 0; i < 420; i++) {
+    const px = x, py = y, pz = z;
+    x += vx * dt; y += vy * dt; z += vz * dt; vy -= g * dt; t += dt;
+    guidePts.push(x, y, z);
+    if (y <= groundHeight(x, z)) break;
+    let blocked = false;
+    for (const o of obstacles) {
+      if (y >= o.top) continue;
+      if (o.type === 'box' ? Math.abs(x - o.x) < o.hw && Math.abs(z - o.z) < o.hd : Math.hypot(x - o.x, z - o.z) < o.r) { blocked = true; break; }
+    }
+    if (blocked) break;
+    for (const q of liveTanks()) {
+      if (q === p || !q.alive) continue;
+      if (y - q.y < 2.1 && y - q.y > -0.4 && Math.hypot(x - q.x, z - q.z) < CFG.tankR + 0.2) { hitTank = q; break; }
+    }
+    if (hitTank) break;
+    if (t > w.life || edgeDist(x, z) > 6) break;
+  }
+  return { x, y, z, hitTank, t };
+}
+
+const shells = [];
+const shellGeo = new THREE.SphereGeometry(0.24, 10, 8);
+const shellMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, emissive: 0x3a2200, roughness: 0.4 });
+transientClears.push(() => { for (const s of shells) scene.remove(s.mesh); shells.length = 0; });
+
+function spawnShell(p, w, ang, pitch, v, big, scale) {
+  const fx = Math.sin(ang), fz = Math.cos(ang);
+  const m = new THREE.Mesh(shellGeo, shellMat); m.castShadow = true; scene.add(m);
+  m.scale.setScalar((w.shellR || 1) * (big ? 1.8 : 1) * (scale || 1));
+  const s = {
+    owner: p, team: p.team, mesh: m, age: 0, trailT: 0, travel: 0, w,
+    splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), crit: w.crit, knock: w.knock * (big ? 1.3 : 1), big,
+    x: p.x + fx * CFG.muzzleFwd, y: p.y + CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
+    vx: fx * v * Math.cos(pitch), vy: v * Math.sin(pitch), vz: fz * v * Math.cos(pitch),
+    g: CFG.g * w.grav,
+  };
+  m.position.set(s.x, s.y, s.z);
+  shells.push(s);
+  return s;
+}
+
+function fire(p) {
+  const w = weaponOf(p);
+  const charge = w.charge ? p.charge : 1;
+  const ang = p.h + p.tr, pitch = shotPitch(p, ang, w);
+  const v = muzzleSpeed(w, charge);
+  const big = p.next === 'big';
+  const spread = w.spread, n = w.pellets;
+  for (let i = 0; i < n; i++) {
+    const off = n > 1 ? (i / (n - 1) - 0.5) * 2 * spread + rand(-0.02, 0.02) : 0;
+    spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), big, 1);
+  }
+  if (p.next === 'triple') { spawnShell(p, w, ang - 0.18, pitch, v, false, 1); spawnShell(p, w, ang + 0.18, pitch, v, false, 1); }
+  if (p.next) { p.next = null; syncPads(true); }
+  p.charge = 0; p.charging = false;
+  p.cool = (p.rapidT > 0 ? 0.18 : w.reload);
+  p.shots++;
+  const fx = Math.sin(ang), fz = Math.cos(ang), kick = w.key === 'sniper' ? 3.2 : w.key === 'shotgun' ? 2.8 : 2.2;
+  p.vx -= fx * kick; p.vz -= fz * kick;
+  stopTone(p);
+  const mx = p.x + fx * CFG.muzzleFwd, my = p.y + CFG.muzzleY, mz = p.z + fz * CFG.muzzleFwd;
+  emit(mx, my, mz, { count: n > 1 ? 10 : 6, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [fx, 0.3, fz], spread: 0.6 });
+  emit(mx, my, mz, { count: 4, color: [0xd9dde0], size: 0.4, grow: 2.2, life: 0.7, speed: 1.6, up: 1, opacity: 0.5 });
+  sfxFire(w.key);
+  netEvent({ e: 'f', x: +mx.toFixed(2), y: +my.toFixed(2), z: +mz.toFixed(2), d: [+fx.toFixed(2), +fz.toFixed(2)], w: w.key, n });
+}
+
+function explode(s, x, y, z) {
+  const owner = s.owner;
+  let hitEnemy = false;
+  // Shotgun pellets bleed off with distance, so range still matters.
+  let fall = 1;
+  if (s.w.falloff) { const [a, b, min] = s.w.falloff; fall = lerp(1, min, c01((s.travel - a) / (b - a))); }
+  for (const t of liveTanks()) {
+    if (!t.alive) continue;
+    const dx = t.x - x, dz = t.z - z, dy = Math.max(0, y - (t.y + 1));
+    const d = Math.hypot(dx, dz, dy);
+    if (d > s.splash) continue;
+    const f = 1 - d / s.splash;
+    const dl = Math.hypot(dx, dz) || 1;
+    const friendly = match.teams && t.team === s.team && t !== owner;
+    const shielded = t.shieldT > 0;
+    t.vx += dx / dl * s.knock * f * (shielded ? 0.35 : 1); t.vz += dz / dl * s.knock * f * (shielded ? 0.35 : 1);
+    if (shielded) {
+      emit(t.x, t.y + 1.4, t.z, { count: 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: 0.35, speed: 6, up: 2 });
+      sfxTone(0.15, 900, 1400, 0.12, 'triangle'); continue;
+    }
+    if (phase !== 'play' || friendly) continue;     // lobby practice and teammates: knockback only
+    const dmg = clamp(s.dmg * (0.25 + 0.75 * f), 0, 1) * (d < CFG.tankR ? s.crit : 1) * fall;
+    t.hp -= dmg;
+    if (t !== owner) hitEnemy = true;
+    sendTo(t, { t: 'buzz', ms: Math.round(40 + 120 * f) });
+    if (t.hp <= 0) killTank(t, owner);
+  }
+  if (hitEnemy) owner.hits++;
+  blastFx(x, y, z, s.big ? 1.6 : (s.w.splash / 4 + 0.45), s.big);
+  netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +(s.big ? 1.6 : (s.w.splash / 4 + 0.45)).toFixed(2), b: s.big ? 1 : 0 });
+}
+
+function updateShells(dt) {
+  for (let i = shells.length - 1; i >= 0; i--) {
+    const s = shells[i];
+    s.age += dt;
+    s.vy -= s.g * dt;
+    const px = s.x, pz = s.z;
+    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
+    s.travel += Math.hypot(s.x - px, s.z - pz);
+    s.mesh.position.set(s.x, s.y, s.z);
+    s.trailT -= dt;
+    if (s.trailT <= 0) {
+      s.trailT = s.w.trail;
+      emit(s.x, s.y, s.z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: s.y - 0.5 });
+    }
+    let hit = s.y <= groundHeight(s.x, s.z);
+    if (!hit) for (const o of obstacles) {
+      if (s.y >= o.top) continue;
+      if (o.type === 'box' ? Math.abs(s.x - o.x) < o.hw && Math.abs(s.z - o.z) < o.hd : Math.hypot(s.x - o.x, s.z - o.z) < o.r) { hit = true; break; }
+    }
+    if (!hit) for (const t of liveTanks()) {
+      if (!t.alive || (t === s.owner && s.age < 0.12)) continue;
+      if (s.y - t.y < 2.1 && s.y - t.y > -0.5 && Math.hypot(s.x - t.x, s.z - t.z) < CFG.tankR + 0.15) { hit = true; break; }
+    }
+    if (!hit && (edgeDist(s.x, s.z) > 8 || s.age > s.w.life)) { scene.remove(s.mesh); shells.splice(i, 1); continue; }
+    if (hit) { explode(s, s.x, Math.max(groundHeight(s.x, s.z), s.y), s.z); scene.remove(s.mesh); shells.splice(i, 1); }
+  }
+}
+
+// ---------------- Power-ups ----------------
+function useAbility(p, k) {
+  if (!AB[k] || !p.alive || (phase !== 'play' && phase !== 'lobby') || p.cd[k] > 0) return false;
+  if (k === 'h') {
+    if (p.hp >= 0.999) { sendTo(p, { t: 'buzz', ms: 15 }); return false; }
+    p.hp = Math.min(1, p.hp + HEAL_AMOUNT);
+    emit(p.x, p.y + 0.6, p.z, { count: 18, color: [0x6dff9a, 0xc8ffd6, 0x3ddc84], size: 0.22, grow: 1.4, life: 0.9, speed: 2.5, up: 4 });
+    sfxTone(0.12, 520, 780, 0.18, 'triangle'); setTimeout(() => sfxTone(0.18, 780, 1170, 0.16, 'triangle'), 110);
+  } else if (k === 's') {
+    p.shieldT = SHIELD_TIME;
+    emit(p.x, p.y + 1.2, p.z, { count: 14, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
+    sfxTone(0.35, 300, 900, 0.16, 'sine');
+  } else {
+    if (p.off === 'rapid') p.rapidT = RAPID_TIME; else p.next = p.off;
+    emit(p.x, p.y + 1.4, p.z, { count: 12, color: [0xffb347, 0xfff1a8], size: 0.25, grow: 1.4, life: 0.5, speed: 4, up: 2 });
+    sfxTone(0.2, 400, 1000, 0.16, 'square');
+  }
+  p.cd[k] = AB[k].total;
+  sendTo(p, { t: 'buzz', ms: 35 });
+  syncPads(true);
+  return true;
+}
+
+// Multi-kills and streaks: the feed is where a match tells its own story.
+const MULTI_CALL = [null, null, 'Double kill', 'Triple kill', 'Quad kill', 'Unstoppable'];
+function callouts(k, victim, ended) {
+  const multi = Math.min(k.multi, MULTI_CALL.length - 1);
+  if (multi >= 2) {
+    banner(MULTI_CALL[multi], `${k.name} · ${k.multi} in four seconds`, k.color, 1.5);
+    feedText(`${MULTI_CALL[multi]} · ${k.name}`, k.color);
+    sfxTone(0.3, 520, 880, 0.14, 'triangle');
+    sendTo(k, { t: 'buzz', ms: [60, 40, 60, 40, 60] });
+  }
+  if ([3, 5, 7, 10, 15].includes(k.streak)) {
+    feedText(`${k.name} is on ${k.streak}`, k.color);
+    if (k.streak >= 5) { banner(`${k.streak} in a row`, `${k.name} is running the table`, k.color, 1.5); sfxTone(0.35, 300, 760, 0.14, 'square'); }
+  }
+  if (ended >= 3) feedText(`${k.name} ended ${victim.name}'s run of ${ended}`, k.color);
+}
+
+function killTank(t, killer) {
+  const ended = t.streak || 0;
+  t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0;
+  stopTone(t);
+  t.shieldT = 0; t.rapidT = 0; t.next = null; t.bubble.visible = false; t.lockOn = null;
+  t.deaths++;
+  const self = !killer || killer === t;
+  const friendly = !self && match.teams && killer.team === t.team;
+  if (!self && !friendly) {
+    killer.kills++; sendTo(killer, { t: 'buzz', ms: 200 }); onScore(killer, 'kill');
+    const now = performance.now();
+    killer.multi = now - killer.multiAt < 4000 ? killer.multi + 1 : 1;
+    killer.multiAt = now;
+    killer.streak++;
+    killer.best = Math.max(killer.best, killer.streak);
+    callouts(killer, t, ended);
+  }
+  else if (friendly) killer.kills = Math.max(0, killer.kills - 1);
+  t.bodyMat.color.setHex(0x2c2a28);
+  feed(self ? null : killer, t, friendly);
+  sendTo(t, { t: 'buzz', ms: 500 });
+  wreckFx(t.x, t.y, t.z, t.bodyMat.color.getHex());
+  netEvent({ e: 'k', i: players.indexOf(t), by: self ? -1 : players.indexOf(killer), ff: friendly ? 1 : 0 });
+  dropFlagOf(t, true);
+  t.streak = 0; t.multi = 0;
+  if (match.respawn) t.respawnT = CFG.respawn;
+  syncPads(true);
+}
+
+// ---------------- Aim control ----------------
+function liveTanks() { return tanksInRound.length ? tanksInRound : players; }
+function isEnemy(a, b) { return a !== b && (!match.teams || a.team !== b.team); }
+function angleTo(p, q) { return Math.atan2(q.x - p.x, q.z - p.z); }
+
+// Lead the shot: where the target will be once the shell gets there.
+function leadAngle(p, q, w) {
+  const d = Math.hypot(q.x - p.x, q.z - p.z);
+  const v = Array.isArray(w.v) ? w.v[1] : w.v;
+  const tFlight = clamp(d / Math.max(6, v * Math.cos(w.pitch)), 0, 1.4);
+  return Math.atan2(q.x + q.vx * tFlight * 0.85 - p.x, q.z + q.vz * tFlight * 0.85 - p.z);
+}
+
+// Light magnetism: if an enemy sits within a whisker of where you are pointing,
+// snap onto them. Enough to stop the turret sliding straight past a target.
+function assistAngle(p, want) {
+  let best = null, bestErr = CFG.aimAssist;
+  for (const q of liveTanks()) {
+    if (!q.alive || !isEnemy(p, q)) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d > 70) continue;
+    const err = Math.abs(wrap(angleTo(p, q) - want));
+    if (err < bestErr) { bestErr = err; best = q; }
+  }
+  return best ? angleTo(p, best) : want;
+}
+
+function acquireLock(p) {
+  const w = weaponOf(p), aim = p.h + p.tr;
+  let best = null, score = 1e9;
+  for (const q of liveTanks()) {
+    if (!q.alive || !isEnemy(p, q)) continue;
+    const d = Math.hypot(q.x - p.x, q.z - p.z);
+    if (d > 80) continue;
+    const err = Math.abs(wrap(angleTo(p, q) - aim));
+    if (err > CFG.lockCone) continue;
+    const s = err * 14 + d * 0.1;
+    if (s < score) { score = s; best = q; }
+  }
+  p.lockOn = best;
+  if (best) { sendTo(p, { t: 'buzz', ms: [18, 30, 18] }); sfxTone(0.1, 880, 1320, 0.1, 'square'); }
+  else sendTo(p, { t: 'buzz', ms: 10 });
+  return !!best;
+}
+
+// ---------------- Simulation ----------------
+function updateTank(p, dt, ctl, enabled) {
+  const w = weaponOf(p);
+  if (p.cool > 0) { p.cool -= dt; if (p.cool <= 0) { p.cool = 0; if (p.alive) sendTo(p, { t: 'buzz', ms: 12 }); } }
+  let move = 0, turn = 0;
+  if (enabled && p.alive) {
+    for (const k in AB) if (p.cd[k] > 0) { p.cd[k] = Math.max(0, p.cd[k] - dt); if (p.cd[k] === 0) syncPads(true); }
+    if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
+    if (p.rapidT > 0) { p.rapidT = Math.max(0, p.rapidT - dt); if (p.rapidT === 0) syncPads(true); }
+    if (ctl.use) useAbility(p, ctl.use);
+
+    // Assist lock: press to grab the target under your gun, press again to let go.
+    if (ctl.lock && !p.lockPrev) { if (p.lockOn) p.lockOn = null; else acquireLock(p); }
+    p.lockPrev = !!ctl.lock;
+    if (p.lockOn && (!p.lockOn.alive || !liveTanks().includes(p.lockOn) || Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z) > 90)) p.lockOn = null;
+
+    move = ctl.move; turn = ctl.turn;
+    p.h = wrap(p.h + turn * CFG.turnRate * dt);
+
+    // Turret: ease in near the target angle so it stops cleanly instead of
+    // sweeping straight past whatever you were trying to line up.
+    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : (ctl.aim != null ? assistAngle(p, ctl.aim) : null);
+    if (want != null) {
+      const err = wrap(wrap(want - p.h) - p.tr);
+      const steady = p.charging && w.steady ? w.steady : 1;
+      const rate = w.turret * steady * (0.3 + 0.7 * c01(Math.abs(err) / 0.45));
+      const step = rate * dt;
+      p.tr = wrap(p.tr + clamp(err, -step, step));
+      p.aligned = Math.abs(err) < 0.045;
+    } else p.aligned = false;
+
+    // Firing. Flat guns shoot the moment you press and keep going while held.
+    // Charged guns fill while held and fire when you let go - never on their own.
+    if (w.charge > 0) {
+      if (ctl.fire && p.cool <= 0) {
+        if (!p.charging) { p.charging = true; p.charge = 0; startTone(p); }
+        if (p.lockOn && !w.flat) {
+          const dy = p.lockOn.y - p.y;
+          p.charge = clamp(chargeFor(w, Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z), shotPitch(p, p.h + p.tr, w), dy), 0.04, 1);
+        } else {
+          p.charge = Math.min(1, p.charge + dt / (w.charge * (p.rapidT > 0 ? 0.5 : 1)));
+        }
+        if (p.tone) p.tone.o.frequency.value = 180 + p.charge * 420;
+      } else if (p.charging) {
+        const ready = !w.needFull || p.charge >= 0.995;
+        p.charging = false; stopTone(p);
+        if (ready && p.cool <= 0) fire(p); else { p.charge = 0; sfxTone(0.08, 300, 180, 0.08, 'square'); }
+      }
+    } else if (ctl.fire && p.cool <= 0) fire(p);
+  } else if (p.charging) { p.charging = false; p.charge = 0; stopTone(p); }
+
+  // ---- driving over the height field ----
+  const fx = Math.sin(p.h), fz = Math.cos(p.h);
+  const k = 1 - Math.exp(-CFG.accelK * dt);
+  const slope = slopeAlong(p.x, p.z, p.h) * Math.sign(move || 1);
+  const grip = clamp(1 - slope * CFG.climbDrag, 0.35, 1.2);
+  const load = p.carrying != null ? CFG.flagDrag : 1;     // a flag on your back is heavy
+  p.vx += (fx * move * CFG.maxSpeed * grip * load - p.vx) * k;
+  p.vz += (fz * move * CFG.maxSpeed * grip * load - p.vz) * k;
+  stepPosition(p, dt);
+
+  if (p.alive) {
+    const sp = Math.hypot(p.vx, p.vz);
+    p.dustT -= dt;
+    if (sp > 2 && p.dustT <= 0) {
+      p.dustT = 0.07;
+      for (const s of [-1, 1]) emit(p.x - fx * 1.4 + fz * s, p.y + 0.2, p.z - fz * 1.4 - fx * s, { count: 1, color: [0xc9cdc8, 0xb4b8b2], size: 0.3, grow: 2.4, life: 0.8, speed: 0.6, up: 0.6, opacity: 0.6 });
+    }
+    if (p.hp < 0.4 && phase === 'play') { p.smokeT -= dt; if (p.smokeT <= 0) { p.smokeT = 0.12; emit(p.x, p.y + 1.4, p.z, { count: 1, color: [0x6b6e71, 0x45484b], size: 0.35, grow: 2.5, life: 1.2, speed: 0.4, up: 1.6, opacity: 0.6 }); } }
+  } else if (phase === 'play' || phase === 'outro') {
+    p.smokeT -= dt; if (p.smokeT <= 0) { p.smokeT = 0.1; emit(p.x, p.y + 1.2, p.z, { count: 1, color: [0x3d3f42, 0x2c2e31, 0xff7a2b], size: 0.5, grow: 3, life: 1.8, speed: 0.5, up: 2.2, opacity: 0.7 }); }
+  }
+}
+
+// Move, but refuse anything steeper than the tank can climb. Axis by axis, so a
+// cliff face is something you slide along instead of sticking to.
+function stepPosition(p, dt) {
+  const h0 = groundHeight(p.x, p.z);
+  const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+  const tryMove = (x, z) => {
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (d < 1e-5) return true;
+    return (groundHeight(x, z) - h0) / d <= CFG.maxClimb;
+  };
+  if (tryMove(nx, nz)) { p.x = nx; p.z = nz; }
+  else if (tryMove(nx, p.z)) { p.x = nx; p.vz *= 0.4; }
+  else if (tryMove(p.x, nz)) { p.z = nz; p.vx *= 0.4; }
+  else { p.vx *= 0.2; p.vz *= 0.2; }
+  p.y = groundHeight(p.x, p.z);
+}
+
+function collide() {
+  const A = ARENA - CFG.tankR, R = CFG.tankR;
+  const list = liveTanks();
+  for (const p of list) {
+    for (const o of obstacles) {
+      if (o.top < p.y + 0.35) continue;         // driving over something sunk below us
+      let nx, nz, pen;
+      if (o.type === 'box') {
+        const cx = clamp(p.x, o.x - o.hw, o.x + o.hw), cz = clamp(p.z, o.z - o.hd, o.z + o.hd);
+        const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+        if (d >= R) continue;
+        if (d > 0.0001) { nx = dx / d; nz = dz / d; pen = R - d; }
+        else {
+          const ox = o.hw - Math.abs(p.x - o.x), oz = o.hd - Math.abs(p.z - o.z);
+          if (ox < oz) { nx = Math.sign(p.x - o.x) || 1; nz = 0; pen = ox + R; } else { nx = 0; nz = Math.sign(p.z - o.z) || 1; pen = oz + R; }
+        }
+      } else {
+        const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + R;
+        if (d >= min || d < 0.0001) continue;
+        nx = dx / d; nz = dz / d; pen = min - d;
+      }
+      p.x += nx * pen; p.z += nz * pen;
+      const vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; }
+    }
+    if (MAP.shape === 'circle') {
+      const d = Math.hypot(p.x, p.z);
+      if (d > A) { const nx = p.x / d, nz = p.z / d; p.x = nx * A; p.z = nz * A; const vn = p.vx * nx + p.vz * nz; if (vn > 0) { p.vx -= vn * nx; p.vz -= vn * nz; } }
+    } else {
+      if (p.x < -A) { p.x = -A; p.vx = Math.max(0, p.vx); } if (p.x > A) { p.x = A; p.vx = Math.min(0, p.vx); }
+      if (p.z < -A) { p.z = -A; p.vz = Math.max(0, p.vz); } if (p.z > A) { p.z = A; p.vz = Math.min(0, p.vz); }
+    }
+    p.y = groundHeight(p.x, p.z);
+  }
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j];
+    const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = R * 2;
+    if (d < min && d > 0.0001 && Math.abs(a.y - b.y) < 2) {
+      const nx = dx / d, nz = dz / d, push = (min - d) / 2;
+      a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+      const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
+      if (rv < 0) { a.vx += rv * nx * 0.5; a.vz += rv * nz * 0.5; b.vx -= rv * nx * 0.5; b.vz -= rv * nz * 0.5; }
+    }
+  }
+}
+
+// ---------------- Per-frame presentation ----------------
+const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _nv = new THREE.Vector3();
+function poseTank(p) {
+  p.group.position.set(p.x, p.y, p.z);
+  const n = groundNormal(p.x, p.z);
+  _nv.set(n.x, n.y, n.z);
+  _q1.setFromUnitVectors(UP3, _nv);
+  _q2.setFromAxisAngle(UP3, p.h);
+  p.group.quaternion.copy(_q1).multiply(_q2);
+  p.turret.rotation.y = p.tr;
+}
+
+// The dotted path and the ring on the ground: the whole point is that you can
+// see where this shot lands before you take it.
+function updateAimGuide(p, full) {
+  if (!p.alive || (phase !== 'play' && phase !== 'lobby')) { p.guide.count = 0; p.aimRing.visible = false; p.aimDot.visible = false; return; }
+  const w = weaponOf(p);
+  if (!full) {
+    // Someone else's tank: just a couple of dots out of the barrel.
+    const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
+    for (let i = 0; i < 3; i++) {
+      const d = 2.4 + i * 1.1;
+      _m4.makeTranslation(p.x + fx * d, p.y + CFG.muzzleY + 0.1, p.z + fz * d);
+      _m4.scale(_s3.set(0.5, 0.5, 0.5));
+      p.guide.setMatrixAt(i, _m4);
+    }
+    p.guide.count = 3; p.guide.instanceMatrix.needsUpdate = true;
+    p.aimRing.visible = false; p.aimDot.visible = false;
+    return;
+  }
+  // Before you squeeze the trigger a charged gun shows where a half charge would
+  // land, then tracks the real power as soon as you start charging.
+  const idle = w.charge > 0 && !p.charging;
+  const hit = predictShot(p, idle ? 0.5 : undefined);
+  const n = guidePts.length / 3;
+  const want = Math.min(GUIDE_DOTS, Math.max(6, Math.round(n / (w.flat ? 10 : 3))));
+  let c = 0;
+  for (let i = 0; i < want; i++) {
+    const idx = Math.floor((i + 1) / want * (n - 1)) * 3;
+    const t = i / want;
+    _m4.makeTranslation(guidePts[idx], guidePts[idx + 1], guidePts[idx + 2]);
+    _m4.scale(_s3.setScalar(0.55 + t * 0.5));
+    p.guide.setMatrixAt(c++, _m4);
+  }
+  p.guide.count = c; p.guide.instanceMatrix.needsUpdate = true;
+  const nr = groundNormal(hit.x, hit.z);
+  p.aimRing.visible = true;
+  p.aimRing.position.set(hit.x, (hit.hitTank ? hit.y : groundHeight(hit.x, hit.z) + 0.08), hit.z);
+  p.aimRing.quaternion.setFromUnitVectors(UP3, _nv.set(nr.x, nr.y, nr.z));
+  p.aimRing.rotateX(-Math.PI / 2);
+  const r = Math.max(1.1, w.splash * 0.85);
+  p.aimRing.scale.setScalar(r);
+  p.aimRing.material.opacity = (hit.hitTank ? 1 : 0.65) * (idle ? 0.55 : 1);
+  p.guide.material.opacity = idle ? 0.4 : 0.7;
+  p.aimDot.visible = true;
+  p.aimDot.position.copy(p.aimRing.position);
+  p.aimDot.scale.setScalar(hit.hitTank ? 2.2 : 1);
+}
+const _m4 = new THREE.Matrix4(), _s3 = new THREE.Vector3();

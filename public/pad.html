@@ -10,7 +10,7 @@
 <style>
 :root{
   --bg:#14181c; --panel:#1f252b; --line:#323a42; --fg:#eef1f3; --dim:#8d99a4;
-  --me:#e0483a; --danger:#ff5a4e; --ok:#4cd08a;
+  --me:#e0483a; --danger:#ff5a4e; --ok:#4cd08a; --hot:#ffd34d;
   --display:"Arial Black","Segoe UI Black",Impact,system-ui,sans-serif;
   --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme:dark;
@@ -18,7 +18,7 @@
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);overflow:hidden;overscroll-behavior:none;touch-action:none}
 .screen{position:fixed;inset:0;display:flex;flex-direction:column;
-  padding:max(10px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
 [hidden]{display:none!important}
 h1{font-family:var(--display);font-size:28px;letter-spacing:.02em;margin:0;line-height:1}
 .muted{color:var(--dim)}
@@ -27,47 +27,56 @@ h1{font-family:var(--display);font-size:28px;letter-spacing:.02em;margin:0;line-
 #join{align-items:center;justify-content:center;gap:18px;text-align:center}
 #join form{display:flex;flex-direction:column;gap:12px;width:min(340px,100%)}
 input#room{font:800 22px var(--display);letter-spacing:.2em;text-transform:uppercase;padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--fg);text-align:center;-webkit-user-select:text;user-select:text}
-input#room:focus{outline:none;border-color:var(--fg)}
 input#name{font:600 20px var(--body);padding:14px 16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);color:var(--fg);text-align:center;-webkit-user-select:text;user-select:text}
-input#name:focus{outline:none;border-color:var(--fg)}
+input:focus{outline:none;border-color:var(--fg)}
 .btn{font:800 18px var(--body);letter-spacing:.04em;text-transform:uppercase;padding:16px 20px;border-radius:12px;border:0;background:var(--fg);color:var(--bg);touch-action:manipulation}
 .btn:active{transform:scale(.98)}
 .btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--line)}
+.btn:disabled{opacity:.35}
 #joinStatus{min-height:1.3em;font-size:14px}
 
-/* Pad */
-#pad{gap:8px}
-.bar{display:flex;align-items:center;gap:12px;min-height:44px}
-.chip{display:flex;align-items:center;gap:8px;font-weight:800;font-size:17px;min-width:0}
-.chip i{width:18px;height:18px;border-radius:5px;background:var(--me);flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
-.chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hp{flex:1;height:12px;border-radius:6px;background:var(--panel);overflow:hidden;min-width:60px;border:1px solid var(--line)}
+/* Top bar */
+#pad{gap:6px}
+.bar{display:flex;align-items:center;gap:10px;min-height:40px}
+.chip{display:flex;align-items:center;gap:7px;font-weight:800;font-size:16px;min-width:0;flex:none}
+.chip i{width:16px;height:16px;border-radius:5px;background:var(--me);flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+.chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:24vw}
+.hp{flex:1;height:11px;border-radius:6px;background:var(--panel);overflow:hidden;min-width:50px;border:1px solid var(--line)}
 .hp b{display:block;height:100%;width:100%;background:var(--me);transition:width .15s}
 .stat{font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;white-space:nowrap}
-.stat em{font-style:normal;color:var(--dim);font-weight:600;margin-left:3px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
-#ping{font-size:12px;color:var(--dim);min-width:46px;text-align:right}
+.stat em{font-style:normal;color:var(--dim);font-weight:600;margin-left:3px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+#teamTag{font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border-radius:7px;border:1px solid var(--line)}
+#ping{font-size:11px;color:var(--dim);min-width:42px;text-align:right}
 #ping.bad{color:var(--danger)}
-#status{text-align:center;font-weight:700;font-size:15px;min-height:22px;color:var(--dim)}
-#status.big{font-family:var(--display);font-size:22px;color:var(--fg)}
-.controls{flex:1;display:flex;gap:10px;min-height:0;position:relative}
-.zone{flex:1;position:relative;border-radius:22px;background:
+#status{text-align:center;font-weight:700;font-size:14px;min-height:19px;color:var(--dim)}
+#status.big{font-family:var(--display);font-size:21px;color:var(--fg)}
+
+/* Controls */
+.controls{flex:1;display:flex;gap:8px;min-height:0;position:relative}
+.zone{flex:1;position:relative;border-radius:20px;background:
   radial-gradient(circle at 50% 50%,rgba(255,255,255,.04),transparent 60%),var(--panel);border:1px solid var(--line);overflow:hidden}
-.zone .hint{position:absolute;inset:auto 0 12px;text-align:center;font-size:12px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
-.zone .base{position:absolute;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(0,0,0,.18);left:50%;top:50%;pointer-events:none;transition:border-color .1s,background-color .1s}
-.zone .base svg{position:absolute;inset:-9px;width:calc(100% + 18px);height:calc(100% + 18px);transform:rotate(-90deg)}
-.zone .knob{position:absolute;width:70px;height:70px;margin:-35px 0 0 -35px;border-radius:50%;background:var(--me);left:50%;top:50%;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2)}
-.zone .knob.aim{background:var(--fg);box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 5px var(--me)}
-#aimZone .base{border-style:dashed;border-color:rgba(255,255,255,.35)}
-#aimZone.hot .base{border-style:solid;border-color:var(--danger);background:rgba(255,90,78,.14)}
-#aimZone.hot .knob{background:var(--danger)}
+.zone .hint{position:absolute;inset:auto 0 8px;text-align:center;font-size:11px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
+.zone .base{position:absolute;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(0,0,0,.18);left:50%;top:50%;pointer-events:none}
+.zone .knob{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:var(--me);left:50%;top:50%;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2)}
+.zone .knob.aim{background:var(--fg);box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 4px var(--me)}
+/* The aim dial: a live needle for where the turret actually points, plus a faint
+   marker for the hull, so you always know which way the gun is facing. */
+#aimZone .base{border-color:rgba(255,255,255,.26)}
+.needle{position:absolute;left:50%;top:50%;width:72px;height:0;pointer-events:none;transform-origin:0 0}
+.needle::after{content:"";position:absolute;left:52px;top:-9px;border:9px solid transparent;border-left-color:var(--hot);filter:drop-shadow(0 0 4px rgba(0,0,0,.6))}
+.needle::before{content:"";position:absolute;left:14px;top:-2px;width:40px;height:4px;border-radius:2px;background:var(--hot);opacity:.85}
+.needle.hull::after{border-left-color:#7f8c99;border-width:6px;top:-6px;left:40px}
+.needle.hull::before{background:#7f8c99;opacity:.4;width:30px;left:12px;height:3px}
+.needle.on::after{border-left-color:var(--ok)}
+.needle.on::before{background:var(--ok)}
 .dead .controls{opacity:.35}
-#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;background:rgba(20,24,28,.88);border-radius:22px;padding:16px}
-#overlay p{margin:0}
-#abil{display:flex;flex-direction:column;gap:8px;justify-content:center;width:86px;flex:none}
-.ab{position:relative;flex:1;max-height:96px;min-height:56px;border:0;border-radius:18px;padding:0;color:var(--fg);
-  background:conic-gradient(var(--c) calc(var(--p,0) * 1turn),rgba(255,255,255,.07) 0);touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font:800 11px var(--body);letter-spacing:.06em;text-transform:uppercase;isolation:isolate}
-.ab::before{content:"";position:absolute;inset:4px;border-radius:14px;background:var(--panel);z-index:-1;transition:background-color .15s}
-.ab svg{width:26px;height:26px;fill:var(--c);opacity:.45}
+
+/* Abilities + fire */
+#abil{display:flex;flex-direction:column;gap:6px;justify-content:center;width:72px;flex:none}
+.ab{position:relative;flex:1;max-height:84px;min-height:46px;border:0;border-radius:16px;padding:0;color:var(--fg);
+  background:conic-gradient(var(--c) calc(var(--p,0) * 1turn),rgba(255,255,255,.07) 0);touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;isolation:isolate}
+.ab::before{content:"";position:absolute;inset:4px;border-radius:12px;background:var(--panel);z-index:-1;transition:background-color .15s}
+.ab svg{width:22px;height:22px;fill:var(--c);opacity:.45}
 .ab span{opacity:.6}
 .ab.ready::before{background:var(--c)}
 .ab.ready svg{fill:#10161b;opacity:1}
@@ -77,39 +86,76 @@ input#name:focus{outline:none;border-color:var(--fg)}
 .ab:active{transform:scale(.95)}
 @keyframes abpulse{50%{filter:brightness(1.18)}}
 @media (prefers-reduced-motion:reduce){.ab.ready{animation:none}}
-.loadout{display:flex;flex-direction:column;gap:6px;width:min(520px,100%)}
+
+#firecol{width:106px;flex:none;display:flex;flex-direction:column;gap:6px}
+#lockBtn{flex:none;height:52px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--dim);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#lockBtn small{font-weight:600;font-size:10px;opacity:.7}
+#lockBtn.on{border-color:var(--hot);color:#10161b;background:var(--hot)}
+#fireBtn{flex:1;border:0;border-radius:22px;position:relative;touch-action:manipulation;color:var(--fg);
+  background:conic-gradient(var(--fc,var(--hot)) calc(var(--fp,0) * 1turn),rgba(255,255,255,.08) 0);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;isolation:isolate;font:900 15px var(--display);letter-spacing:.06em}
+#fireBtn::before{content:"";position:absolute;inset:5px;border-radius:18px;background:#2b3238;z-index:-1;transition:background-color .1s}
+#fireBtn.ready::before{background:#3a2a1c}
+#fireBtn.charging::before{background:#53300f}
+#fireBtn.cool::before{background:#262c32}
+#fireBtn .wn{font:800 10px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
+#fireBtn.ready .wn{color:var(--hot)}
+#fireBtn:active{transform:scale(.98)}
+#fireBtn .sub{font:700 10px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+
+/* Overlay panels */
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(16,19,23,.975);backdrop-filter:blur(6px);border-radius:20px;padding:12px;overflow:auto}
+#overlay p{margin:0}
+.loadout{display:flex;flex-direction:column;gap:5px;width:min(560px,100%)}
 .loadout .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
-.loadout .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.loadout .opt{font:700 13px var(--body);padding:9px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation;display:flex;flex-direction:column;gap:2px;align-items:center}
-.loadout .opt small{font-weight:500;color:var(--dim);font-size:11px;line-height:1.25}
-.loadout .opt.on{border-color:#ff9f43;background:color-mix(in srgb,#ff9f43 22%,var(--panel))}
-/* Looping 3D preview of the selected power-up */
-.pv{position:relative;flex:none;width:100%;height:clamp(96px,27vh,170px);border-radius:12px;overflow:hidden;background:#242c34;border:1px solid var(--line)}
+.loadout .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.loadout .grid.g3{grid-template-columns:repeat(3,1fr)}
+.loadout .opt{font:700 12px var(--body);padding:8px 5px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation;display:flex;flex-direction:column;gap:2px;align-items:center}
+.loadout .opt small{font-weight:500;color:var(--dim);font-size:10px;line-height:1.2}
+.loadout .opt.on{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 20%,var(--panel))}
+.pv{position:relative;flex:none;width:100%;height:clamp(84px,22vh,150px);border-radius:12px;overflow:hidden;background:#242c34;border:1px solid var(--line)}
 .pv canvas{display:block;width:100%;height:100%}
 .pvtag{position:absolute;left:9px;top:7px;font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:#ffc98a;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 .pvnote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--dim)}
 .pv.live .pvnote{display:none}
-#overlay{overflow:auto}
-.pick{display:flex;flex-direction:column;gap:8px;width:min(620px,100%)}
+.pick{display:flex;flex-direction:column;gap:7px;width:min(640px,100%)}
 .pick .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-align:left}
-.pick .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.pick .grid.r{grid-template-columns:repeat(4,1fr)}
-.pick .opt{font:700 14px var(--body);padding:10px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation}
+.pick .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.pick .grid.m{grid-template-columns:repeat(4,1fr)}
+.pick .grid.r{grid-template-columns:repeat(3,1fr)}
+.pick .opt{font:700 13px var(--body);padding:9px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation}
 .pick .opt.on{border-color:var(--me);background:color-mix(in srgb,var(--me) 25%,var(--panel))}
-.pchips{display:flex;flex-wrap:wrap;gap:6px}
-.pchip{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 8px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font:700 13px var(--body);color:var(--fg)}
-.pchip i{width:12px;height:12px;border-radius:3px}
-.pchip button{border:0;border-radius:6px;width:30px;height:30px;background:rgba(255,255,255,.1);color:var(--fg);font-size:14px;touch-action:manipulation}
-.pchip.add{padding:8px 12px;border-style:dashed;font-weight:800}
+.pchips{display:flex;flex-wrap:wrap;gap:5px}
+.pchip{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 8px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font:700 12px var(--body);color:var(--fg)}
+.pchip i{width:11px;height:11px;border-radius:3px}
+.pchip button{border:0;border-radius:6px;width:28px;height:28px;background:rgba(255,255,255,.1);color:var(--fg);font-size:13px;touch-action:manipulation}
+.pchip.add{padding:7px 11px;border-style:dashed;font-weight:800}
 .pick .acts{display:flex;gap:8px;justify-content:flex-end}
-.pick .btn{padding:11px 18px;font-size:15px}
-.btn:disabled{opacity:.35}
-#rankBig{font:900 64px/1 var(--display)}
-#fsBtn,#menuBtn{font-size:12px;padding:8px 10px}
+.pick .btn{padding:10px 16px;font-size:14px}
+#rankBig{font:900 46px/1 var(--display)}
+.resbox{display:flex;flex-direction:column;gap:8px;width:min(560px,100%)}
+.rtop{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
+.rsum{font-size:13px;line-height:1.5;text-align:right}
+.rsum b{font-size:17px}
+.tline{display:flex;align-items:center;justify-content:center;gap:8px;font:900 18px var(--display)}
+.tline i{color:var(--dim);font-style:normal}
+.rtab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.rtab th{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
+.rtab th:nth-child(2){text-align:left}
+.rtab td{padding:6px;text-align:right;font-weight:700;font-size:14px;border-bottom:1px solid rgba(255,255,255,.06)}
+.rtab td:nth-child(2){text-align:left;display:flex;align-items:center;gap:7px}
+.rtab td.rk{text-align:left;font-family:var(--display);width:28px}
+.rtab td.kk{color:var(--hot)}
+.rtab .sw{width:12px;height:12px;border-radius:4px;flex:none}
+.rtab tr.me td{background:rgba(255,255,255,.08)}
+#fsBtn,#menuBtn{font-size:11px;padding:7px 9px}
+.sidebtns{display:flex;gap:6px}
 @media (orientation:portrait){
   .controls{flex-direction:column}
-  #abil{flex-direction:row;width:auto;height:72px;flex:none}
+  #abil{flex-direction:row;width:auto;height:64px;flex:none}
   .ab{max-height:none}
+  #firecol{flex-direction:row;width:auto;height:92px}
+  #lockBtn{width:92px;height:auto}
 }
 </style>
 </head>
@@ -129,11 +175,14 @@ input#name:focus{outline:none;border-color:var(--fg)}
 <section id="pad" class="screen" hidden>
   <div class="bar">
     <div class="chip"><i id="swatch"></i><span id="myName">Player</span></div>
+    <span id="teamTag" hidden></span>
     <div class="hp"><b id="hpFill"></b></div>
     <div class="stat"><span id="kills">0</span><em>kills</em></div>
     <div id="ping">-- ms</div>
-    <button id="menuBtn" class="btn ghost" type="button" hidden>Menu</button>
-    <button id="fsBtn" class="btn ghost" type="button">Full screen</button>
+    <div class="sidebtns">
+      <button id="menuBtn" class="btn ghost" type="button" hidden>Menu</button>
+      <button id="fsBtn" class="btn ghost" type="button">Full screen</button>
+    </div>
   </div>
   <div id="status">Connecting...</div>
   <div class="controls">
@@ -148,19 +197,24 @@ input#name:focus{outline:none;border-color:var(--fg)}
     </div>
     <div id="aimZone" class="zone">
       <div class="base">
-        <svg viewBox="0 0 100 100"><circle id="ring" cx="50" cy="50" r="47" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="296" stroke-dashoffset="296"/></svg>
+        <div class="needle hull" id="hullNeedle"></div>
+        <div class="needle" id="aimNeedle"></div>
       </div>
       <div class="knob aim"></div>
-      <div class="hint">Aim · push past the ring to fire</div>
+      <div class="hint">Aim the turret</div>
+    </div>
+    <div id="firecol">
+      <button type="button" id="lockBtn">Lock<small>assist</small></button>
+      <button type="button" id="fireBtn"><span class="wn" id="fireWeapon">Cannon</span><span id="fireLabel">FIRE</span><span class="sub" id="fireSub"></span></button>
     </div>
     <div id="overlay" hidden></div>
   </div>
 </section>
 
 <script src="vendor/peerjs.min.js"></script>
+<script src="js/core.js"></script>
 <script>
 'use strict';
-const $ = s => document.querySelector(s);
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -170,14 +224,17 @@ if (!myId) { myId = Math.random().toString(36).slice(2, 12); store.set('tp_id', 
 $('#name').value = store.get('tp_name') || '';
 
 let ws = null, wantOpen = false, retry = 0, myName = '';
-let state = { phase:'lobby', alive:false, chargeTime:1.15 };
-const input = { x:0, y:0, ax:0, ay:0, f:0 };
+let state = { phase:'lobby', alive:false, ct:1.15, wp:'cannon' };
+const input = { x:0, y:0, ax:0, ay:0, f:0, lock:0 };
 let lastSent = '', lastSendAt = 0, sendTimer = 0;
+// Live turret feedback from the big screen: where the gun points right now.
+const live = { tr:0, hull:0, charge:0, ready:1, locked:0, aligned:0, cool:0, at:0 };
 
 // ---------- Networking ----------
-// Local mode (node server.js): WebSocket relay. Online mode (Vercel): WebRTC straight to the big screen.
-const PEER_PREFIX = 'tankparty-v1-';
-let mode = null, room = (new URLSearchParams(location.search).get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const params = new URLSearchParams(location.search);
+let mode = null;
+let room = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const viaScreen = (params.get('via') || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
 const modeReady = (async () => {
   try {
     const r = await fetch('/info', { cache: 'no-store' });
@@ -187,7 +244,7 @@ const modeReady = (async () => {
   if (!room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
 })();
 
-function onLinkOpen(){ retry = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName })); }
+function onLinkOpen(){ retry = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined })); }
 function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
 
 function connectWs(){
@@ -217,10 +274,10 @@ function connectPeer(){
   });
 }
 function dial(){
-  const c = peer.connect(PEER_PREFIX + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
+  const c = peer.connect('tankparty-v2-' + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
   conn = c;
   clearTimeout(openTimer);
-  openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus('Still connecting. Make sure you are on the same Wi-Fi as the screen.', false); try { c.close(); } catch (e) {} redial(); } }, 12000);
+  openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus('Still connecting. Check the room code and your connection.', false); try { c.close(); } catch (e) {} redial(); } }, 12000);
   c.on('open', () => { if (conn !== c) return; clearTimeout(openTimer); onLinkOpen(); });
   c.on('data', d => onMessage(typeof d === 'string' ? d : String(d)));
   c.on('close', () => { if (conn === c && wantOpen) { setStatus('Reconnecting...', false); redial(); } });
@@ -235,9 +292,8 @@ function raw(s){
   else if (conn && conn.open) { try { conn.send(s); } catch (e) {} }
 }
 
-// Inputs go out immediately on change (at most ~120/s), plus a keepalive.
 function pushInput(force){
-  const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f}`;
+  const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f},${input.lock}`;
   const now = performance.now();
   if (!force && s === lastSent) return;
   if (!force && now - lastSendAt < 8) { clearTimeout(sendTimer); sendTimer = setTimeout(() => pushInput(true), 8); return; }
@@ -246,37 +302,105 @@ function pushInput(force){
 setInterval(() => pushInput(true), 250);
 setInterval(() => raw(`p,${performance.now().toFixed(1)}`), 1000);
 
+// Closing the tab gives up the slot straight away, so nobody is left as a ghost.
+function sayGoodbye(){
+  if (!wantOpen) return;
+  wantOpen = false;
+  raw(JSON.stringify({ t:'bye' }));
+  try { if (ws) ws.close(); } catch(e){}
+  try { if (conn) conn.close(); } catch(e){}
+}
+addEventListener('pagehide', sayGoodbye);
+addEventListener('beforeunload', sayGoodbye);
+addEventListener('pageshow', e => { if (e.persisted && myName) { wantOpen = true; retry = 0; connect(); } });
+
 function onMessage(data){
+  const c0 = data.charCodeAt(0);
+  if (c0 === 97) {                      // 'a' = live turret feedback
+    const a = data.split(',');
+    live.tr = (+a[1] || 0) / 100; live.hull = (+a[2] || 0) / 100;
+    live.charge = (+a[3] || 0) / 100;
+    const fl = +a[4] || 0;
+    live.ready = fl & 1; live.locked = fl & 2; live.aligned = fl & 4; live.charging = fl & 8;
+    live.cool = (+a[5] || 0) / 100; live.at = performance.now();
+    return;
+  }
   let m; try { m = JSON.parse(data); } catch(e){ return; }
   if (m.t === 'p') {
     const rtt = Math.round(performance.now() - m.ts);
     const el = $('#ping'); el.textContent = rtt + ' ms'; el.classList.toggle('bad', rtt > 80);
-  } else if (m.t === 'nohost') {
-    setStatus('Open the game on the big screen.', false);
-  } else if (m.t === 'full') {
-    setStatus('The game is full (6 players).', false);
-  } else if (m.t === 's') {
-    Object.assign(state, m);
-    if (m.ab) abRecv = performance.now();
-    render();
-  } else if (m.t === 'buzz') {
-    buzz(m.ms || 40);
-  } else if (m.t === 'hello?') {
-    raw(JSON.stringify({ t:'hello', name: myName }));
-  }
+  } else if (m.t === 'nohost') setStatus('Open the game on the big screen.', false);
+  else if (m.t === 'full') setStatus('The game is full.', false);
+  else if (m.t === 's') { Object.assign(state, m); if (m.ab) abRecv = performance.now(); render(); }
+  else if (m.t === 'buzz') buzz(m.ms || 40);
+  else if (m.t === 'hello?') raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined }));
 }
 
 // ---------- UI ----------
 const OFF = {
-  triple: ['Triple Shot', 'Triple', 'Next shot fires 3 shells'],
-  big:    ['Heavy Shell', 'Heavy', 'Next shot: much bigger blast'],
-  rapid:  ['Rapid Fire', 'Rapid', '6 s fast charge, no reload'],
+  triple: ['Triple Shot', 'Triple', 'Next shot fires 3'],
+  big:    ['Heavy Shell', 'Heavy', 'Bigger blast'],
+  rapid:  ['Rapid Fire', 'Rapid', 'Fast charge, no reload'],
 };
+const SHORT = { cannon:'Cannon', shotgun:'Shotgun', sniper:'Sniper', artillery:'Artillery' };
+
+function weaponHtml(){
+  return `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
+    `<button type="button" class="opt${state.wp === k ? ' on' : ''}" data-wp="${k}">${WEAPONS[k].name}<small>${WEAPONS[k].blurb}</small></button>`).join('')}</div></div>`;
+}
 function loadoutHtml(){
-  return `<div class="loadout"><div class="lbl">Your attack power-up</div><div class="pvslot"></div><div class="grid">${Object.entries(OFF).map(([k, v]) =>
+  return `<div class="loadout"><div class="lbl">Attack power-up</div><div class="grid g3">${Object.entries(OFF).map(([k, v]) =>
     `<button type="button" class="opt${state.off === k ? ' on' : ''}" data-off="${k}">${v[0]}<small>${v[2]}</small></button>`).join('')}</div></div>`;
 }
+function teamHtml(){
+  if (!state.teams) return '';
+  const w = state.want;
+  return `<div class="loadout"><div class="lbl">Side</div><div class="grid g3">
+    <button type="button" class="opt${w == null ? ' on' : ''}" data-team="auto">Auto</button>
+    <button type="button" class="opt${w === 0 ? ' on' : ''}" data-team="0">Crimson</button>
+    <button type="button" class="opt${w === 1 ? ' on' : ''}" data-team="1">Azure</button></div></div>`;
+}
 function setStatus(text, big){ const el = $('#status'); el.textContent = text; el.classList.toggle('big', !!big); }
+
+// End of session: your rank, the full table, and a way out to another room.
+function resultsHtml(s){
+  const rows = (s.board || []).map((b, i) => {
+    const [name, col, kills, deaths, caps, team] = b;
+    const me = i + 1 === s.rank;
+    return `<tr class="${me ? 'me' : ''}"><td class="rk">${i + 1}</td>
+      <td><span class="sw" style="background:${col}"></span>${esc(name)}</td>
+      <td class="kk">${kills}</td><td>${deaths}</td>${s.objcol ? `<td>${caps}</td>` : ''}</tr>`;
+  }).join('');
+  const teamLine = s.teams && s.sc
+    ? `<div class="tline"><span style="color:${TEAMS[0].hex}">${TEAMS[0].name} ${s.sc[0]}</span><i>-</i><span style="color:${TEAMS[1].hex}">${TEAMS[1].name} ${s.sc[1]}</span></div>` : '';
+  return `<div class="resbox">
+    <div class="rtop"><div><div class="muted lbl">Your rank</div><div id="rankBig" style="color:var(--me)">#${s.rank}</div></div>
+      <div class="rsum"><b>${s.kills}</b> kills<br><b>${s.deaths}</b> deaths<br><span class="muted">of ${s.total} players</span></div></div>
+    ${teamLine}
+    <table class="rtab"><thead><tr><th>#</th><th>Player</th><th>K</th><th>D</th>${s.objcol ? `<th>${s.objcol === 'caps' ? 'Caps' : 'Zones'}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table>
+    <button type="button" class="btn ghost" data-act="leave">Leave &amp; join another room</button>
+  </div>`;
+}
+
+// Hand the slot back and return to the code prompt, ready for a different room.
+function leaveRoom(){
+  sayGoodbye();
+  state = { phase:'lobby', alive:false, ct:1.15, wp:'cannon' };
+  input.x = input.y = input.ax = input.ay = input.f = input.lock = 0;
+  if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
+  conn = null; ws = null;
+  $('#pad').hidden = true; $('#join').hidden = false;
+  $('#overlay').hidden = true; $('#overlay').innerHTML = '';
+  if (mode === 'peer') {
+    room = '';
+    try { history.replaceState(null, '', location.pathname); } catch(e){}
+    $('#room').hidden = false; $('#room').required = true; $('#room').value = '';
+    $('#joinStatus').textContent = 'Session finished. Enter the code of the room you want next.';
+  } else {
+    $('#joinStatus').textContent = 'Session finished. Tap Join game to come back.';
+  }
+}
+
 function render(){
   const s = state;
   document.documentElement.style.setProperty('--me', s.color || '#e0483a');
@@ -284,20 +408,32 @@ function render(){
   $('#hpFill').style.width = Math.max(0, Math.round((s.hp ?? 1) * 100)) + '%';
   $('#kills').textContent = s.kills ?? 0;
   $('#pad').classList.toggle('dead', s.phase === 'play' && !s.alive);
+  const tt = $('#teamTag');
+  if (s.teams && s.team != null) {
+    tt.hidden = false;
+    tt.textContent = s.sc ? `${TEAMS[s.team].name} ${s.sc[s.team]}-${s.sc[1 - s.team]}` : TEAMS[s.team].name;
+    tt.style.color = TEAMS[s.team].hex; tt.style.borderColor = TEAMS[s.team].hex;
+  } else tt.hidden = true;
+  $('#fireWeapon').textContent = SHORT[s.wp] || 'Cannon';
+
   const ov = $('#overlay');
   ov.hidden = true; ov.innerHTML = '';
   if (s.setup && (s.phase === 'lobby' || s.phase === 'over')) {
-    setStatus(s.vip ? 'Set up the session' : 'Picking a map...', false);
-    if (!s.vip) { showOverlay(`<p class="muted">The first player is choosing the map and rounds.</p>`, false); return; }
+    setStatus(s.vip ? 'Set up the session' : 'Picking the battle...', false);
+    if (!s.vip) { showOverlay(`<p class="muted">The first player is choosing mode, arena and length.</p>`, false); return; }
     ov.hidden = false;
-    const pl = (s.setup.pl || []).map(([c, n, k, col]) => `<span class="pchip"><i style="background:${col}"></i>${esc(n)}${k === 'pad' ? '' : `<button type="button" data-rmc="${c}" aria-label="Remove ${esc(n)}">✕</button>`}</span>`).join('')
-      + ((s.setup.pl || []).length < 6 ? '<button type="button" class="pchip add" data-addcpu="1">+ CPU</button>' : '');
-    ov.innerHTML = `<div class="pick"><div class="muted lbl">Players</div><div class="pchips">${pl}</div><div class="muted lbl">Map</div><div class="grid">${s.setup.maps.map(([k, n]) =>
-      `<button type="button" class="opt${s.setup.map === k ? ' on' : ''}" data-map="${k}">${esc(n)}</button>`).join('')}</div>
-      <div class="muted lbl">Rounds</div><div class="grid r">${[3, 5, 7, 10].map(r =>
-      `<button type="button" class="opt${s.setup.rounds === r ? ' on' : ''}" data-r="${r}">${r}</button>`).join('')}</div>
+    const su = s.setup;
+    const pl = (su.pl || []).map(([c, n, k, col]) => `<span class="pchip"><i style="background:${col}"></i>${esc(n)}${k === 'pad' ? '' : `<button type="button" data-rmc="${c}" aria-label="Remove ${esc(n)}">✕</button>`}</span>`).join('')
+      + ((su.pl || []).length < CFG.maxPlayers ? '<button type="button" class="pchip add" data-addcpu="1">+ CPU</button>' : '');
+    ov.innerHTML = `<div class="pick"><div class="muted lbl">Players</div><div class="pchips">${pl}</div>
+      <div class="muted lbl">Mode</div><div class="grid m">${su.modes.map(([k, n]) =>
+        `<button type="button" class="opt${su.mode === k ? ' on' : ''}" data-mode="${k}">${esc(n)}</button>`).join('')}</div>
+      <div class="muted lbl">Arena</div><div class="grid">${su.maps.map(([k, n]) =>
+        `<button type="button" class="opt${su.map === k ? ' on' : ''}" data-map="${k}" ${su.mode ? '' : 'disabled'}>${esc(n)}</button>`).join('')}</div>
+      <div class="muted lbl">Length</div><div class="grid r">${(su.lens || []).map((n, i) =>
+        `<button type="button" class="opt${su.len === i ? ' on' : ''}" data-len="${i}">${esc(n)}</button>`).join('') || '<span class="muted">Pick a mode</span>'}</div>
       <div class="acts"><button type="button" class="btn ghost" data-act="back">Back</button>
-      <button type="button" class="btn" data-act="go" ${s.setup.map && s.setup.rounds && (s.setup.pl || []).length >= 2 ? '' : 'disabled'}>Start</button></div></div>`;
+      <button type="button" class="btn" data-act="go" ${su.mode && su.map && su.len != null && (su.pl || []).length >= 2 ? '' : 'disabled'}>Start</button></div></div>`;
     return;
   }
   if (s.phase !== 'lobby' && s.phase !== 'over') lobbyHidden = false;
@@ -306,29 +442,27 @@ function render(){
     setStatus('Practice: drive, aim, fire and try your power-ups', false);
   } else if (s.phase === 'lobby') {
     setStatus(s.count > 1 ? `${s.count} players in. Waiting for start.` : 'Waiting for more players...', false);
-    showOverlay(`<p class="muted">You're in as <b style="color:var(--me)">${esc(s.name)}</b>. Find your color on the big screen.</p>${loadoutHtml()}
+    showOverlay(`<p class="muted">You're in as <b style="color:var(--me)">${esc(s.name)}</b>. Find your colour on the big screen.</p>${weaponHtml()}${loadoutHtml()}${teamHtml()}
       <button type="button" class="btn ghost" data-act="practice">Practice while you wait</button>`, s.vip);
   } else if (s.phase === 'intro') {
-    setStatus(`Round ${s.round} of ${s.rounds}. Get ready!`, true);
+    setStatus(s.teams ? `${MODES[s.mode].name}. Get ready!` : `Round ${s.round} of ${s.rounds}. Get ready!`, true);
   } else if (s.phase === 'play') {
-    setStatus(s.alive ? `Round ${s.round} of ${s.rounds}` : 'Destroyed. You are back next round.', !s.alive);
-    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> You're back next round.</p>${loadoutHtml()}`, false);
+    setStatus(s.alive ? (s.hint || '') : (s.teams ? 'Destroyed. Respawning...' : 'Destroyed. You are back next round.'), !s.alive);
+    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> ${s.teams ? 'Back in a moment.' : "You're back next round."}</p>${weaponHtml()}${loadoutHtml()}`, false);
   } else if (s.phase === 'outro') {
     setStatus(s.msg || 'Round over', true);
   } else if (s.phase === 'over') {
     setStatus('Session over', true);
-    showOverlay(`<p class="muted">Your rank</p><div id="rankBig" style="color:var(--me)">#${s.rank}</div>
-      <p><b>${s.kills}</b> kills · <b>${s.deaths}</b> deaths</p><p class="muted">of ${s.total} players</p>`, s.vip, 'New session');
+    showOverlay(resultsHtml(s), s.vip, 'New session');
   } else if (s.phase === 'waiting') {
     setStatus('You join at the start of the next round.', false);
-    showOverlay(`<p>You join at the start of the next round.</p>${loadoutHtml()}`, false);
+    showOverlay(`<p>You join at the start of the next round.</p>${weaponHtml()}${loadoutHtml()}`, false);
   }
 }
 function showOverlay(html, vip, label){
   const ov = $('#overlay'); ov.hidden = false; ov.innerHTML = html;
-  // The overlay is rebuilt on every sync, so move the live preview into the new slot.
   const slot = ov.querySelector('.pvslot');
-  if (slot) PV.mount(slot, state.off, state.color);
+  if (slot) PV.mount(slot, state.wp, state.off, state.color);
   if (vip && state.canStart) {
     const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
     b.textContent = label || 'Start session';
@@ -338,18 +472,20 @@ function showOverlay(html, vip, label){
     const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'You can start once 2 players have joined.'; ov.appendChild(p);
   }
 }
-function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
 
 $('#overlay').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.act === 'practice') { lobbyHidden = true; render(); return; }
+  if (b.dataset.act === 'leave') { buzz(20); leaveRoom(); return; }
   if (b.dataset.rmc != null) { raw(JSON.stringify({ t:'rm', c: +b.dataset.rmc })); buzz(12); return; }
   if (b.dataset.addcpu) { raw(JSON.stringify({ t:'addcpu' })); buzz(12); return; }
-  // Switch the preview straight away instead of waiting for the big screen to echo back.
-  if (b.dataset.off) { raw(JSON.stringify({ t:'loadout', off: b.dataset.off })); state.off = b.dataset.off; PV.show(state.off); render(); }
+  if (b.dataset.wp) { raw(JSON.stringify({ t:'weapon', w: b.dataset.wp })); state.wp = b.dataset.wp; PV.show(state.wp, state.off); render(); }
+  else if (b.dataset.off) { raw(JSON.stringify({ t:'loadout', off: b.dataset.off })); state.off = b.dataset.off; PV.show(state.wp, state.off); render(); }
+  else if (b.dataset.team) { const v = b.dataset.team === 'auto' ? null : +b.dataset.team; raw(JSON.stringify({ t:'team', v })); state.want = v; render(); }
+  else if (b.dataset.mode) raw(JSON.stringify({ t:'pick', mode: b.dataset.mode }));
   else if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
-  else if (b.dataset.r) raw(JSON.stringify({ t:'pick', rounds: +b.dataset.r }));
+  else if (b.dataset.len) raw(JSON.stringify({ t:'pick', len: +b.dataset.len }));
   else if (b.dataset.act) raw(JSON.stringify({ t: b.dataset.act }));
   else return;
   buzz(12);
@@ -372,7 +508,6 @@ $('#joinForm').addEventListener('submit', async e => {
   keepAwake();
   connect();
 });
-// Keep the phone screen on while playing (works on HTTPS, e.g. the Vercel site).
 let wakeLock = null;
 function keepAwake(){ try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {} }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && wantOpen) keepAwake(); });
@@ -385,7 +520,7 @@ function goFullscreen(){
 }
 $('#fsBtn').addEventListener('click', goFullscreen);
 
-// ---------- Power-ups: tap a slot when it's full ----------
+// ---------- Power-ups ----------
 let abRecv = 0, lobbyHidden = false;
 $('#menuBtn').addEventListener('click', () => { lobbyHidden = false; render(); });
 const abWasReady = {};
@@ -394,59 +529,145 @@ document.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', 
   raw(JSON.stringify({ t:'use', k: b.dataset.k }));
   buzz(b.classList.contains('ready') ? 20 : 8);
 }));
-(function abLoop(){
-  const ab = state.ab, playing = state.phase === 'play' || state.phase === 'lobby';
+
+// ---------- Fire trigger and assist lock ----------
+const fireBtn = $('#fireBtn'), lockBtn = $('#lockBtn');
+let firePointers = 0;
+function setFire(on){
+  if (on === !!input.f) return;
+  input.f = on ? 1 : 0;
+  fireBtn.classList.toggle('held', on);
+  buzz(on ? 10 : 18);
+  pushInput(true);
+}
+function holdFire(el){
+  el.addEventListener('pointerdown', e => { e.preventDefault(); firePointers++; el.setPointerCapture?.(e.pointerId); setFire(true); });
+  const up = e => { firePointers = Math.max(0, firePointers - 1); if (!firePointers) setFire(false); };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') up(e); });
+}
+holdFire(fireBtn);
+lockBtn.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  input.lock = 1; pushInput(true); buzz(14);
+  setTimeout(() => { input.lock = 0; pushInput(true); }, 90);
+});
+
+// ---------- Sticks ----------
+const R = 62;
+function makeStick(zone, travel, onMove, onEnd, onExtra){
+  const base = zone.querySelector('.base'), knob = zone.querySelector('.knob');
+  const st = { id: null, cx: 0, cy: 0 };
+  const place = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; knob.style.left = x + 'px'; knob.style.top = y + 'px'; };
+  st.reset = () => { const r = zone.getBoundingClientRect(); st.cx = r.width / 2; st.cy = r.height / 2; place(st.cx, st.cy); };
+  zone.addEventListener('pointerdown', e => {
+    if (st.id !== null) { if (onExtra) { onExtra(true, e.pointerId); e.preventDefault(); } return; }
+    st.id = e.pointerId; zone.setPointerCapture(e.pointerId);
+    const r = zone.getBoundingClientRect(); st.cx = e.clientX - r.left; st.cy = e.clientY - r.top;
+    place(st.cx, st.cy); zone.classList.add('active'); e.preventDefault();
+  });
+  zone.addEventListener('pointermove', e => {
+    if (e.pointerId !== st.id) return;
+    const r = zone.getBoundingClientRect();
+    let dx = e.clientX - r.left - st.cx, dy = e.clientY - r.top - st.cy;
+    const d = Math.hypot(dx, dy);
+    const kd = Math.min(d, travel), k = d > 0 ? kd / d : 0;
+    knob.style.left = (st.cx + dx * k) + 'px'; knob.style.top = (st.cy + dy * k) + 'px';
+    onMove(dx, dy, d); e.preventDefault();
+  });
+  const end = e => {
+    if (e.pointerId !== st.id) { if (onExtra) onExtra(false, e.pointerId); return; }
+    st.id = null; zone.classList.remove('active'); st.reset(); onEnd();
+  };
+  zone.addEventListener('pointerup', end);
+  zone.addEventListener('pointercancel', end);
+  if (window.ResizeObserver) new ResizeObserver(() => { if (st.id === null) st.reset(); }).observe(zone);
+  return st;
+}
+
+const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
+  const m = Math.min(d, R) / R;
+  if (m < 0.12) { input.x = 0; input.y = 0; }
+  else { input.x = Math.round(dx / d * m * 100); input.y = Math.round(-dy / d * m * 100); }
+  pushInput();
+}, () => { input.x = 0; input.y = 0; pushInput(); });
+
+// The aim dial only ever aims. A second finger anywhere on it also pulls the trigger,
+// so you can shoot without reaching for the button.
+const extraFire = new Set();
+const aimStick = makeStick($('#aimZone'), R, (dx, dy, d) => {
+  if (d > R * 0.22) { input.ax = Math.round(dx / d * 100); input.ay = Math.round(-dy / d * 100); }
+  pushInput();
+}, () => { input.ax = 0; input.ay = 0; pushInput(); },
+(down, pid) => {
+  if (down) { extraFire.add(pid); firePointers++; setFire(true); }
+  else if (extraFire.delete(pid)) { firePointers = Math.max(0, firePointers - 1); if (!firePointers) setFire(false); }
+});
+
+function resetStick(){ moveStick.reset(); aimStick.reset(); }
+addEventListener('resize', () => { if (moveStick.id === null && aimStick.id === null) resetStick(); });
+requestAnimationFrame(resetStick);
+
+// ---------- Live dials ----------
+const aimNeedle = $('#aimNeedle'), hullNeedle = $('#hullNeedle');
+const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rotation
+(function dials(){
+  requestAnimationFrame(dials);
+  const s = state, playing = s.phase === 'play' || s.phase === 'lobby';
+  aimNeedle.style.transform = `rotate(${degFor(live.tr).toFixed(1)}deg)`;
+  hullNeedle.style.transform = `rotate(${degFor(live.hull).toFixed(1)}deg)`;
+  aimNeedle.classList.toggle('on', !!live.aligned || !!live.locked);
+  lockBtn.classList.toggle('on', !!live.locked);
+
+  // Fire button: charge while held, reload ring while cooling.
+  const w = WEAPONS[s.wp] || WEAPONS.cannon;
+  let p = 0, cls = '';
+  if (!playing || !s.alive) { p = 0; }
+  else if (live.charging && w.charge) { p = live.charge; cls = 'charging'; }
+  else if (live.cool > 0) { p = 1 - clamp(live.cool / w.reload, 0, 1); cls = 'cool'; }
+  else { p = 1; cls = 'ready'; }
+  fireBtn.style.setProperty('--fp', p.toFixed(3));
+  fireBtn.style.setProperty('--fc', cls === 'cool' ? '#5a6570' : (w.tint || '#ffd34d'));
+  fireBtn.className = ''; if (cls) fireBtn.classList.add(cls);
+  $('#fireLabel').textContent = cls === 'cool' ? 'WAIT' : cls === 'charging' ? Math.round(live.charge * 100) + '%' : 'FIRE';
+  $('#fireSub').textContent = live.locked ? 'locked on' : w.charge ? (cls === 'charging' ? (w.needFull ? 'hold to steady' : 'release to shoot') : 'hold to charge') : 'tap to shoot';
+
+  const ab = s.ab;
   if (ab) {
-    const el = state.ticking ? (performance.now() - abRecv) / 1000 : 0;
+    const el = s.ticking ? (performance.now() - abRecv) / 1000 : 0;
     document.querySelectorAll('.ab').forEach(b => {
       const k = b.dataset.k, v = ab[k]; if (!v) return;
-      const rem = Math.max(0, v[0] - el), ready = rem <= 0 && state.alive && playing;
+      const rem = Math.max(0, v[0] - el), ready = rem <= 0 && s.alive && playing;
       b.style.setProperty('--p', (1 - rem / v[1]).toFixed(3));
       b.classList.toggle('ready', ready);
-      if (ready && !abWasReady[k] && state.phase === 'play') buzz([20, 40, 20]);
+      if (ready && !abWasReady[k] && s.phase === 'play') buzz([20, 40, 20]);
       abWasReady[k] = ready;
     });
   }
-  const a = state.act || {};
+  const a = s.act || {};
   document.querySelector('.ab[data-k="s"]').classList.toggle('on', !!a.sh);
   document.querySelector('.ab[data-k="o"]').classList.toggle('on', !!(a.nx || a.rp));
-  const nm = (OFF[state.off] || OFF.triple)[1];
+  const nm = (OFF[s.off] || OFF.triple)[1];
   if ($('#offName').textContent !== nm) $('#offName').textContent = nm;
-  requestAnimationFrame(abLoop);
 })();
 
-// ---------- Looping 3D preview of the selected attack power-up ----------
-// A tiny scene with your tank and a practice target, replaying the chosen shot
-// on a loop so you can see what you are picking. three.js is fetched only the
-// first time the picker is shown, so joining the game stays light.
+// ---------- Looping 3D preview of your gun and power-up ----------
+// A tiny scene with your tank and a practice target, replaying the shot you have
+// chosen so you can see what it does. three.js loads the first time it is shown.
 const PV = (() => {
-  const DIST = 18;                                   // metres to the practice target
-  const G = 22, PITCH = 0.62, MINV = 11, MAXV = 31, MUZY = 1.32, MUZF = 2.0;  // same ballistics as the game
-  // [time, yaw offsets fired at that time, heavy shell?]
-  const SHOW = {
-    triple: { len: 3.4, fire: [[1.0, [-0.2, 0, 0.2], 0]] },
-    big:    { len: 3.6, fire: [[1.0, [0], 1]] },
-    rapid:  { len: 4.1, fire: [[0.5, [-0.05], 0], [0.95, [0.05], 0], [1.4, [-0.02], 0], [1.85, [0.045], 0], [2.3, [0.01], 0]] },
-  };
-  // Camera: a unit direction to look from, the point it aims at, and the half-extents
-  // of what has to stay visible (both tanks along z, the ground and the arc apex in y).
-  const FOV = 34, LOOK_Y = 2.2, HALF_W = 11.5, HALF_H = 3.4;
-  const EYE = [-0.919, 0.386, -0.092];
+  const G = CFG.g, MUZY = CFG.muzzleY, MUZF = CFG.muzzleFwd;
+  const DIST = { cannon: 20, shotgun: 11, sniper: 34, artillery: 24 };
   const rnd = (a, b) => a + Math.random() * (b - a);
-  const rangeFor = c => {
-    const v = MINV + (MAXV - MINV) * c, vh = v * Math.cos(PITCH), vy = v * Math.sin(PITCH);
-    return MUZF + vh * ((vy + Math.sqrt(vy * vy + 2 * G * MUZY)) / G);
-  };
-  const chargeFor = d => { let lo = 0, hi = 1; for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (rangeFor(m) < d) lo = m; else hi = m; } return (lo + hi) / 2; };
+  const FOV = 34, LOOK_Y = 2.2;
+  const EYE = [-0.919, 0.386, -0.092];
 
-  let el = null, cv = null, tag = null, note = null, st = 'idle';   // idle | loading | live | failed
+  let el = null, cv = null, tag = null, note = null, st = 'idle';
   let renderer, scene, cam, shooter, hull, pivot, flashLight;
-  const shells = [], pool = [], scorches = [];
-  let poolIdx = 0, kind = 'triple', clock = 0, step = 0, prev = 0, recoil = 0, lean = 0, leanV = 0;
-  let col = '#e0483a', fw = 0, fh = 0;
+  const shots = [], pool = [], scorches = [];
+  let poolIdx = 0, wkey = 'cannon', okey = 'triple', clock = 0, step = 0, prev = 0, recoil = 0, lean = 0, leanV = 0;
+  let col = '#e0483a', fw = 0, fh = 0, plan = [], planLen = 3.4, dist = 20;
 
-  // The element is kept alive across re-renders: render() rebuilds the overlay's
-  // HTML, and mount() moves this same node (and its WebGL context) into the new slot.
   function node() {
     if (el) return el;
     el = document.createElement('div');
@@ -455,7 +676,6 @@ const PV = (() => {
     cv = el.querySelector('canvas'); tag = el.querySelector('.pvtag'); note = el.querySelector('.pvnote');
     return el;
   }
-
   function loadThree() {
     return new Promise((res, rej) => {
       if (window.THREE) return res();
@@ -466,8 +686,6 @@ const PV = (() => {
       document.head.appendChild(s);
     });
   }
-
-  // Same shapes as the tanks on the big screen, minus the shadow casting.
   function buildTank(hex) {
     const g = new THREE.Group();
     const body = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.1, flatShading: true });
@@ -484,13 +702,10 @@ const PV = (() => {
     add(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 8), dark, 0.22, 1.66, -0.2);
     add(new THREE.CylinderGeometry(0.13, 0.15, 1.7, 8), dark, 0, 1.38, 1.1).rotation.x = Math.PI / 2 - 0.08;
     add(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8), dark, 0, 1.45, 1.9).rotation.x = Math.PI / 2 - 0.08;
-    // A flat blob under the hull stands in for a shadow, which costs too much here.
     const sh = new THREE.Mesh(new THREE.CircleGeometry(2, 16), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
     sh.rotation.x = -Math.PI / 2; sh.position.y = 0.02; sh.scale.set(1, 1.35, 1); g.add(sh);
     return { group: g, bodyMat: body, turret };
   }
-
-  // Shared by every shell, so nothing needs disposing as shots come and go.
   let shellGeo = null, shellMat = null, pGeo = null, scorchGeo = null;
 
   function build() {
@@ -499,40 +714,35 @@ const PV = (() => {
     scene = new THREE.Scene();
     const sky = 0x242c34;
     scene.background = new THREE.Color(sky);
-    scene.fog = new THREE.Fog(sky, 26, 62);
-    cam = new THREE.PerspectiveCamera(FOV, 4, 0.5, 120);
+    scene.fog = new THREE.Fog(sky, 40, 110);
+    cam = new THREE.PerspectiveCamera(FOV, 4, 0.5, 200);
     scene.add(new THREE.HemisphereLight(0xdfe9f0, 0x4a4239, 0.7));
     const sun = new THREE.DirectionalLight(0xfff3e2, 0.9); sun.position.set(-14, 22, 9); scene.add(sun);
     flashLight = new THREE.PointLight(0xffa64d, 0, 22, 2); scene.add(flashLight);
-
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 120), new THREE.MeshStandardMaterial({ color: 0x6f6454, roughness: 1, flatShading: true }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({ color: 0x6f6454, roughness: 1, flatShading: true }));
     ground.rotation.x = -Math.PI / 2; scene.add(ground);
-    // A few rocks behind the action so the depth reads on a small canvas.
     const rockMat = new THREE.MeshStandardMaterial({ color: 0x7d7465, roughness: 1, flatShading: true });
-    for (const [x, z, r] of [[11, -7, 2.1], [9, 6, 1.5], [14, 1, 2.8]]) {
+    for (const [x, z, r] of [[13, -9, 2.4], [11, 8, 1.7], [17, 2, 3]]) {
       const m = new THREE.Mesh(new THREE.DodecahedronGeometry(1, 0), rockMat);
       m.position.set(x, r * 0.45, z); m.scale.set(r, r * 0.8, r * 1.2); m.rotation.y = rnd(0, 6); scene.add(m);
     }
-
     const me = buildTank(col); shooter = me.group; hull = me.bodyMat;
-    shooter.position.set(0, 0, -DIST / 2); scene.add(shooter);
+    scene.add(shooter);
     const target = buildTank('#8d99a4').group;
-    target.rotation.y = Math.PI;                       // the practice target faces back at you
-    pivot = new THREE.Group(); pivot.position.set(0, 0, DIST / 2); pivot.add(target); scene.add(pivot);
-
+    target.rotation.y = Math.PI;
+    pivot = new THREE.Group(); pivot.add(target); scene.add(pivot);
     shellGeo = new THREE.SphereGeometry(0.24, 10, 8);
     shellMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, emissive: 0x3a2200, roughness: 0.4 });
     pGeo = new THREE.IcosahedronGeometry(1, 0);
     scorchGeo = new THREE.CircleGeometry(1, 16);
-    for (let i = 0; i < 110; i++) {
+    for (let i = 0; i < 120; i++) {
       const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
       m.visible = false; scene.add(m);
       pool.push({ m, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, g: 0, op: 1 });
     }
+    layout();
   }
-
-  // Mirrors the game's emit() so the preview and the real thing look alike.
-  function emit(x, y, z, o) {
+  function emitP(x, y, z, o) {
     const cols = o.color, n = o.count || 1;
     for (let i = 0; i < n; i++) {
       const p = pool[poolIdx = (poolIdx + 1) % pool.length];
@@ -555,68 +765,91 @@ const PV = (() => {
     s.m.position.set(x, 0.03, z); s.m.scale.set(r * rnd(0.85, 1.15), r * rnd(0.85, 1.15), 1); s.m.rotation.z = rnd(0, 6);
     s.life = 2.2; scorches.push(s);
   }
+  // Same ballistics as the real guns, so the preview tells the truth.
+  function rangeFor(w, c) {
+    const v = muzzleSpeed(w, c), g = G * w.grav;
+    const vh = v * Math.cos(w.pitch), vy = v * Math.sin(w.pitch);
+    return MUZF + vh * ((vy + Math.sqrt(vy * vy + 2 * g * MUZY)) / g);
+  }
+  function chargeForD(w, d) { let lo = 0, hi = 1; for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (rangeFor(w, m) < d) lo = m; else hi = m; } return (lo + hi) / 2; }
 
-  function fire(spread, big) {
-    const v = MINV + (MAXV - MINV) * chargeFor(DIST);       // charged just enough to reach the target
-    for (const a of spread) {
+  function shoot(big, extra) {
+    const w = WEAPONS[wkey];
+    const charge = Array.isArray(w.v) ? chargeForD(w, dist) : 1;
+    const v = muzzleSpeed(w, charge);
+    const angles = [];
+    for (let i = 0; i < w.pellets; i++) angles.push(w.pellets > 1 ? (i / (w.pellets - 1) - 0.5) * 2 * w.spread : 0);
+    if (extra) { angles.push(-0.18); angles.push(0.18); }
+    for (const a of angles) {
       const fx = Math.sin(a), fz = Math.cos(a);
       const m = new THREE.Mesh(shellGeo, shellMat); scene.add(m);
-      if (big) m.scale.setScalar(1.8);
+      m.scale.setScalar((w.shellR || 1) * (big ? 1.8 : 1));
       const s = {
-        mesh: m, trail: 0, big: !!big,
+        mesh: m, trail: 0, big: !!big, w,
         x: shooter.position.x + fx * MUZF, y: MUZY, z: shooter.position.z + fz * MUZF,
-        vx: fx * v * Math.cos(PITCH), vy: v * Math.sin(PITCH), vz: fz * v * Math.cos(PITCH),
+        vx: fx * v * Math.cos(w.pitch), vy: v * Math.sin(w.pitch), vz: fz * v * Math.cos(w.pitch),
       };
-      m.position.set(s.x, s.y, s.z); shells.push(s);
-      emit(s.x, s.y, s.z, { count: 5, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [fx, 0.3, fz], spread: 0.6 });
-      emit(s.x, s.y, s.z, { count: 3, color: [0xd9dde0], size: 0.4, grow: 2.2, life: 0.7, speed: 1.6, up: 1, opacity: 0.5 });
+      m.position.set(s.x, s.y, s.z); shots.push(s);
+      emitP(s.x, s.y, s.z, { count: 5, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [fx, 0.3, fz], spread: 0.6 });
     }
     recoil = 1;
   }
-  function boom(x, y, z, big) {
-    const k = big ? 1.6 : 1;
-    emit(x, y + 0.3, z, { count: big ? 26 : 15, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * k, grow: 2.6, life: 0.42, speed: 7 * k, up: 3 });
-    emit(x, y + 0.5, z, { count: 9, color: [0x8b8f93, 0x5f6468, 0xa7abae], size: 0.8, grow: 3.4, life: 1.5, speed: 2.6, up: 2.5, opacity: 0.75 });
-    emit(x, y + 0.2, z, { count: 7, color: [0x3a3632, 0x6b6157], size: 0.18, grow: 0.9, life: 0.9, speed: 9, up: 7, gravity: 22 });
+  function boom(x, y, z, w, big) {
+    const k = (big ? 1.6 : w.splash / 4 + 0.45);
+    emitP(x, y + 0.3, z, { count: big ? 26 : 15, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * k, grow: 2.6, life: 0.42, speed: 7 * k, up: 3 });
+    emitP(x, y + 0.5, z, { count: 9, color: [0x8b8f93, 0x5f6468, 0xa7abae], size: 0.8, grow: 3.4, life: 1.5, speed: 2.6, up: 2.5, opacity: 0.75 });
     scorch(x, z, 1.6 * k);
     flashLight.position.set(x, y + 1, z); flashLight.intensity = Math.max(flashLight.intensity, 3.2 * k);
-    // The target gets shoved, the way splash knocks tanks around in a real round.
-    const r = 5.2 * (big ? 1.7 : 1), d = Math.hypot(x - pivot.position.x, z - pivot.position.z);
+    const r = w.splash * (big ? 1.7 : 1), d = Math.hypot(x - pivot.position.x, z - pivot.position.z);
     if (d < r) leanV += 7 * (1 - d / r) * (big ? 1.3 : 1);
   }
   function clearShots() {
-    for (const s of shells) scene.remove(s.mesh);
-    shells.length = 0;
+    for (const s of shots) scene.remove(s.mesh);
+    shots.length = 0;
     for (const p of pool) { p.life = 0; p.m.visible = false; }
     for (const s of scorches) s.life = 0;
     flashLight.intensity = 0; lean = leanV = 0; recoil = 0;
   }
-
+  // The schedule of shots for the current gun + power-up.
+  function makePlan() {
+    const w = WEAPONS[wkey] || WEAPONS.cannon;
+    dist = DIST[wkey] || 20;
+    const gap = Math.max(0.5, w.reload) + (w.charge || 0) + 0.35;
+    plan = []; planLen = 0;
+    if (okey === 'rapid') { for (let i = 0; i < 5; i++) plan.push([0.4 + i * Math.max(0.35, gap * 0.45), 0, 0]); planLen = plan[plan.length - 1][0] + 1.6; }
+    else if (okey === 'big') { plan.push([0.8, 1, 0]); planLen = 3.2; }
+    else if (okey === 'triple') { plan.push([0.8, 0, 1]); planLen = 3.2; }
+    for (let i = 0; plan.length < 2 && i < 2; i++) plan.push([0.8 + i * gap, 0, 0]);
+    if (!planLen) planLen = plan[plan.length - 1][0] + gap + 0.8;
+    clock = 0; step = 0;
+    if (st === 'live') { layout(); clearShots(); }
+  }
+  function layout() {
+    if (!shooter) return;
+    shooter.position.set(0, 0, -dist / 2);
+    pivot.position.set(0, 0, dist / 2);
+    frameShot();
+  }
   function tick(dt) {
     clock += dt;
-    const show = SHOW[kind] || SHOW.triple;
-    while (step < show.fire.length && clock >= show.fire[step][0]) { const f = show.fire[step++]; fire(f[1], f[2]); }
-    if (clock >= show.len) { clock = 0; step = 0; }
-
+    while (step < plan.length && clock >= plan[step][0]) { const f = plan[step++]; shoot(f[1], f[2]); }
+    if (clock >= planLen) { clock = 0; step = 0; }
     recoil = Math.max(0, recoil - dt * 3.4);
-    shooter.position.z = -DIST / 2 - recoil * 0.45;
-
+    shooter.position.z = -dist / 2 - recoil * 0.45;
     leanV -= (lean * 150 + leanV * 11) * dt;
     lean += leanV * dt;
-    pivot.position.z = DIST / 2 + lean * 0.5;
+    pivot.position.z = dist / 2 + lean * 0.5;
     pivot.rotation.x = -lean * 0.09;
-
-    for (let i = shells.length - 1; i >= 0; i--) {
-      const s = shells[i];
-      s.vy -= G * dt;
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const s = shots[i];
+      s.vy -= G * s.w.grav * dt;
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
       s.mesh.position.set(s.x, s.y, s.z);
       s.trail -= dt;
-      if (s.trail <= 0) { s.trail = 0.045; emit(s.x, s.y, s.z, { count: 1, color: [0xb9c0c5], size: 0.14, grow: 2, life: 0.4, speed: 0.4, opacity: 0.45 }); }
+      if (s.trail <= 0) { s.trail = Math.max(0.02, s.w.trail); emitP(s.x, s.y, s.z, { count: 1, color: [0xb9c0c5], size: 0.14, grow: 2, life: 0.4, speed: 0.4, opacity: 0.45 }); }
       const onTarget = s.y < 2.4 && Math.hypot(s.x - pivot.position.x, s.z - pivot.position.z) < 1.7;
-      if (s.y <= 0.14 || onTarget) { boom(s.x, Math.max(0.14, s.y), s.z, s.big); scene.remove(s.mesh); shells.splice(i, 1); }
+      if (s.y <= 0.14 || onTarget) { boom(s.x, Math.max(0.14, s.y), s.z, s.w, s.big); scene.remove(s.mesh); shots.splice(i, 1); }
     }
-
     const drag = Math.exp(-2.2 * dt);
     for (const p of pool) {
       if (!p.m.visible) continue;
@@ -634,12 +867,10 @@ const PV = (() => {
     for (const s of scorches) { s.life -= dt; s.m.material.opacity = Math.max(0, Math.min(1, s.life / 2.2)) * 0.42; }
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 14);
   }
-
-  // Phone canvases come in wildly different shapes, so back the camera off just
-  // far enough that both tanks and the top of the shell's arc stay in frame.
   function frameShot() {
     const tv = Math.tan(FOV * Math.PI / 360);
-    const d = Math.max(HALF_H / tv, HALF_W / (tv * cam.aspect)) * 1.06;
+    const halfW = dist * 0.62 + 2, halfH = 3.6;
+    const d = Math.max(halfH / tv, halfW / (tv * cam.aspect)) * 1.06;
     cam.position.set(EYE[0] * d, LOOK_Y + EYE[1] * d, EYE[2] * d);
     cam.lookAt(0, LOOK_Y, 0);
   }
@@ -657,11 +888,10 @@ const PV = (() => {
     const dt = Math.max(0, Math.min(0.05, (now - prev) / 1000)); prev = now;
     if (st !== 'live' || !visible()) return;
     fit();
-    if (!fw) return;                                 // no size yet: nothing worth drawing
+    if (!fw) return;
     tick(dt);
     renderer.render(scene, cam);
   }
-
   function start() {
     st = 'loading';
     loadThree().then(() => {
@@ -669,93 +899,22 @@ const PV = (() => {
       prev = performance.now(); requestAnimationFrame(loop);
     }).catch(() => { st = 'failed'; note.textContent = 'Preview unavailable'; });
   }
-
   return {
-    // Drop the live preview into a freshly rendered slot and show power-up `k`.
-    mount(slot, k, color) {
+    mount(slot, w, o, color) {
       slot.appendChild(node());
       if (color && color !== col) { col = color; if (hull) hull.color.set(col); }
-      this.show(k);
+      this.show(w, o);
       if (st === 'idle') start();
     },
-    show(k) {
-      if (!SHOW[k]) k = 'triple';
-      if (tag) tag.textContent = (OFF[k] || OFF.triple)[0];
-      if (k === kind) return;
-      kind = k; clock = 0; step = 0;
-      if (st === 'live') clearShots();
+    show(w, o) {
+      if (!WEAPONS[w]) w = 'cannon';
+      if (!OFF[o]) o = 'triple';
+      if (tag) tag.textContent = `${WEAPONS[w].name} · ${OFF[o][1]}`;
+      if (w === wkey && o === okey) return;
+      wkey = w; okey = o;
+      makePlan();
     },
   };
-})();
-
-// ---------- Sticks (floating: they appear where your thumb lands) ----------
-const R = 62;                       // knob travel to the ring edge, in px
-const FIRE_ON = R * 1.1, FIRE_OFF = R * 0.98;
-function makeStick(zone, travel, onMove, onEnd){
-  const base = zone.querySelector('.base'), knob = zone.querySelector('.knob');
-  const st = { id: null, cx: 0, cy: 0 };
-  const place = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; knob.style.left = x + 'px'; knob.style.top = y + 'px'; };
-  st.reset = () => { const r = zone.getBoundingClientRect(); st.cx = r.width / 2; st.cy = r.height / 2; place(st.cx, st.cy); };
-  zone.addEventListener('pointerdown', e => {
-    if (st.id !== null) return;
-    st.id = e.pointerId; zone.setPointerCapture(e.pointerId);
-    const r = zone.getBoundingClientRect(); st.cx = e.clientX - r.left; st.cy = e.clientY - r.top;
-    place(st.cx, st.cy); zone.classList.add('active'); e.preventDefault();
-  });
-  zone.addEventListener('pointermove', e => {
-    if (e.pointerId !== st.id) return;
-    const r = zone.getBoundingClientRect();
-    let dx = e.clientX - r.left - st.cx, dy = e.clientY - r.top - st.cy;
-    const d = Math.hypot(dx, dy);
-    const kd = Math.min(d, travel), k = d > 0 ? kd / d : 0;
-    knob.style.left = (st.cx + dx * k) + 'px'; knob.style.top = (st.cy + dy * k) + 'px';
-    onMove(dx, dy, d); e.preventDefault();
-  });
-  const end = e => { if (e.pointerId !== st.id) return; st.id = null; zone.classList.remove('active'); st.reset(); onEnd(); };
-  zone.addEventListener('pointerup', end);
-  zone.addEventListener('pointercancel', end);
-  if (window.ResizeObserver) new ResizeObserver(() => { if (st.id === null) st.reset(); }).observe(zone);
-  return st;
-}
-
-// Left: drive. The tank turns toward where you point.
-const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
-  const m = Math.min(d, R) / R;
-  if (m < 0.12) { input.x = 0; input.y = 0; }
-  else { input.x = Math.round(dx / d * m * 100); input.y = Math.round(-dy / d * m * 100); }
-  pushInput();
-}, () => { input.x = 0; input.y = 0; pushInput(); });
-
-// Right: aim the turret. Inside the ring it only aims.
-// Push past the ring edge to start charging; let go or come back inside to fire.
-const aimZone = $('#aimZone'), ring = $('#ring');
-let chargeStart = 0, autoFired = false;
-function setFire(on){
-  if (on === !!input.f) return;
-  input.f = on ? 1 : 0;
-  aimZone.classList.toggle('hot', on);
-  if (on) { chargeStart = performance.now(); autoFired = false; buzz(12); }
-  else if (!autoFired) buzz(22);
-}
-const aimStick = makeStick(aimZone, R * 1.35, (dx, dy, d) => {
-  if (d > R * 0.25) { input.ax = Math.round(dx / d * 100); input.ay = Math.round(-dy / d * 100); }
-  if (!input.f && d > FIRE_ON) setFire(true);
-  else if (input.f && d < FIRE_OFF) setFire(false);
-  pushInput();
-}, () => { input.ax = 0; input.ay = 0; setFire(false); pushInput(); });
-
-function resetStick(){ moveStick.reset(); aimStick.reset(); }
-addEventListener('resize', () => { if (moveStick.id === null && aimStick.id === null) resetStick(); });
-requestAnimationFrame(resetStick);
-
-(function ringLoop(){
-  let p = 0;
-  if (input.f && state.phase === 'play' && state.alive && !autoFired) {
-    p = Math.min(1, (performance.now() - chargeStart) / 1000 / ((state.chargeTime || 1.15) * (state.act && state.act.rp ? 0.5 : 1)));
-    if (p >= 1) { autoFired = true; buzz(25); p = 0; }
-  }
-  ring.style.strokeDashoffset = String(289 * (1 - p));
-  requestAnimationFrame(ringLoop);
 })();
 
 document.addEventListener('gesturestart', e => e.preventDefault());
