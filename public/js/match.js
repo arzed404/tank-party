@@ -23,17 +23,18 @@ function buildObjectives() {
   if (modeDef().needs === 'zones') {
     for (const def of z.points) {
       const y = groundHeight(def.x, def.z);
-      const ring = new THREE.Mesh(drapedRing(def.x, def.z, def.r - 0.5, def.r, 56, 1, 0.09),
-        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55, depthWrite: false, side: THREE.DoubleSide }));
+      const ring = new THREE.Mesh(drapedRing(def.x, def.z, def.r - 0.9, def.r, 72, 1, 0.09),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
       ring.position.set(def.x, 0, def.z); objGroup.add(ring);
-      const fill = new THREE.Mesh(drapedRing(def.x, def.z, 0, def.r - 0.5, 48, 5, 0.06),
+      const fill = new THREE.Mesh(drapedRing(def.x, def.z, 0, def.r - 0.9, 48, 5, 0.06),
         new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.1, depthWrite: false, side: THREE.DoubleSide }));
       fill.position.set(def.x, 0, def.z); objGroup.add(fill);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 6, 7), std(0x4a4e53));
       pole.position.set(def.x, y + 3, def.z); pole.castShadow = true; objGroup.add(pole);
       const banner = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.1), new THREE.MeshBasicMaterial({ color: 0xcfd6db }));
       banner.position.set(def.x + 1.2, y + 5, def.z); objGroup.add(banner);
-      zones.push({ ...def, y, owner: -1, cap: 0, capTeam: -1, contest: false, effort: [1, 1], worth: [1, 1], tier: [0, 0], ring, fill, banner });
+      const z0 = { ...def, y, owner: -1, cap: 0, capTeam: -1, contest: false, effort: [1, 1], worth: [1, 1], tier: [0, 0], ring, fill, banner };
+      zones.push(z0); paintZone(z0, 0);
     }
     rankZones(z.bases);
   }
@@ -76,9 +77,24 @@ function dropFlagOf(p, visible) {
   if (!f) return;
   f.state = 'dropped'; f.carrier = null; f.timer = 22;
   f.x = p.x; f.z = p.z; f.y = groundHeight(p.x, p.z);
-  if (visible) banner('Flag dropped', `${TEAMS[f.team].name} flag is loose`, TEAMS[f.team].hex, 1.4);
+  if (visible) feedText(`${TEAMS[f.team].name} flag is loose`, TEAMS[f.team].hex);
 }
 function returnFlag(f) { f.state = 'home'; f.carrier = null; f.timer = 0; f.x = f.home.x; f.z = f.home.z; f.y = f.home.y; }
+
+// The look of one capture point, driven entirely by owner/cap/capTeam - so a
+// guest screen paints exactly the same thing from the streamed numbers.
+// The ring fills round with the colour of whoever is taking it: you can watch
+// your side eat into theirs, and you know how long you still have to stand there.
+const NEUTRAL = '#cfd6db';
+function paintZone(z, clock) {
+  const owned = z.owner >= 0 ? TEAMS[z.owner].hex : NEUTRAL;
+  const taking = z.capTeam >= 0 && z.cap > 0 && z.capTeam !== z.owner;
+  sweepRing(z.ring, taking ? z.cap : 1, taking ? TEAMS[z.capTeam].hex : owned, owned);
+  z.ring.material.opacity = taking ? 0.95 : 0.7;
+  z.fill.material.color.set(owned);
+  z.fill.material.opacity = 0.08 + (z.owner >= 0 ? 0.16 : z.cap * 0.14) + (z.contest ? Math.abs(Math.sin(clock * 6)) * 0.1 : 0);
+  z.banner.material.color.set(taking ? TEAMS[z.capTeam].hex : owned);
+}
 
 function updateObjectives(dt) {
   if (phase !== 'play') return;
@@ -89,6 +105,12 @@ function updateObjectives(dt) {
     for (const t of live) if (Math.hypot(t.x - z.x, t.z - z.z) < z.r && Math.abs(t.y - z.y) < 6) (t.team === 0 ? a++ : b++);
     z.contest = a > 0 && b > 0;
     const lead = a > b ? 0 : b > a ? 1 : -1;
+    // Nobody pushing, or both sides even: the half-finished capture bleeds away
+    // again, so progress on the ring always means someone is standing there now.
+    if (lead < 0 && z.cap > 0 && z.owner !== z.capTeam) {
+      z.cap = Math.max(0, z.cap - dt * 0.3);
+      if (z.cap === 0) z.capTeam = -1;
+    }
     if (lead >= 0) {
       // Extra tanks speed a capture up; distance from your own base slows it down.
       const rate = (0.42 + 0.13 * Math.min(3, Math.abs(a - b) - 1)) * dt / z.effort[lead];
@@ -97,17 +119,15 @@ function updateObjectives(dt) {
       if (z.cap >= 1 && z.owner !== lead) {
         z.owner = lead; z.cap = 1;
         const worth = z.worth[lead];
-        banner(`${z.name} captured`, `${TEAMS[lead].name} holds ${z.name}${worth > 1 ? ` · ×${worth} points` : ''}`, TEAMS[lead].hex, 1.6);
+        // No full-screen shout for this: the ring filling up already said it
+        // was coming, and the chip at the top says who holds it now.
+        feedText(`${TEAMS[lead].name} holds ${z.name}${worth > 1 ? ` · ×${worth} points` : ''}`, TEAMS[lead].hex);
         sfxTone(0.3, 420, 900, 0.16, 'triangle');
         for (const t of live) if (t.team === lead && Math.hypot(t.x - z.x, t.z - z.z) < z.r) { t.caps++; sendTo(t, { t: 'buzz', ms: 120 }); }
       }
       if (z.owner >= 0 && z.owner !== lead && z.cap < 1) z.owner = -1;
     }
-    const col = z.owner >= 0 ? TEAMS[z.owner].hex : z.capTeam >= 0 && z.cap > 0 ? TEAMS[z.capTeam].hex : '#cfd6db';
-    z.ring.material.color.set(col);
-    z.fill.material.color.set(col);
-    z.fill.material.opacity = 0.08 + (z.owner >= 0 ? 0.16 : z.cap * 0.14) + (z.contest ? Math.abs(Math.sin(clock * 6)) * 0.1 : 0);
-    z.banner.material.color.set(col);
+    paintZone(z, clock);
     const w = z.owner >= 0 ? z.worth[z.owner] : 1;
     z.banner.scale.x = w; z.banner.position.x = z.x + 1.2 * w;   // a long streamer = a zone paying double
     if (z.owner >= 0) score[z.owner] += ZONE_SCORE_RATE * w * dt;
@@ -119,20 +139,19 @@ function updateObjectives(dt) {
       f.x = c.x; f.z = c.z; f.y = c.y + 1.9;
     } else if (f.state === 'dropped') {
       f.timer -= dt;
-      if (f.timer <= 0) { returnFlag(f); banner('Flag returned', `${TEAMS[f.team].name} flag is home`, TEAMS[f.team].hex, 1.3); }
+      if (f.timer <= 0) { returnFlag(f); feedText(`${TEAMS[f.team].name} flag is home`, TEAMS[f.team].hex); }
     }
     for (const t of live) {
       const d = Math.hypot(t.x - f.x, t.z - f.z);
       if (d > 2.6) continue;
       if (t.team === f.team) {
-        if (f.state === 'dropped') { returnFlag(f); banner('Flag returned', `${t.name} saved the flag`, TEAMS[f.team].hex, 1.3); sfxTone(0.22, 700, 1100, 0.14, 'triangle'); }
+        if (f.state === 'dropped') { returnFlag(f); feedText(`${t.name} saved the flag`, TEAMS[f.team].hex); sfxTone(0.22, 700, 1100, 0.14, 'triangle'); }
         else if (f.state === 'home' && t.carrying != null) {
           // Carrying the enemy flag home with your own flag on its stand: that is a capture.
           const en = flagState[t.carrying];
           en.state = 'home'; en.carrier = null; en.x = en.home.x; en.z = en.home.z; en.y = en.home.y;
           t.carrying = null; t.caps++;
           score[t.team]++;
-          banner('Captured!', `${t.name} scores for ${TEAMS[t.team].name}`, TEAMS[t.team].hex, 2);
           feedText(`${t.name} captured the ${TEAMS[en.team].name} flag`, t.color);
           sfxTone(0.5, 500, 1200, 0.2, 'triangle');
           sendTo(t, { t: 'buzz', ms: [60, 40, 120] });
@@ -140,7 +159,6 @@ function updateObjectives(dt) {
         }
       } else if (f.state !== 'carried' && t.carrying == null) {
         f.state = 'carried'; f.carrier = t; t.carrying = f.team;
-        banner('Flag taken', `${t.name} has the ${TEAMS[f.team].name} flag`, t.color, 1.6);
         feedText(`${t.name} took the ${TEAMS[f.team].name} flag`, t.color);
         sfxTone(0.3, 300, 800, 0.16, 'square');
         syncPads(true);

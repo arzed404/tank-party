@@ -70,6 +70,8 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 
 The team modes use the three big arenas. Teams are balanced automatically, but you can pick a side on your phone in the lobby.
 
+**The mode, the arena and the length are chosen on the main screen only** — press **Start session** there. A phone never sets them; it picks a gun and a side, and it can do that at any time in the lobby, including while the main screen is still deciding.
+
 ### Domination: not all points are equal
 
 The three points are spread into a wide triangle, not a line, and **how hard a point is depends on which side you are on**. Each one is ranked by distance from your own base:
@@ -80,22 +82,28 @@ The three points are spread into a wide triangle, not a line, and **how hard a p
 | The middle point | ~4.5 s | ×1.5 |
 | The point in their back yard | ~7.1 s | ×2 |
 
-So your first point falls quickly, the middle one is a fight, and taking theirs is a siege — but it pays double for as long as you can sit on it. Extra tanks in the circle speed a capture up; an enemy in the circle stops it dead. The HUD chip shows the multiplier the holder is earning, and the streamer on the point's pole grows longer the more it pays.
+So your first point falls quickly, the middle one is a fight, and taking theirs is a siege — but it pays double for as long as you can sit on it. Extra tanks in the circle speed a capture up; an enemy in the circle stops it dead.
+
+**The circle is the timer.** Drive in and it starts filling round with your colour, a slice at a time, and the point only flips when the circle is complete — so you can see exactly how much longer you have to stay. Taking one off the enemy is two stages: their claim drains away first, then yours builds. Leave early and what you banked bleeds back out. The HUD chip counts the same thing in per cent, and shows the multiplier the holder is earning once it lands; the streamer on the point's pole grows longer the more it pays.
 
 ## Guns
 
 The gun is the only thing you choose. Pick it on the phone in the lobby, or while you wait to respawn; a small 3D preview replays the one you have selected so you can see what it does before you commit.
 
-Three of the four shoot in a **dead straight line** — no drop at all — so the dotted line on screen is exactly where the shell goes. What separates them is how far that line reaches:
+Three of the four are **stabilised**: the shell leaves the barrel dead level however the hull is sitting, flies in a perfectly straight line, and the **solid line on screen is exactly where it goes**. What separates them is how far that line reaches and how hard it lands:
 
-| Gun | Reach | How it fires | Reload |
-|---|---|---|---|
-| **Cannon** | ~45 m, straight | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
-| **Shotgun** | ~26 m, straight | Seven pellets in a cone. Brutal up close, nothing at range. | 1.1 s |
-| **Sniper** | All the way to the far wall | One straight line, one heavy hit, slow turret. | 2.0 s |
-| **Artillery** | Lobbed, by charge | Hold the dial out to charge, come back in to lob it. Big splash, clears cover. | 1.25 s |
+| Gun | Reach | Hit | How it fires | Reload |
+|---|---|---|---|---|
+| **Cannon** | ~35 m, straight | 25% | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
+| **Shotgun** | ~22 m, straight | 80% point blank, fading with range | Seven pellets in a cone. Brutal up close, a nuisance at the edge of its reach. | 1.1 s |
+| **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. | 2.0 s |
+| **Artillery** | Lobbed, by charge | 30% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. | 1.25 s |
+
+The shotgun is the only one whose damage changes with distance: every pellet lands at point blank, and by 22 m each one is worth a quarter of that.
 
 Nothing goes through cover: a shell stops at the first wall, rock or container in its path, whatever the range. Artillery is the answer to that — it is the only gun that arcs over.
+
+The cannon and the shotgun **burst when they run out of range** rather than carrying on for ever, so the end of the line is a real thing that happens. Only the sniper's round keeps flying until it hits something.
 
 Artillery **never fires on its own**, however long you hold it. You decide when to let go.
 
@@ -104,15 +112,17 @@ Artillery **never fires on its own**, however long you hold it. You decide when 
 Aiming used to be the hard part. It is now built around showing you what the gun will actually do:
 
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
-- **A dotted line of your shot's path** with an **impact ring** at the end, sized to the blast. Straight for the direct guns, the whole arc for artillery. It follows the terrain and stops at cover, so the line never promises a shot the gun cannot make.
-- **The turret eases in** as it nears the angle you asked for instead of sweeping straight past it, so small corrections stay small.
+- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a hillside, a tank or the end of the gun's range. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along.
+- **How far you push the dial is how fast the turret swings.** Just outside the dead zone is a fine adjustment; a full push sweeps the gun right across. It still eases in as it nears the angle you asked for, so it settles instead of sailing past.
 - **Assist lock**: tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target. With a lobbed gun the charge solves itself for their range. Tap again to let go.
 - **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery charges while you hold it out and lets go when you slide back in. One thumb, no reaching for a button.
-- Two needles on the aim dial show the **turret heading** and the **hull heading**, so you always know which way you are pointing versus which way you are driving. The ring around the dial fills as you charge and refills as you reload.
+- The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial fills as you charge and refills as you reload.
 
 ## High ground
 
-Every arena has ground you can climb for an advantage, and slopes you cannot. Drive up a ramp and you can shoot down behind cover; take a shot while standing on a slope and the barrel follows the ground, so uphill shots fly higher. Tanks lose grip on steep ground and will not climb a cliff, so the ramps really are the way up.
+Every arena has ground you can climb for an advantage, and cliffs you cannot. Ramps are wide and gentle, with the ground falling away beside them at a gradient a tank can still drive, so drifting wide on the way up is a slide back down rather than an invisible wall; the climb also finishes just short of the top and runs level into the plateau, so there is no lip at the summit to catch on. The floor between the landmarks is flat on purpose — bumps only ever cost you a shot you thought you had.
+
+The three straight guns are stabilised, so standing on a slope does not tilt your shot. Artillery is not: its barrel picks up the ground, which is what makes lobbing downhill feel good.
 
 ### Arenas
 | Arena | High ground |
@@ -153,9 +163,10 @@ The phone shows what you are holding next to the Repair button. CPU tanks go for
 
 **Phone**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses.
-- **Right dial:** aim and fire. Inside the dashed circle it only aims; push past it to shoot. Hold it out there to keep firing, or to charge artillery.
+- **Right dial:** aim and fire. There is a dead zone in the middle; past it, how far you push sets how fast the turret swings. Push past the dashed circle to shoot, hold it out there to keep firing, or to charge artillery.
 - **Repair:** the one power-up button.
 - **Lock:** assist lock on and off.
+- **Gun and side** in the lobby overlay. Nothing else: the session's mode, arena and length belong to the main screen.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
 **Keyboard** (testing, or extra players on the screen)
@@ -195,7 +206,7 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, climb limit, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a straight gun is just `grav: 0`, and its reach is `v` x `life`. Modes are in `MODES`, crate contents in `PICKUPS`, drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Gameplay numbers (speed, climb limit, ramp gradient, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a straight gun is `grav: 0` and `tilt: 0`, its reach is `v` x `life`, `dmg` is what a direct hit takes off, and `burst: true` makes it explode when the range runs out. Modes are in `MODES`, crate contents in `PICKUPS`, drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `height(x, z, edgeDist)` function built from the `H.plateau` / `H.ramp` / `H.mound` / `H.ridge` primitives, a `build()` that places props, and `zones` for the team modes.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

@@ -59,7 +59,10 @@ input:focus{outline:none;border-color:var(--fg)}
 .zone .hint{position:absolute;inset:auto 0 8px;text-align:center;font-size:11px;color:var(--dim);letter-spacing:.08em;text-transform:uppercase;pointer-events:none}
 .zone .base{position:absolute;width:150px;height:150px;margin:-75px 0 0 -75px;border-radius:50%;border:2px solid rgba(255,255,255,.18);background:rgba(0,0,0,.18);left:50%;top:50%;pointer-events:none}
 .zone .knob{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:var(--me);left:50%;top:50%;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2)}
-.zone .knob.aim{background:var(--fg);box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 4px var(--me)}
+/* The aim knob is a ring, not a disc: the needle that shows where the turret
+   has actually got to has to stay readable underneath your thumb. */
+.zone .knob.aim{width:58px;height:58px;margin:-29px 0 0 -29px;background:transparent;border:5px solid var(--fg);
+  box-shadow:0 4px 12px rgba(0,0,0,.5), 0 0 0 3px var(--me)}
 /* The aim dial: a live needle for where the turret actually points, plus a faint
    marker for the hull, so you always know which way the gun is facing. Push the
    knob past the dashed circle and the gun fires - there is no separate button. */
@@ -69,15 +72,19 @@ input:focus{outline:none;border-color:var(--fg)}
 #aimZone .base::before{content:"";position:absolute;left:50%;top:50%;width:114px;height:114px;margin:-57px 0 0 -57px;
   border-radius:50%;border:2px dashed rgba(255,255,255,.32);z-index:1}
 #aimZone.firing .base::before{border-style:solid;border-color:var(--hot)}
-#aimZone.firing .knob.aim{box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 5px var(--hot)}
+#aimZone.firing .knob.aim{border-color:var(--hot);box-shadow:0 4px 12px rgba(0,0,0,.5), 0 0 0 4px var(--hot)}
 #aimZone .wname{position:absolute;inset:8px 0 auto;text-align:center;font:800 11px var(--body);letter-spacing:.12em;
   text-transform:uppercase;color:var(--hot);pointer-events:none}
 #aimZone.cool .wname{color:var(--dim)}
-.needle{position:absolute;left:50%;top:50%;width:72px;height:0;pointer-events:none;transform-origin:0 0}
-.needle::after{content:"";position:absolute;left:52px;top:-9px;border:9px solid transparent;border-left-color:var(--hot);filter:drop-shadow(0 0 4px rgba(0,0,0,.6))}
-.needle::before{content:"";position:absolute;left:14px;top:-2px;width:40px;height:4px;border-radius:2px;background:var(--hot);opacity:.85}
+.needle{position:absolute;left:50%;top:50%;width:84px;height:0;pointer-events:none;transform-origin:0 0;z-index:2}
+.needle::after{content:"";position:absolute;left:64px;top:-10px;border:10px solid transparent;border-left-color:var(--hot);filter:drop-shadow(0 0 4px rgba(0,0,0,.7))}
+.needle::before{content:"";position:absolute;left:12px;top:-2.5px;width:54px;height:5px;border-radius:3px;background:var(--hot);opacity:.95}
 .needle.hull::after{border-left-color:#7f8c99;border-width:6px;top:-6px;left:40px}
 .needle.hull::before{background:#7f8c99;opacity:.4;width:30px;left:12px;height:3px}
+/* Where your thumb is asking the gun to go. The solid needle is where it has
+   actually got to, so you can see the turret swinging across to meet it. */
+.needle.want::after{border:0;content:"";left:74px;top:-4px;width:9px;height:9px;border-radius:50%;background:#fff;opacity:.85;box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+.needle.want::before{display:none}
 .needle.on::after{border-left-color:var(--ok)}
 .needle.on::before{background:var(--ok)}
 .dead .controls{opacity:.35}
@@ -202,6 +209,7 @@ input:focus{outline:none;border-color:var(--fg)}
     <div id="aimZone" class="zone">
       <div class="base">
         <div class="needle hull" id="hullNeedle"></div>
+        <div class="needle want" id="wantNeedle" hidden></div>
         <div class="needle" id="aimNeedle"></div>
       </div>
       <div class="knob aim"></div>
@@ -415,22 +423,12 @@ function render(){
 
   const ov = $('#overlay');
   ov.hidden = true; ov.innerHTML = '';
+  // Mode, arena and length belong to the big screen. The phone picks a gun and
+  // a side, and nothing else - so every player gets the picker, every time.
   if (s.setup && (s.phase === 'lobby' || s.phase === 'over')) {
-    setStatus(s.vip ? 'Set up the session' : 'Picking the battle...', false);
-    if (!s.vip) { showOverlay(`<p class="muted">The first player is choosing mode, arena and length.</p>`, false); return; }
-    ov.hidden = false;
-    const su = s.setup;
-    const pl = (su.pl || []).map(([c, n, k, col]) => `<span class="pchip"><i style="background:${col}"></i>${esc(n)}${k === 'pad' ? '' : `<button type="button" data-rmc="${c}" aria-label="Remove ${esc(n)}">✕</button>`}</span>`).join('')
-      + ((su.pl || []).length < CFG.maxPlayers ? '<button type="button" class="pchip add" data-addcpu="1">+ CPU</button>' : '');
-    ov.innerHTML = `<div class="pick"><div class="muted lbl">Players</div><div class="pchips">${pl}</div>
-      <div class="muted lbl">Mode</div><div class="grid m">${su.modes.map(([k, n]) =>
-        `<button type="button" class="opt${su.mode === k ? ' on' : ''}" data-mode="${k}">${esc(n)}</button>`).join('')}</div>
-      <div class="muted lbl">Arena</div><div class="grid">${su.maps.map(([k, n]) =>
-        `<button type="button" class="opt${su.map === k ? ' on' : ''}" data-map="${k}" ${su.mode ? '' : 'disabled'}>${esc(n)}</button>`).join('')}</div>
-      <div class="muted lbl">Length</div><div class="grid r">${(su.lens || []).map((n, i) =>
-        `<button type="button" class="opt${su.len === i ? ' on' : ''}" data-len="${i}">${esc(n)}</button>`).join('') || '<span class="muted">Pick a mode</span>'}</div>
-      <div class="acts"><button type="button" class="btn ghost" data-act="back">Back</button>
-      <button type="button" class="btn" data-act="go" ${su.mode && su.map && su.len != null && (su.pl || []).length >= 2 ? '' : 'disabled'}>Start</button></div></div>`;
+    setStatus('Setting up on the big screen...', false);
+    showOverlay(`<p class="muted">The big screen is choosing the mode, arena and length.</p>
+      <p class="muted" style="margin:0">Get your gun ready.</p>${weaponHtml()}${teamHtml()}`);
     return;
   }
   if (s.phase !== 'lobby' && s.phase !== 'over') lobbyHidden = false;
@@ -441,34 +439,26 @@ function render(){
     setStatus(s.count > 1 ? `${s.count} players in. Waiting for start.` : 'Waiting for more players...', false);
     showOverlay(`<p class="muted">You're in as <b style="color:var(--me)">${esc(s.name)}</b>. Find your colour on the big screen.</p>${weaponHtml()}${teamHtml()}
       <p class="muted" style="margin:0">Shields and attack power-ups fall from the sky mid-match. Drive over a crate to take it.</p>
-      <button type="button" class="btn ghost" data-act="practice">Practice while you wait</button>`, s.vip);
+      <button type="button" class="btn ghost" data-act="practice">Practice while you wait</button>`);
   } else if (s.phase === 'intro') {
     setStatus(s.teams ? `${MODES[s.mode].name}. Get ready!` : `Round ${s.round} of ${s.rounds}. Get ready!`, true);
   } else if (s.phase === 'play') {
     setStatus(s.alive ? (s.hint || '') : (s.teams ? 'Destroyed. Respawning...' : 'Destroyed. You are back next round.'), !s.alive);
-    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> ${s.teams ? 'Back in a moment.' : "You're back next round."}</p>${weaponHtml()}`, false);
+    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> ${s.teams ? 'Back in a moment.' : "You're back next round."}</p>${weaponHtml()}`);
   } else if (s.phase === 'outro') {
     setStatus(s.msg || 'Round over', true);
   } else if (s.phase === 'over') {
     setStatus('Session over', true);
-    showOverlay(resultsHtml(s), s.vip, 'New session');
+    showOverlay(resultsHtml(s));
   } else if (s.phase === 'waiting') {
     setStatus('You join at the start of the next round.', false);
-    showOverlay(`<p>You join at the start of the next round.</p>${weaponHtml()}`, false);
+    showOverlay(`<p>You join at the start of the next round.</p>${weaponHtml()}`);
   }
 }
-function showOverlay(html, vip, label){
+function showOverlay(html){
   const ov = $('#overlay'); ov.hidden = false; ov.innerHTML = html;
   const slot = ov.querySelector('.pvslot');
   if (slot) PV.mount(slot, state.wp, state.color);
-  if (vip && state.canStart) {
-    const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
-    b.textContent = label || 'Start session';
-    b.addEventListener('click', () => { raw(JSON.stringify({ t:'start' })); buzz(20); });
-    ov.appendChild(b);
-  } else if (vip) {
-    const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'You can start once 2 players have joined.'; ov.appendChild(p);
-  }
 }
 function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
 
@@ -476,13 +466,8 @@ $('#overlay').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.act === 'practice') { lobbyHidden = true; render(); return; }
   if (b.dataset.act === 'leave') { buzz(20); leaveRoom(); return; }
-  if (b.dataset.rmc != null) { raw(JSON.stringify({ t:'rm', c: +b.dataset.rmc })); buzz(12); return; }
-  if (b.dataset.addcpu) { raw(JSON.stringify({ t:'addcpu' })); buzz(12); return; }
   if (b.dataset.wp) { raw(JSON.stringify({ t:'weapon', w: b.dataset.wp })); state.wp = b.dataset.wp; PV.show(state.wp); render(); }
   else if (b.dataset.team) { const v = b.dataset.team === 'auto' ? null : +b.dataset.team; raw(JSON.stringify({ t:'team', v })); state.want = v; render(); }
-  else if (b.dataset.mode) raw(JSON.stringify({ t:'pick', mode: b.dataset.mode }));
-  else if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
-  else if (b.dataset.len) raw(JSON.stringify({ t:'pick', len: +b.dataset.len }));
   else if (b.dataset.act) raw(JSON.stringify({ t: b.dataset.act }));
   else return;
   buzz(12);
@@ -585,24 +570,36 @@ const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
 }, () => { input.x = 0; input.y = 0; pushInput(); });
 
 // Inside the dashed circle the dial only aims; past it, it also pulls the trigger.
-const FIRE_AT = R * 0.9;
+// How far out the knob is sets how fast the turret swings, not just which way:
+// the first half of the travel is the fine range, where a small movement is a
+// small correction, and only a full push sweeps the gun right across.
+const AIM_DEAD = R * 0.3, FIRE_AT = R * 0.92;
+let wantDeg = null;
 const aimStick = makeStick($('#aimZone'), R, (dx, dy, d) => {
-  if (d > R * 0.22) { input.ax = Math.round(dx / d * 100); input.ay = Math.round(-dy / d * 100); }
+  if (d > AIM_DEAD) {
+    const t = clamp((d - AIM_DEAD) / (FIRE_AT - AIM_DEAD), 0, 1);
+    const push = 0.22 + 0.78 * t * t;
+    input.ax = Math.round(dx / d * push * 100);
+    input.ay = Math.round(-dy / d * push * 100);
+    wantDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+  } else { input.ax = 0; input.ay = 0; wantDeg = null; }
   setFire(d > FIRE_AT);
   pushInput();
-}, () => { input.ax = 0; input.ay = 0; setFire(false); pushInput(); });
+}, () => { input.ax = 0; input.ay = 0; wantDeg = null; setFire(false); pushInput(); });
 
 function resetStick(){ moveStick.reset(); aimStick.reset(); }
 addEventListener('resize', () => { if (moveStick.id === null && aimStick.id === null) resetStick(); });
 requestAnimationFrame(resetStick);
 
 // ---------- Live dials ----------
-const aimNeedle = $('#aimNeedle'), hullNeedle = $('#hullNeedle');
+const aimNeedle = $('#aimNeedle'), hullNeedle = $('#hullNeedle'), wantNeedle = $('#wantNeedle');
 const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rotation
 (function dials(){
   requestAnimationFrame(dials);
   const s = state, playing = s.phase === 'play' || s.phase === 'lobby';
   aimNeedle.style.transform = `rotate(${degFor(live.tr).toFixed(1)}deg)`;
+  wantNeedle.hidden = wantDeg == null;
+  if (wantDeg != null) wantNeedle.style.transform = `rotate(${wantDeg.toFixed(1)}deg)`;
   hullNeedle.style.transform = `rotate(${degFor(live.hull).toFixed(1)}deg)`;
   aimNeedle.classList.toggle('on', !!live.aligned || !!live.locked);
   lockBtn.classList.toggle('on', !!live.locked);

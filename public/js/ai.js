@@ -70,7 +70,10 @@ function aiControl(p, dt) {
   const tg = ai.target;
   const goal = aiGoal(p);
   // Preferred range depends on the gun: the shotgun wants to be in your face.
-  const want = w.key === 'shotgun' ? 11 : w.key === 'sniper' ? 42 : w.key === 'cannon' ? 24 : 26;
+  // Sit at a range this gun can actually shoot from, not a number typed out by
+  // hand: shorten a gun's reach and the bots close in to match it.
+  const reach = gunReach(w);
+  const want = w.key === 'shotgun' ? Math.min(11, reach * 0.5) : w.key === 'sniper' ? 42 : Math.min(26, reach * 0.7);
   let goalH, moveWant = 0;
 
   if (goal) {
@@ -109,15 +112,14 @@ function aiControl(p, dt) {
     if (w.charge > 0) {
       if (p.charging) {
         out.fire = p.charge < ai.aimCharge - 0.01;
-        if (w.needFull) out.fire = p.charge < 0.999;
-      } else if (p.cool <= 0 && aimErr < 0.07 && clear && aimDist < (w.key === 'sniper' ? 95 : 48) && aimDist > (w.flat ? 6 : 8)) {
+      } else if (p.cool <= 0 && aimErr < 0.07 && clear && aimDist < reach * 0.95 && aimDist > (w.flat ? 6 : 8)) {
         ai.react -= dt;
         if (ai.react <= 0) {
           ai.aimCharge = w.flat ? 1 : clamp(chargeFor(w, aimDist + rand(-2.2, 2.2), shotPitch(p, p.h + p.tr, w), tg.y - p.y), 0.05, 1);
           out.fire = true; ai.react = rand(0.25, 0.8);
         }
       }
-    } else if (p.cool <= 0 && aimErr < 0.09 && clear && aimDist < (w.key === 'shotgun' ? 20 : 55)) {
+    } else if (p.cool <= 0 && aimErr < 0.09 && clear && aimDist < reach * 0.92) {
       ai.react -= dt;
       if (ai.react <= 0) { out.fire = true; ai.react = rand(0.1, 0.45); }
     }

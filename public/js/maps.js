@@ -211,8 +211,9 @@ const MAPS = [
       const ridgeRamps = Math.max(
         H.ramp(x, z, -32, -24, -20, -24, 4, 0, 3.2), H.ramp(x, z, 32, -24, 20, -24, 4, 0, 3.2),
         H.ramp(x, z, -32, 24, -20, 24, 4, 0, 3.2), H.ramp(x, z, 32, 24, 20, 24, 4, 0, 3.2));
-      const knolls = Math.max(H.mound(x, z, -26, 0, 7, 1.8), H.mound(x, z, 26, 0, 7, 1.8));
-      return Math.max(rim, keep, keepRamps, ridges, ridgeRamps, knolls, noise2(x * 0.4, z * 0.4) * 0.25 + 0.25);
+      // The floor between them is dead flat on purpose: no knolls, no ripple.
+      // Bumps only ever cost you a shot you thought you had.
+      return Math.max(rim, keep, keepRamps, ridges, ridgeRamps);
     },
     build() {
       const grass = new THREE.Color(0x6d8a6a), rock = new THREE.Color(0x8b8a80), pale = new THREE.Color(0xcfd8c6);
@@ -276,10 +277,11 @@ const MAPS = [
       const fortRamps = Math.max(
         H.ramp(x, z, -27, -7, -36, -7, 3.6, 0, 4.4), H.ramp(x, z, -27, 7, -36, 7, 3.6, 0, 4.4),
         H.ramp(x, z, 27, -7, 36, -7, 3.6, 0, 4.4), H.ramp(x, z, 27, 7, 36, 7, 3.6, 0, 4.4));
-      const mid = H.mound(x, z, 0, 0, 13, 3.2);                  // a gentle dome you can drive straight over
-      const dunes = Math.max(H.mound(x, z, -16, -22, 12, 2.6), H.mound(x, z, 16, 22, 12, 2.6),
-        H.mound(x, z, 20, -20, 10, 2.2), H.mound(x, z, -20, 20, 10, 2.2));
-      return Math.max(rim, fort, fortRamps, mid, dunes, noise2(x * 0.5, z * 0.5) * 0.3 + 0.3);
+      // One broad dome in the middle - the Dome capture point sits on its crown -
+      // and flat sand everywhere else. The old scatter of small dunes ate shots
+      // and hid tanks for no good reason.
+      const mid = H.mound(x, z, 0, 0, 15, 3);
+      return Math.max(rim, fort, fortRamps, mid);
     },
     build() {
       const sand = new THREE.Color(0xd9b684), deep = new THREE.Color(0xb47f44), stone = new THREE.Color(0x835532);

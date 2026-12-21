@@ -20,21 +20,26 @@ function buildTank(hex) {
   const turret = new THREE.Group(); turret.position.set(0, 0, -0.15); g.add(turret); parent = turret;
   add(new THREE.CylinderGeometry(0.62, 0.78, 0.52, 8), body, 0, 1.35, 0).rotation.y = Math.PI / 8;
   add(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 8), dark, 0.22, 1.66, -0.2);
-  const barrel = add(new THREE.CylinderGeometry(0.13, 0.15, 1.7, 8), dark, 0, 1.38, 1.1); barrel.rotation.x = Math.PI / 2 - 0.08;
-  const brake = add(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8), dark, 0, 1.45, 1.9); brake.rotation.x = Math.PI / 2 - 0.08;
+  // The barrel hangs off its own trunnion so it can be held level while the hull
+  // leans. A stabilised gun shoots flat, and the barrel has to look like it.
+  const gun = new THREE.Group(); gun.position.set(0, 1.38, 0); turret.add(gun); parent = gun;
+  const barrel = add(new THREE.CylinderGeometry(0.13, 0.15, 1.7, 8), dark, 0, 0, 1.1); barrel.rotation.x = Math.PI / 2 - 0.08;
+  const brake = add(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8), dark, 0, 0.07, 1.9); brake.rotation.x = Math.PI / 2 - 0.08;
+  parent = turret;
   // A flat chevron on the ground, locked to the turret: the clearest possible
   // read on which way this tank is pointing its gun.
   const chev = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 3),
     new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.62, depthWrite: false }));
   chev.rotation.set(-Math.PI / 2, 0, 0); chev.position.set(0, 0.09, 2.5);
   turret.add(chev);
-  return { group: g, bodyMat: body, turret, barrel, brake, chev };
+  return { group: g, bodyMat: body, turret, gun, barrel, brake, chev };
 }
 
 const UP3 = new THREE.Vector3(0, 1, 0);
 const ringGeo = new THREE.RingGeometry(0.82, 1, 40);
 const dotGeo = new THREE.SphereGeometry(0.12, 6, 5);
 const guideGeo = new THREE.OctahedronGeometry(0.18, 0);
+const beamGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);   // unit beam along +Z
 const bubbleGeo = new THREE.SphereGeometry(2.2, 20, 14);
 const GUIDE_DOTS = 56;
 
@@ -79,15 +84,19 @@ function makePlayer(kind, id, name, opts) {
 // The 3D body, labels and aim guide. Guest screens build the same avatar for a
 // streamed player, which is why this is split out from makePlayer.
 function attachAvatar(p) {
-  const { group, bodyMat, turret, chev } = buildTank(p.color);
+  const { group, bodyMat, turret, gun, chev } = buildTank(p.color);
   scene.add(group);
-  p.group = group; p.bodyMat = bodyMat; p.turret = turret; p.chev = chev;
+  p.group = group; p.bodyMat = bodyMat; p.turret = turret; p.gun = gun; p.chev = chev;
   p.aimRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, depthWrite: false }));
   p.aimRing.visible = false; scene.add(p.aimRing);
   p.aimDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.95, depthWrite: false }));
   p.aimDot.visible = false; scene.add(p.aimDot);
   p.guide = new THREE.InstancedMesh(guideGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.7, depthWrite: false }), GUIDE_DOTS);
   p.guide.count = 0; p.guide.frustumCulled = false; scene.add(p.guide);
+  // The straight guns draw one solid line from the muzzle to wherever the shell
+  // stops. No dots to count, no ring to read: the line is the shot.
+  p.beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.6, depthWrite: false }));
+  p.beam.visible = false; p.beam.frustumCulled = false; scene.add(p.beam);
   p.bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: 0x8eeaff, transparent: true, opacity: 0.28, depthWrite: false }));
   p.bubble.visible = false; group.add(p.bubble);
   p.teamRing = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.95, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
@@ -109,6 +118,7 @@ function recolor(p, hex) {
   p.aimRing.material.color.set(hex);
   p.aimDot.material.color.set(hex);
   p.guide.material.color.set(hex);
+  p.beam.material.color.set(hex);
   p.tagHp.style.background = hex;
 }
 
@@ -116,7 +126,7 @@ function removePlayer(p) {
   const i = players.indexOf(p); if (i < 0) return;
   players.splice(i, 1);
   if (p.id) byId.delete(p.id);
-  scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide);
+  scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide); scene.remove(p.beam);
   p.tag.remove(); stopTone(p);
   tanksInRound = tanksInRound.filter(t => t !== p);
   for (const q of players) if (q.lockOn === p) q.lockOn = null;
@@ -142,10 +152,19 @@ function resetTank(p) {
 }
 
 // ---------------- Ballistics ----------------
-// Flat guns barely drop, artillery lobs. The barrel also picks up some of the
-// slope under the tank, which is what makes shooting downhill feel good.
+// The three direct guns are stabilised (`tilt` 0): the shell leaves level however
+// the hull is sitting, so the line never wanders when you drive over a slope.
+// Artillery is not - its barrel picks up the ground, which is what makes lobbing
+// downhill feel good.
 function shotPitch(p, ang, w) {
-  return w.pitch + Math.atan(slopeAlong(p.x, p.z, ang)) * 0.6;
+  const tilt = w.tilt == null ? 0.6 : w.tilt;
+  return w.pitch + (tilt ? Math.atan(slopeAlong(p.x, p.z, ang)) * tilt : 0);
+}
+// How far this gun's shell actually gets. A straight gun is speed x lifetime;
+// the sniper has no lifetime to run out of, so it reaches whatever it can see.
+function gunReach(w) {
+  if (!w.flat) return rangeFor(w, 1, w.pitch, 0);
+  return w.life >= 90 ? 999 : CFG.muzzleFwd + (Array.isArray(w.v) ? w.v[1] : w.v) * w.life;
 }
 // Ground range for a charge level, allowing for a target above or below you.
 function rangeFor(w, charge, pitch, dy) {
@@ -209,7 +228,7 @@ function spawnShell(p, w, ang, pitch, v, big, scale) {
   m.scale.setScalar((w.shellR || 1) * (big ? 1.8 : 1) * (scale || 1));
   const s = {
     owner: p, team: p.team, mesh: m, age: 0, trailT: 0, travel: 0, w,
-    splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), crit: w.crit, knock: w.knock * (big ? 1.3 : 1), big,
+    splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), knock: w.knock * (big ? 1.3 : 1), big,
     x: p.x + fx * CFG.muzzleFwd, y: p.y + CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
     vx: fx * v * Math.cos(pitch), vy: v * Math.sin(pitch), vz: fz * v * Math.cos(pitch),
     g: CFG.g * w.grav,
@@ -251,12 +270,16 @@ function explode(s, x, y, z) {
   // Shotgun pellets bleed off with distance, so range still matters.
   let fall = 1;
   if (s.w.falloff) { const [a, b, min] = s.w.falloff; fall = lerp(1, min, c01((s.travel - a) / (b - a))); }
+  // A shell counts as hitting a tank out to tankR + a whisker, so the damage has
+  // to reach at least that far too - otherwise a shotgun pellet, whose blast is
+  // smaller than a tank, could strike the hull and do nothing at all.
+  const reach = Math.max(s.splash, CFG.tankR + 0.6);
   for (const t of liveTanks()) {
     if (!t.alive) continue;
     const dx = t.x - x, dz = t.z - z, dy = Math.max(0, y - (t.y + 1));
     const d = Math.hypot(dx, dz, dy);
-    if (d > s.splash) continue;
-    const f = 1 - d / s.splash;
+    if (d > reach) continue;
+    const f = Math.max(0, 1 - d / reach);
     const dl = Math.hypot(dx, dz) || 1;
     const friendly = match.teams && t.team === s.team && t !== owner;
     const shielded = t.shieldT > 0;
@@ -266,7 +289,10 @@ function explode(s, x, y, z) {
       sfxTone(0.15, 900, 1400, 0.12, 'triangle'); continue;
     }
     if (phase !== 'play' || friendly) continue;     // lobby practice and teammates: knockback only
-    const dmg = clamp(s.dmg * (0.25 + 0.75 * f), 0, 1) * (d < CFG.tankR ? s.crit : 1) * fall;
+    // `dmg` is what a direct hit takes off. Anything caught by the blast rather
+    // than the shell itself gets a share of that, down to a fifth at the rim.
+    const direct = d <= CFG.tankR + 0.6;
+    const dmg = clamp(s.dmg * (direct ? 1 : 0.2 + 0.8 * f), 0, 1) * fall;
     t.hp -= dmg;
     if (t !== owner) hitEnemy = true;
     sendTo(t, { t: 'buzz', ms: Math.round(40 + 120 * f) });
@@ -285,8 +311,8 @@ function updateShells(dt) {
     const speed = Math.hypot(s.vx, s.vy, s.vz);
     const steps = Math.max(1, Math.min(12, Math.ceil(speed * dt / 0.8)));
     const sdt = dt / steps;
-    let hit = false, spent = false;
-    for (let k = 0; k < steps && !hit && !spent; k++) {
+    let hit = false, spent = false, gone = false;
+    for (let k = 0; k < steps && !hit && !spent && !gone; k++) {
       s.age += sdt;
       s.vy -= s.g * sdt;
       const px = s.x, pz = s.z;
@@ -306,16 +332,21 @@ function updateShells(dt) {
         if (!t.alive || (t === s.owner && s.age < 0.12)) continue;
         if (s.y - t.y < 2.1 && s.y - t.y > -0.5 && Math.hypot(s.x - t.x, s.z - t.z) < CFG.tankR + 0.15) { hit = true; break; }
       }
-      if (!hit && (edgeDist(s.x, s.z) > 8 || s.age > s.w.life)) spent = true;
+      if (!hit) {
+        if (edgeDist(s.x, s.z) > 8) gone = true;          // over the wall and away
+        else if (s.age > s.w.life) spent = true;          // out of range
+      }
     }
     s.mesh.position.set(s.x, s.y, s.z);
     if (hit) { explode(s, s.x, Math.max(groundHeight(s.x, s.z), s.y), s.z); scene.remove(s.mesh); shells.splice(i, 1); }
     else if (spent) {
-      // A straight gun has a range; let the shell fizzle out where it ends so you
-      // can see where that is instead of wondering what happened.
-      emit(s.x, s.y, s.z, { count: 4, color: [0xd9dde0, 0xa9aeb2], size: 0.22, grow: 2.4, life: 0.4, speed: 1.2, opacity: 0.5 });
+      // A cannon or shotgun round has a range and bursts when it gets there, so
+      // the end of the line is a real thing that happens rather than a shell
+      // quietly carrying on for ever. The sniper has no range to run out of.
+      if (s.w.burst) explode(s, s.x, s.y, s.z);
+      else emit(s.x, s.y, s.z, { count: 4, color: [0xd9dde0, 0xa9aeb2], size: 0.22, grow: 2.4, life: 0.4, speed: 1.2, opacity: 0.5 });
       scene.remove(s.mesh); shells.splice(i, 1);
-    }
+    } else if (gone) { scene.remove(s.mesh); shells.splice(i, 1); }
   }
 }
 
@@ -353,7 +384,7 @@ function callouts(k, victim, ended) {
 
 function killTank(t, killer) {
   const ended = t.streak || 0;
-  t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0;
+  t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
   stopTone(t);
   t.shieldT = 0; t.rapidT = 0; t.next = null; t.bubble.visible = false; t.lockOn = null;
   t.deaths++;
@@ -449,8 +480,10 @@ function updateTank(p, dt, ctl, enabled) {
     let want = p.lockOn ? leadAngle(p, p.lockOn, w) : (ctl.aim != null ? assistAngle(p, ctl.aim) : null);
     if (want != null) {
       const err = wrap(wrap(want - p.h) - p.tr);
-      const steady = p.charging && w.steady ? w.steady : 1;
-      const rate = w.turret * steady * (0.3 + 0.7 * c01(Math.abs(err) / 0.45));
+      // How far the dial is pushed is how fast the turret swings: a light push is
+      // a fine adjustment, a full push is a sweep. It still eases in near the
+      // target angle so it settles instead of sailing past.
+      const rate = w.turret * (ctl.rate == null ? 1 : ctl.rate) * (0.25 + 0.75 * c01(Math.abs(err) / 0.7));
       const step = rate * dt;
       p.tr = wrap(p.tr + clamp(err, -step, step));
       p.aligned = Math.abs(err) < 0.045;
@@ -469,9 +502,8 @@ function updateTank(p, dt, ctl, enabled) {
         }
         if (p.tone) p.tone.o.frequency.value = 180 + p.charge * 420;
       } else if (p.charging) {
-        const ready = !w.needFull || p.charge >= 0.995;
         p.charging = false; stopTone(p);
-        if (ready && p.cool <= 0) fire(p); else { p.charge = 0; sfxTone(0.08, 300, 180, 0.08, 'square'); }
+        if (p.cool <= 0) fire(p); else { p.charge = 0; sfxTone(0.08, 300, 180, 0.08, 'square'); }
       }
     } else if (ctl.fire && p.cool <= 0) fire(p);
   } else if (p.charging) { p.charging = false; p.charge = 0; stopTone(p); }
@@ -571,15 +603,26 @@ function poseTank(p) {
   _q2.setFromAxisAngle(UP3, p.h);
   p.group.quaternion.copy(_q1).multiply(_q2);
   p.turret.rotation.y = p.tr;
+  // Point the barrel where the shell actually goes. The hull leans with the
+  // ground; a stabilised gun does not, so the trunnion takes that lean back out.
+  const w = weaponOf(p), tilt = w.tilt == null ? 0.6 : w.tilt;
+  const lean = Math.atan(slopeAlong(p.x, p.z, p.h + p.tr));
+  p.gun.rotation.x = clamp(lean * (1 - tilt) - w.pitch, -0.8, 0.8);
 }
 
-// The dotted path and the ring on the ground: the whole point is that you can
-// see where this shot lands before you take it.
+// What you are about to shoot, drawn honestly. A straight gun gets one solid
+// line from the muzzle to the point the shell stops - no dots, no ring, nothing
+// to interpret. Artillery keeps the dotted arc and the ring where it will land,
+// because a lobbed shell really does come down somewhere you cannot see along.
+const _beamEnd = new THREE.Vector3();
 function updateAimGuide(p, full) {
-  if (!p.alive || (phase !== 'play' && phase !== 'lobby')) { p.guide.count = 0; p.aimRing.visible = false; p.aimDot.visible = false; return; }
+  if (!p.alive || (phase !== 'play' && phase !== 'lobby')) {
+    p.guide.count = 0; p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; return;
+  }
   const w = weaponOf(p);
   if (!full) {
-    // Someone else's tank: just a couple of dots out of the barrel.
+    // Someone else's tank: a stub out of the barrel, just to show the facing.
+    p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false;
     const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
     for (let i = 0; i < 3; i++) {
       const d = 2.4 + i * 1.1;
@@ -588,22 +631,39 @@ function updateAimGuide(p, full) {
       p.guide.setMatrixAt(i, _m4);
     }
     p.guide.count = 3; p.guide.instanceMatrix.needsUpdate = true;
-    p.aimRing.visible = false; p.aimDot.visible = false;
     return;
   }
   // Before you squeeze the trigger a charged gun shows where a half charge would
   // land, then tracks the real power as soon as you start charging.
   const idle = w.charge > 0 && !p.charging;
   const hit = predictShot(p, idle ? 0.5 : undefined);
-  // Space the dots by distance travelled rather than by simulation step, so a
-  // sniper line reaching the far wall still reads as a line and not as four dots.
+
+  if (w.flat) {
+    // One box, stretched from the muzzle to the end of the shot and pointed at it.
+    p.guide.count = 0; p.aimRing.visible = false; p.aimDot.visible = false;
+    const ang = p.h + p.tr;
+    const mx = p.x + Math.sin(ang) * CFG.muzzleFwd, mz = p.z + Math.cos(ang) * CFG.muzzleFwd;
+    const my = p.y + CFG.muzzleY;
+    const len = Math.hypot(hit.x - mx, hit.y - my, hit.z - mz);
+    p.beam.visible = len > 0.6;
+    if (p.beam.visible) {
+      p.beam.position.set(mx, my, mz);
+      p.beam.lookAt(_beamEnd.set(hit.x, hit.y, hit.z));
+      p.beam.scale.set(0.28, 0.1, len);
+      p.beam.material.opacity = hit.hitTank ? 0.92 : p.cool > 0 ? 0.3 : 0.6;
+    }
+    return;
+  }
+
+  // Artillery: the arc, spaced by distance travelled, and the ring where it lands.
+  p.beam.visible = false;
   const n = guidePts.length / 3;
   let len = 0;
   for (let i = 1; i < n; i++) {
     const a = (i - 1) * 3, b = i * 3;
     len += Math.hypot(guidePts[b] - guidePts[a], guidePts[b + 1] - guidePts[a + 1], guidePts[b + 2] - guidePts[a + 2]);
   }
-  const step = Math.max(1.8, len / GUIDE_DOTS);
+  const step = Math.max(1.2, len / GUIDE_DOTS);
   let c = 0, walked = 0, next = step;
   for (let i = 1; i < n && c < GUIDE_DOTS; i++) {
     const a = (i - 1) * 3, b = i * 3;
@@ -615,15 +675,14 @@ function updateAimGuide(p, full) {
     p.guide.setMatrixAt(c++, _m4);
   }
   p.guide.count = c; p.guide.instanceMatrix.needsUpdate = true;
+  p.guide.material.opacity = idle ? 0.4 : 0.7;
   const nr = groundNormal(hit.x, hit.z);
   p.aimRing.visible = true;
   p.aimRing.position.set(hit.x, (hit.hitTank ? hit.y : groundHeight(hit.x, hit.z) + 0.08), hit.z);
   p.aimRing.quaternion.setFromUnitVectors(UP3, _nv.set(nr.x, nr.y, nr.z));
   p.aimRing.rotateX(-Math.PI / 2);
-  const r = Math.max(1.1, w.splash * 0.85);
-  p.aimRing.scale.setScalar(r);
+  p.aimRing.scale.setScalar(Math.max(1.1, w.splash * 0.85));
   p.aimRing.material.opacity = (hit.hitTank ? 1 : 0.65) * (idle ? 0.55 : 1);
-  p.guide.material.opacity = idle ? 0.4 : 0.7;
   p.aimDot.visible = true;
   p.aimDot.position.copy(p.aimRing.position);
   p.aimDot.scale.setScalar(hit.hitTank ? 2.2 : 1);

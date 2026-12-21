@@ -179,7 +179,16 @@ const View = (() => {
     phase = m.ph; round = m.rd; clock = m.cl;
     if (m.sc) { score[0] = m.sc[0]; score[1] = m.sc[1]; }
     if (m.st) m.st.forEach((s, i) => { const p = players[i]; if (p) { p.kills = s[0]; p.deaths = s[1]; p.caps = s[2]; p.wins = s[3]; } });
-    if (m.z && zones.length) m.z.forEach((z, i) => { const o = zones[i]; if (o) { o.owner = z[0]; o.cap = z[1]; o.capTeam = z[2]; o.contest = !!z[3]; } });
+    if (m.z && zones.length) m.z.forEach((z, i) => {
+      const o = zones[i]; if (!o) return;
+      // A point changing hands gets a line in the feed here too - the host no
+      // longer shouts about it, so this screen has to notice for itself.
+      if (z[0] >= 0 && z[0] !== o.owner) {
+        const w = o.worth[z[0]];
+        feedText(`${TEAMS[z[0]].name} holds ${o.name}${w > 1 ? ` · ×${w} points` : ''}`, TEAMS[z[0]].hex);
+      }
+      o.owner = z[0]; o.cap = z[1]; o.capTeam = z[2]; o.contest = !!z[3];
+    });
     if (m.bn) banner(m.bn[0], m.bn[1], m.bn[2]); else bannerOff();
     $('#vhud').hidden = false;
     renderScorebar();
@@ -282,9 +291,7 @@ const View = (() => {
       f.grp.scale.setScalar(f.state === 'carried' ? 0.7 : 1);
     });
     if (zones.length) for (const z of zones) {
-      const col = z.owner >= 0 ? TEAMS[z.owner].hex : z.capTeam >= 0 && z.cap > 0 ? TEAMS[z.capTeam].hex : '#cfd6db';
-      z.ring.material.color.set(col); z.fill.material.color.set(col); z.banner.material.color.set(col);
-      z.fill.material.opacity = 0.08 + (z.owner >= 0 ? 0.16 : z.cap * 0.14);
+      paintZone(z, clock);
       const w = z.owner >= 0 ? z.worth[z.owner] : 1;
       z.banner.scale.x = w; z.banner.position.x = z.x + 1.2 * w;
     }

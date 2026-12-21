@@ -29,6 +29,7 @@ const CFG = {
   tankR: 1.35, maxSpeed: 9, turnRate: 3.4, accelK: 7,
   g: 22, muzzleY: 1.32, muzzleFwd: 2.0,
   maxClimb: 0.95,            // tan of the steepest slope a tank can drive up (~44 deg)
+  rampGrade: 0.7,            // how fast the ground falls away beside a ramp - under maxClimb, so you can drive off one
   climbDrag: 0.75,           // how much an uphill slope slows you down
   respawn: 3.2, spawnShield: 2.2,
   maxPlayers: 8,
@@ -64,33 +65,39 @@ const KB_SCHEMES = [
 // dmg     : damage at the centre of the blast; crit multiplies a direct hit
 // turret  : turret slew rate in rad/s
 const WEAPONS = {
-  // The three direct guns fly dead straight - no drop at all - so the dotted line
-  // on screen is exactly where the shell goes. What separates them is how far
-  // that line reaches: `life` x `v` is the range.
+  // The three direct guns are stabilised: the shell leaves the barrel dead level
+  // whatever the ground is doing, flies perfectly straight, and the solid line on
+  // screen is exactly where it goes. `dmg` is what a direct hit takes off, and
+  // `v` x `life` is how far the shell gets before it bursts. Only the sniper has
+  // no life limit - its round runs until it hits something.
   cannon: {
     key: 'cannon', name: 'Cannon', badge: 'CANNON', tint: '#ffd34d',
-    blurb: 'Dead straight, out to about 45 m. The all-rounder.', hint: 'Push the dial out to shoot.',
-    flat: true, charge: 0, v: 70, pitch: 0, grav: 0, pellets: 1, spread: 0,
-    dmg: 0.26, crit: 1.3, splash: 2.6, knock: 9, reload: 0.9, turret: 3.1, shellR: 1, trail: 0.014, life: 0.65,
+    blurb: '25% a hit, straight out to 35 m. The all-rounder.', hint: 'Line it up, then push out.',
+    flat: true, charge: 0, v: 70, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
+    dmg: 0.25, splash: 2.4, knock: 9, reload: 0.9, turret: 1.9, shellR: 1, trail: 0.014,
+    life: 0.5, burst: true,
   },
   shotgun: {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
-    blurb: 'Seven pellets, straight out to 26 m. Brutal up close.', hint: 'Get close, then push out.',
-    flat: true, charge: 0, v: 52, pitch: 0, grav: 0, pellets: 7, spread: 0.12,
-    dmg: 0.085, crit: 1.6, splash: 1.4, knock: 4, reload: 1.1, turret: 3.9, shellR: 0.72, trail: 0.03, life: 0.5,
-    falloff: [11, 26, 0.3],  // full damage to 11 m, down to 30% at 26 m
+    blurb: 'Seven pellets. 80% point blank, fading out to 22 m.', hint: 'Get close, then push out.',
+    flat: true, charge: 0, v: 52, pitch: 0, grav: 0, tilt: 0, pellets: 7, spread: 0.1,
+    dmg: 0.8 / 7, splash: 1.3, knock: 4, reload: 1.1, turret: 2.3, shellR: 0.72, trail: 0.03,
+    life: 0.43, burst: true,
+    falloff: [7, 22, 0.25],   // every pellet lands to 7 m, down to a quarter at 22 m
   },
   sniper: {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
-    blurb: 'A straight line all the way to the far wall.', hint: 'Line it up, then push out.',
-    flat: true, charge: 0, v: 170, pitch: 0, grav: 0, pellets: 1, spread: 0,
-    dmg: 0.3, crit: 1.85, splash: 1.7, knock: 12, reload: 2, turret: 1.9, shellR: 0.85, trail: 0.008, life: 2.5,
+    blurb: '60% a hit. The line runs until something stops it.', hint: 'Line it up, then push out.',
+    flat: true, charge: 0, v: 170, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
+    dmg: 0.6, splash: 1.6, knock: 12, reload: 2, turret: 1.15, shellR: 0.85, trail: 0.008,
+    life: 99,
   },
   artillery: {
     key: 'artillery', name: 'Artillery', badge: 'ARTILLERY', tint: '#c6a2ff',
     blurb: 'Lobs over walls. Hold it out to throw further.', hint: 'Hold the dial out, let go to fire.',
-    flat: false, charge: 1.15, v: [11, 31], pitch: 0.62, grav: 1, pellets: 1, spread: 0,
-    dmg: 0.26, crit: 1.25, splash: 5.2, knock: 15, reload: 1.25, turret: 2.6, shellR: 1.15, trail: 0.025, life: 8,
+    flat: false, charge: 1.15, v: [11, 31], pitch: 0.62, grav: 1, tilt: 0.6, pellets: 1, spread: 0,
+    dmg: 0.3, splash: 5.2, knock: 15, reload: 1.25, turret: 1.7, shellR: 1.15, trail: 0.025,
+    life: 8,
   },
 };
 const WEAPON_KEYS = Object.keys(WEAPONS);

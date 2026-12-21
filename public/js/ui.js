@@ -50,12 +50,14 @@ function renderObjectives() {
     box.hidden = false;
     box.innerHTML = zones.map(z => {
       const col = z.owner >= 0 ? TEAMS[z.owner].hex : '#8d99a4';
-      const pct = z.owner >= 0 ? 100 : Math.round(z.cap * 100);
-      const cc = z.capTeam >= 0 ? TEAMS[z.capTeam].hex : '#8d99a4';
+      // Somebody standing on it beats somebody owning it: show the count.
+      const taking = z.capTeam >= 0 && z.cap > 0 && z.capTeam !== z.owner;
+      const pct = taking ? Math.round(z.cap * 100) : z.owner >= 0 ? 100 : 0;
+      const bar = taking ? TEAMS[z.capTeam].hex : col;
       // While somebody holds it, show what it is paying them per second.
       const worth = z.owner >= 0 ? z.worth[z.owner] : 0;
-      const mult = worth > 1 ? `<u>×${worth}</u>` : '';
-      return `<div class="zc ${z.contest ? 'con' : ''}" style="--zc:${col}"><b>${z.name}</b>${mult}<i style="width:${pct}%;background:${z.owner >= 0 ? col : cc}"></i></div>`;
+      const mult = taking ? `<u style="background:${bar}">${pct}%</u>` : worth > 1 ? `<u>×${worth}</u>` : '';
+      return `<div class="zc ${z.contest ? 'con' : ''}" style="--zc:${col}"><b>${z.name}</b>${mult}<i style="width:${pct}%;background:${bar}"></i></div>`;
     }).join('');
   } else if (flagState.length) {
     box.hidden = false;

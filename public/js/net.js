@@ -193,16 +193,8 @@ function onClientMsg(id, body) {
   else if (m.t === 'weapon') { if (WEAPONS[m.w] && !(phase === 'play' && p.alive)) { p.weapon = m.w; syncPads(true); } }
   else if (m.t === 'team') { if (phase === 'lobby' || phase === 'over') { p.teamWanted = m.v == null ? null : (+m.v ? 1 : 0); syncPads(true); } }
   else if (m.t === 'name') { const n = String(m.name || '').trim().slice(0, 12); if (n) { p.name = n; p.tagName.textContent = n; refreshLobby(); netWorld(); } }
-  else if (m.t === 'start' || m.t === 'pick' || m.t === 'go' || m.t === 'back' || m.t === 'rm' || m.t === 'addcpu') {
-    if (players.find(q => q.kind === 'pad' && q.connected) !== p) return;
-    if (phase !== 'lobby' && phase !== 'over') return;
-    if (m.t === 'start') openSetup();
-    else if (m.t === 'pick' && setupOpen) { if (m.mode) choose('mode', m.mode); if (m.map) choose('map', m.map); if (m.len != null) choose('len', m.len); }
-    else if (m.t === 'go' && setupOpen) goSetup();
-    else if (m.t === 'back' && setupOpen) closeSetup();
-    else if (m.t === 'rm') removeByColor(m.c);
-    else if (m.t === 'addcpu' && players.length < CFG.maxPlayers) { makePlayer('cpu', null, null); refreshLobby(); netWorld(); }
-  }
+  // Mode, arena, length and the player list are the big screen's business.
+  // A phone picks its gun and its side, and that is the whole of it.
 }
 
 // ---------------- Outgoing: phones ----------------
@@ -211,18 +203,10 @@ function syncPads(force) {
   if (ROLE === 'view') return;
   if (!force && syncT > 0) return;
   syncT = 0.08;
-  const vip = players.find(q => q.kind === 'pad' && q.connected);
   const ranked = phase === 'over' ? ranking() : null;
   // When the session is over the phones get the whole table, not just their own line.
   const board = ranked ? ranked.map(q => [q.name, q.color, q.kills, q.deaths, q.caps, q.team == null ? -1 : q.team]) : null;
   const d = modeDef();
-  const setup = setupOpen ? {
-    mode: pick.mode, map: pick.map, len: pick.len,
-    modes: MODE_KEYS.map(k => [k, MODES[k].short]),
-    maps: (pick.mode ? [...mapsFor(pick.mode), MIX] : MAPS).map(x => [x.key, x.name]),
-    lens: pick.mode ? MODES[pick.mode].lengths.map(l => l[0]) : [],
-    pl: players.map(q => [q.colorIdx, q.name, q.kind, q.color]),
-  } : null;
   for (const p of players) {
     if (p.kind !== 'pad' || !p.connected) continue;
     const w = weaponOf(p);
@@ -230,13 +214,13 @@ function syncPads(force) {
     const s = {
       t: 's', phase: ph, name: p.name, color: p.color, hp: +Math.max(0, p.hp).toFixed(2), alive: p.alive,
       kills: p.kills, deaths: p.deaths, round, rounds: match.rounds, count: players.length,
-      vip: p === vip, canStart: canStart(), msg: phase === 'outro' ? outroMsg : '',
+      msg: phase === 'outro' ? outroMsg : '',
       rank: ranked ? ranked.indexOf(p) + 1 : 0, total: players.length, board,
       objcol: match.mode === 'ctf' ? 'caps' : match.mode === 'dom' ? 'zones' : '',
       mode: match.mode, teams: match.teams ? 1 : 0, team: p.team, want: p.teamWanted ?? null,
       sc: match.teams ? [Math.floor(score[0]), Math.floor(score[1])] : null, target: match.target,
-      wp: p.weapon, ct: w.charge, nf: w.needFull ? 1 : 0, hint: w.hint,
-      setup,
+      wp: p.weapon, ct: w.charge, hint: w.hint,
+      setup: setupOpen ? 1 : 0,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
       act: { sh: p.shieldT > 0, nx: p.next, rp: p.rapidT > 0, fl: p.carrying != null ? 1 : 0 },
       rdy: Object.keys(AB).filter(k => p.cd[k] <= 0).join(''),

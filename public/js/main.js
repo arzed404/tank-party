@@ -63,15 +63,19 @@ function controlFor(p, dt) {
   const fire = p.input.f || (p.input.tap && !weaponOf(p).charge);
   const lock = p.input.lock || p.input.lockTap;
   p.input.tap = false; p.input.lockTap = false;
-  const aim = Math.hypot(ax, ay) > 0.3 ? Math.atan2(ax, -ay) : null;
+  // The aim dial sends how far it is pushed as well as which way, and that
+  // distance is the turret's speed: barely out is a fine adjustment.
+  const push = Math.min(1, Math.hypot(ax, ay));
+  const aim = push > 0.12 ? Math.atan2(ax, -ay) : null;
+  const rate = 0.26 + 0.74 * push;
   const mag = Math.min(1, Math.hypot(x, y));
-  if (mag < 0.1) return { move: 0, turn: 0, fire, aim, lock };
+  if (mag < 0.1) return { move: 0, turn: 0, fire, aim, rate, lock };
   const want = Math.atan2(x, -y);
   let diff = wrap(want - p.h);
   if (p.rev ? Math.abs(diff) > 1.35 : Math.abs(diff) > 2.15) p.rev = true; else p.rev = false;
   if (p.rev) diff = wrap(want + Math.PI - p.h);
   const align = Math.max(0, Math.cos(diff));
-  return { move: (p.rev ? -1 : 1) * mag * align * align, turn: clamp(diff * 4, -1, 1), fire, aim, lock };
+  return { move: (p.rev ? -1 : 1) * mag * align * align, turn: clamp(diff * 4, -1, 1), fire, aim, rate, lock };
 }
 
 // On a guest screen the local player is simulated by the host, so the keyboard
@@ -113,6 +117,14 @@ function sendViewInput(dt) {
 const viewAbPrev = {}, viewWpPrev = {};
 
 // ---------------- Camera ----------------
+// Where a solid aim line stops, in world space: the beam is a unit box scaled
+// along its own +Z, so its far end is that length down its forward axis.
+const _bv = new THREE.Vector3(), _bd = new THREE.Vector3();
+function beamEndOf(t) {
+  _bd.set(0, 0, 1).applyQuaternion(t.beam.quaternion).multiplyScalar(t.beam.scale.z);
+  return _bv.copy(t.beam.position).add(_bd);
+}
+
 // Each screen frames the tanks it is responsible for: the host frames the players
 // sitting in front of it, a guest screen frames the phones paired to it.
 const cam = { x: 0, z: 0, d: 70, y: 0 };
@@ -139,8 +151,10 @@ function updateCamera(dt) {
       minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); ty += t.y;
       // Keep part of each player's own aim line in frame. The straight guns reach
       // a long way, and shooting at something off the edge of the screen is no fun.
-      if (t.alive && t.aimRing && t.aimRing.visible) {
-        const dx = t.aimRing.position.x - t.x, dz = t.aimRing.position.z - t.z;
+      const mark = t.alive && t.beam && t.beam.visible ? t.beam : t.alive && t.aimRing && t.aimRing.visible ? t.aimRing : null;
+      if (mark) {
+        const end = mark === t.beam ? beamEndOf(t) : mark.position;
+        const dx = end.x - t.x, dz = end.z - t.z;
         const d = Math.hypot(dx, dz) || 1, reach = Math.min(d, 26);
         const px = t.x + dx / d * reach, pz = t.z + dz / d * reach;
         minX = Math.min(minX, px); maxX = Math.max(maxX, px); minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);

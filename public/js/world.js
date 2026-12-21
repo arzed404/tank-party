@@ -65,25 +65,34 @@ const H = {
     const dx = Math.max(Math.abs(x - cx) - hw, 0), dz = Math.max(Math.abs(z - cz) - hd, 0);
     return h * smooth(c01(1 - Math.hypot(dx, dz) / slope));
   },
-  // A driveable strip from a to b, rising from h0 to h1. Fades out past both ends.
-  ramp(x, z, ax, az, bx, bz, halfW, h0, h1, lip = 1.1) {
+  // A driveable strip from a to b, rising from h0 to h1. Off the strip the ground
+  // falls away at a fixed, gentle gradient rather than dropping off a lip, so
+  // drifting a little wide on the way up is a bumpless slide back down and never
+  // an invisible wall that stops the tank dead.
+  ramp(x, z, ax, az, bx, bz, halfW, h0, h1, grade = CFG.rampGrade) {
     const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
     const t = ((x - ax) * dx + (z - az) * dz) / L2, tc = c01(t);
     const px = ax + dx * tc, pz = az + dz * tc;
-    const off = Math.hypot(x - px, z - pz);
-    const side = smooth(c01((halfW + lip - off) / lip));
+    const off = Math.max(0, Math.hypot(x - px, z - pz) - halfW);
     const over = (t < 0 ? -t : t > 1 ? t - 1 : 0) * Math.sqrt(L2);
-    const ends = smooth(c01((lip - over) / lip));
-    return lerp(h0, h1, tc) * side * ends;
+    // The climb finishes a little short of the end and the last stretch runs
+    // level, so the ramp arrives at the plateau already at its height. Without
+    // that the rounded shoulder of the plateau rises faster than the ramp does
+    // and leaves a lip at the summit that stops a tank dead.
+    return Math.max(0, lerp(h0, h1, c01(tc / 0.82)) - Math.hypot(off, over) * grade);
   },
   mound(x, z, cx, cz, r, h) { return h * smooth(c01(1 - Math.hypot(x - cx, z - cz) / r)); },
-  // A long rise, flat along its length, sloped on both flanks.
+  // A long rise, flat along its length, with flanks that fall away at one
+  // steady gradient. Straight sides rather than an S-curve: an S-curve is
+  // shallow at the bottom and steep in the middle, so a tank climbs halfway up
+  // and jams. These you can grind up anywhere, slowly - the ramps are just the
+  // quick way.
   ridge(x, z, ax, az, bx, bz, halfW, h, slope = 4) {
     const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
     const t = c01(((x - ax) * dx + (z - az) * dz) / L2);
     const px = ax + dx * t, pz = az + dz * t;
     const off = Math.max(0, Math.hypot(x - px, z - pz) - halfW);
-    return h * smooth(c01(1 - off / slope));
+    return Math.max(0, h - off * (h / slope));
   },
 };
 
@@ -131,8 +140,26 @@ function drapedRing(cx, cz, r0, r1, segs = 56, rings = 1, lift = 0.07) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  // One colour per vertex, so a capture can be painted round the ring a slice at
+  // a time instead of the whole thing flipping colour at once.
+  g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(pos.length).fill(1), 3));
   g.setIndex(idx);
+  g.userData = { segs, rings };
   return g;
+}
+
+// Paint the first `frac` of the way round a draped ring in `hot`, the rest in
+// `cold`. The seam starts at the top of the circle and sweeps clockwise.
+const _ca = new THREE.Color(), _cb = new THREE.Color();
+function sweepRing(mesh, frac, hot, cold) {
+  const g = mesh.geometry, { segs, rings } = g.userData, attr = g.getAttribute('color');
+  _ca.set(hot); _cb.set(cold);
+  const cut = c01(frac) * segs, row = segs + 1;
+  for (let i = 0; i <= segs; i++) {
+    const c = i < cut ? _ca : _cb;
+    for (let j = 0; j <= rings; j++) attr.setXYZ(j * row + i, c.r, c.g, c.b);
+  }
+  attr.needsUpdate = true;
 }
 
 // A supply crate: a box with a stripe, a parachute while it is on the way down,
