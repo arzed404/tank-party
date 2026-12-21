@@ -138,19 +138,26 @@ function drapedRing(cx, cz, r0, r1, segs = 56, rings = 1, lift = 0.07) {
 // A supply crate: a box with a stripe, a parachute while it is on the way down,
 // and a halo on the ground once it has landed. Built the same way on the host and
 // on every guest screen, so a drop looks identical wherever you are watching.
-function makeCrate() {
+function makeCrate(tint = 0xffd34d) {
   const grp = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), std(0x6d7a4a, { roughness: 0.8 }));
   box.position.y = 0.65; box.castShadow = true; grp.add(box);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 1.56), new THREE.MeshBasicMaterial({ color: 0xffd34d }));
+  // The band and the halo are painted with what is inside, so you can tell a
+  // shield crate from a rapid-fire crate right across the arena.
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 1.56), new THREE.MeshBasicMaterial({ color: tint }));
   band.position.y = 0.95; grp.add(band);
+  const mark = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.9, 0.22), new THREE.MeshBasicMaterial({ color: tint }));
+  mark.position.y = 0.62; grp.add(mark);
   const chute = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 8, 0, TAU, 0, Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xf2f5f7, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
   chute.position.y = 3.1; grp.add(chute);
   const halo = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.2, 28),
-    new THREE.MeshBasicMaterial({ color: 0xffd34d, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
   halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05; halo.visible = false; grp.add(halo);
-  return { grp, box, chute, halo };
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.3, 7, 8, 1, true),
+    new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+  beam.position.y = 4; beam.visible = false; grp.add(beam);
+  return { grp, box, chute, halo, band, mark, beam, tint };
 }
 
 function buildGround(colorAt) {

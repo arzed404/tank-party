@@ -173,29 +173,44 @@ function spawnDrop() {
     if (d < 14) { x += (x - b.x) / (d || 1) * (14 - d); z += (z - b.z) / (d || 1) * (14 - d); }
   }
   const y = groundHeight(x, z);
-  const { grp, box, chute, halo } = makeCrate();
+  const pick = PICKUPS[(Math.random() * PICKUPS.length) | 0];
+  const { grp, box, chute, halo, beam } = makeCrate(pick.tint);
   grp.position.set(x, y + DROP.high, z);
   scene.add(grp);
-  crates.push({ x, z, y, h: y + DROP.high, landed: false, grp, chute, halo, box });
-  feedText('Supply drop inbound', '#ffd34d');
+  crates.push({ x, z, y, h: y + DROP.high, landed: false, kind: pick.key, grp, chute, halo, box, beam });
+  feedText(`${pick.name} drop inbound`, pick.css);
   sfxTone(0.5, 760, 540, 0.1, 'sine');
-  netEvent({ e: 'd', x: Math.round(x), z: Math.round(z) });
+  netEvent({ e: 'd', k: PICKUP_KEYS.indexOf(pick.key) });
+}
+
+// What a crate does when you drive over it. Shield goes up right away; an attack
+// pickup arms your next shot. Nothing here costs a cooldown - you found it.
+function applyPickup(p, kind) {
+  const def = PICKUPS.find(q => q.key === kind) || PICKUPS[0];
+  if (kind === 'shield') {
+    p.shieldT = SHIELD_TIME;
+    emit(p.x, p.y + 1.2, p.z, { count: 16, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
+    sfxTone(0.35, 300, 900, 0.16, 'sine');
+  } else if (kind === 'rapid') {
+    p.rapidT = RAPID_TIME;
+    sfxTone(0.2, 400, 1000, 0.16, 'square');
+  } else {
+    p.next = kind;                                   // triple or big: arms the next shot
+    sfxTone(0.2, 420, 940, 0.16, 'square');
+  }
+  emit(p.x, p.y + 1.4, p.z, { count: 14, color: [def.tint, 0xffffff], size: 0.26, grow: 1.5, life: 0.6, speed: 4.5, up: 2.4 });
+  return def;
 }
 
 function grabDrop(c, p) {
-  // Refill whichever power-up has the most of its cooldown left to run, measured
-  // as a share of its own timer, so the crate always helps with something.
-  let pick = null, worst = 0;
-  for (const k in AB) { const f = p.cd[k] / AB[k].total; if (f > worst) { worst = f; pick = k; } }
-  if (pick) p.cd[pick] = 0;
+  const def = applyPickup(p, c.kind);
   p.hp = Math.min(1, p.hp + DROP.heal);
-  if (!pick) p.rapidT = Math.max(p.rapidT, RAPID_TIME);
   crates.splice(crates.indexOf(c), 1);
   scene.remove(c.grp); c.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); });
-  emit(c.x, c.y + 0.8, c.z, { count: 22, color: [0xffd34d, 0xffffff, 0x9fe8a0], size: 0.3, grow: 2.2, life: 0.6, speed: 7, up: 3 });
-  flash(0.18, '#ffd34d');
+  emit(c.x, c.y + 0.8, c.z, { count: 22, color: [def.tint, 0xffffff, 0x9fe8a0], size: 0.3, grow: 2.2, life: 0.6, speed: 7, up: 3 });
+  flash(c.x, c.y + 1.2, c.z, 2.2);
   sfxTone(0.3, 520, 1040, 0.16, 'triangle');
-  feedText(`${p.name} took the supply drop`, p.color);
+  feedText(`${p.name} picked up ${def.name}`, def.css);
   sendTo(p, { t: 'buzz', ms: [40, 30, 40] });
   syncPads(true);
 }
@@ -211,7 +226,7 @@ function updateDrops(dt) {
       c.grp.position.y = c.h;
       c.grp.rotation.y += dt * 0.6;
       if (c.h <= c.y + 0.001) {
-        c.landed = true; c.chute.visible = false; c.halo.visible = true;
+        c.landed = true; c.chute.visible = false; c.halo.visible = true; c.beam.visible = true;
         emit(c.x, c.y + 0.2, c.z, { count: 10, color: [0xc9cdc8, 0xffd34d], size: 0.35, grow: 2.4, life: 0.6, speed: 4, up: 1.2 });
         sfxTone(0.2, 180, 90, 0.14, 'square');
       }

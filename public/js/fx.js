@@ -66,7 +66,13 @@ transientClears.push(() => { for (const s of scorches) scene.remove(s.m); scorch
 
 const UP = new THREE.Vector3(0, 1, 0);
 const flashLight = new THREE.PointLight(0xffa64d, 0, 26, 2); scene.add(flashLight);
-function flash(x, y, z, i) { flashLight.position.set(x, y, z); flashLight.intensity = Math.max(flashLight.intensity, i); }
+// Guarded on purpose: one bad argument here used to turn the light's intensity
+// into NaN, and a NaN light makes the whole scene render black until reload.
+function flash(x, y, z, i) {
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(i)) return;
+  flashLight.position.set(x, y, z);
+  flashLight.intensity = Math.max(Number.isFinite(flashLight.intensity) ? flashLight.intensity : 0, i);
+}
 let shakeAmt = 0;
 function shake(a) { if (!reduceMotion) shakeAmt = Math.min(1.2, shakeAmt + a); }
 

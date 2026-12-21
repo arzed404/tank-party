@@ -140,8 +140,6 @@ function aiControl(p, dt) {
   if (phase === 'play') {
     const incoming = shells.some(sh => isEnemy(p, sh.owner) && sh.vy < 0 && Math.hypot(sh.x - p.x, sh.z - p.z) < 5);
     if (p.cd.h <= 0 && p.hp < 0.5) out.use = 'h';
-    else if (p.cd.s <= 0 && (incoming || p.hp < 0.3)) out.use = 's';
-    else if (p.cd.o <= 0 && tg && Math.hypot(tg.x - p.x, tg.z - p.z) < 40 && Math.random() < dt * 0.8) out.use = 'o';
   }
   return out;
 }

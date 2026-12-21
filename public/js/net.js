@@ -190,7 +190,6 @@ function onClientMsg(id, body) {
   }
   if (!p) return;
   if (m.t === 'use') useAbility(p, String(m.k));
-  else if (m.t === 'loadout') { if (OFFENSIVE[m.off] && !(phase === 'play' && p.alive)) { p.off = m.off; syncPads(true); } }
   else if (m.t === 'weapon') { if (WEAPONS[m.w] && !(phase === 'play' && p.alive)) { p.weapon = m.w; syncPads(true); } }
   else if (m.t === 'team') { if (phase === 'lobby' || phase === 'over') { p.teamWanted = m.v == null ? null : (+m.v ? 1 : 0); syncPads(true); } }
   else if (m.t === 'name') { const n = String(m.name || '').trim().slice(0, 12); if (n) { p.name = n; p.tagName.textContent = n; refreshLobby(); netWorld(); } }
@@ -237,7 +236,7 @@ function syncPads(force) {
       mode: match.mode, teams: match.teams ? 1 : 0, team: p.team, want: p.teamWanted ?? null,
       sc: match.teams ? [Math.floor(score[0]), Math.floor(score[1])] : null, target: match.target,
       wp: p.weapon, ct: w.charge, nf: w.needFull ? 1 : 0, hint: w.hint,
-      off: p.off, setup,
+      setup,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
       act: { sh: p.shieldT > 0, nx: p.next, rp: p.rapidT > 0, fl: p.carrying != null ? 1 : 0 },
       rdy: Object.keys(AB).filter(k => p.cd[k] <= 0).join(''),
@@ -307,7 +306,7 @@ function netFrame(dt) {
   };
   if (zones.length) f.z = zones.map(z => [z.owner, r2(z.cap), z.capTeam, z.contest ? 1 : 0]);
   if (flagState.length) f.g = flagState.map(fl => [r2(fl.x), r2(fl.y), r2(fl.z), fl.state, fl.carrier ? players.indexOf(fl.carrier) : -1]);
-  if (crates.length) f.d = crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0]);
+  if (crates.length) f.d = crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind)]);
   if (pendingEvents.length) { f.e = pendingEvents; pendingEvents = []; }
   const str = JSON.stringify(f);
   for (const id of viewerIds()) rawTo(id, str);

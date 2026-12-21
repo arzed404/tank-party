@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#14181c">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:,">
 <title>Tank Party Controller</title>
 <style>
 :root{
@@ -60,8 +61,18 @@ input:focus{outline:none;border-color:var(--fg)}
 .zone .knob{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:var(--me);left:50%;top:50%;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2)}
 .zone .knob.aim{background:var(--fg);box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 4px var(--me)}
 /* The aim dial: a live needle for where the turret actually points, plus a faint
-   marker for the hull, so you always know which way the gun is facing. */
-#aimZone .base{border-color:rgba(255,255,255,.26)}
+   marker for the hull, so you always know which way the gun is facing. Push the
+   knob past the dashed circle and the gun fires - there is no separate button. */
+#aimZone .base{border-color:rgba(255,255,255,.26);isolation:isolate;
+  background:conic-gradient(var(--fc,#ffd34d) calc(var(--fp,0) * 1turn),rgba(255,255,255,.07) 0)}
+#aimZone .base::after{content:"";position:absolute;inset:9px;border-radius:50%;background:#171c21;z-index:-1}
+#aimZone .base::before{content:"";position:absolute;left:50%;top:50%;width:114px;height:114px;margin:-57px 0 0 -57px;
+  border-radius:50%;border:2px dashed rgba(255,255,255,.32);z-index:1}
+#aimZone.firing .base::before{border-style:solid;border-color:var(--hot)}
+#aimZone.firing .knob.aim{box-shadow:0 6px 16px rgba(0,0,0,.45), inset 0 -6px 0 rgba(0,0,0,.2), 0 0 0 5px var(--hot)}
+#aimZone .wname{position:absolute;inset:8px 0 auto;text-align:center;font:800 11px var(--body);letter-spacing:.12em;
+  text-transform:uppercase;color:var(--hot);pointer-events:none}
+#aimZone.cool .wname{color:var(--dim)}
 .needle{position:absolute;left:50%;top:50%;width:72px;height:0;pointer-events:none;transform-origin:0 0}
 .needle::after{content:"";position:absolute;left:52px;top:-9px;border:9px solid transparent;border-left-color:var(--hot);filter:drop-shadow(0 0 4px rgba(0,0,0,.6))}
 .needle::before{content:"";position:absolute;left:14px;top:-2px;width:40px;height:4px;border-radius:2px;background:var(--hot);opacity:.85}
@@ -71,9 +82,9 @@ input:focus{outline:none;border-color:var(--fg)}
 .needle.on::before{background:var(--ok)}
 .dead .controls{opacity:.35}
 
-/* Abilities + fire */
-#abil{display:flex;flex-direction:column;gap:6px;justify-content:center;width:72px;flex:none}
-.ab{position:relative;flex:1;max-height:84px;min-height:46px;border:0;border-radius:16px;padding:0;color:var(--fg);
+/* Repair button, what you are carrying, and the assist lock */
+#abil{display:flex;flex-direction:column;gap:7px;justify-content:center;width:80px;flex:none}
+.ab{position:relative;flex:1;max-height:110px;min-height:54px;border:0;border-radius:16px;padding:0;color:var(--fg);
   background:conic-gradient(var(--c) calc(var(--p,0) * 1turn),rgba(255,255,255,.07) 0);touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;isolation:isolate}
 .ab::before{content:"";position:absolute;inset:4px;border-radius:12px;background:var(--panel);z-index:-1;transition:background-color .15s}
 .ab svg{width:22px;height:22px;fill:var(--c);opacity:.45}
@@ -87,21 +98,16 @@ input:focus{outline:none;border-color:var(--fg)}
 @keyframes abpulse{50%{filter:brightness(1.18)}}
 @media (prefers-reduced-motion:reduce){.ab.ready{animation:none}}
 
-#firecol{width:106px;flex:none;display:flex;flex-direction:column;gap:6px}
-#lockBtn{flex:none;height:52px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--dim);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#lockBtn{flex:none;height:50px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--dim);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #lockBtn small{font-weight:600;font-size:10px;opacity:.7}
 #lockBtn.on{border-color:var(--hot);color:#10161b;background:var(--hot)}
-#fireBtn{flex:1;border:0;border-radius:22px;position:relative;touch-action:manipulation;color:var(--fg);
-  background:conic-gradient(var(--fc,var(--hot)) calc(var(--fp,0) * 1turn),rgba(255,255,255,.08) 0);
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;isolation:isolate;font:900 15px var(--display);letter-spacing:.06em}
-#fireBtn::before{content:"";position:absolute;inset:5px;border-radius:18px;background:#2b3238;z-index:-1;transition:background-color .1s}
-#fireBtn.ready::before{background:#3a2a1c}
-#fireBtn.charging::before{background:#53300f}
-#fireBtn.cool::before{background:#262c32}
-#fireBtn .wn{font:800 10px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--dim)}
-#fireBtn.ready .wn{color:var(--hot)}
-#fireBtn:active{transform:scale(.98)}
-#fireBtn .sub{font:700 10px var(--body);letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+/* Whatever the last supply crate gave you. Empty most of the time, on purpose. */
+#buff{flex:none;height:46px;padding:0 6px;border-radius:14px;border:2px dashed var(--line);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:1px;color:var(--dim);font:800 10px var(--body);letter-spacing:.06em;
+  text-transform:uppercase;text-align:center;overflow:hidden}
+#buff b{white-space:nowrap}
+#buff.on{border-style:solid;border-color:var(--bc);background:color-mix(in srgb,var(--bc) 18%,var(--panel));color:var(--bc)}
+#buff small{font-weight:600;font-size:9px;opacity:.75;color:var(--dim)}
 
 /* Overlay panels */
 #overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;background:rgba(16,19,23,.975);backdrop-filter:blur(6px);border-radius:20px;padding:12px;overflow:auto}
@@ -152,10 +158,10 @@ input:focus{outline:none;border-color:var(--fg)}
 .sidebtns{display:flex;gap:6px}
 @media (orientation:portrait){
   .controls{flex-direction:column}
-  #abil{flex-direction:row;width:auto;height:64px;flex:none}
-  .ab{max-height:none}
-  #firecol{flex-direction:row;width:auto;height:92px}
-  #lockBtn{width:92px;height:auto}
+  #abil{flex-direction:row;width:auto;height:66px;flex:none;align-items:stretch}
+  .ab{max-height:none;flex:1.4}
+  #buff{flex:1;height:auto;min-width:92px}
+  #lockBtn{width:96px;height:auto;flex:none}
 }
 </style>
 </head>
@@ -188,12 +194,10 @@ input:focus{outline:none;border-color:var(--fg)}
   <div class="controls">
     <div id="stickZone" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Drive</div></div>
     <div id="abil">
-      <button type="button" class="ab" data-k="h" style="--c:#3ddc84" aria-label="Heal">
-        <svg viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg><span>Heal</span></button>
-      <button type="button" class="ab" data-k="s" style="--c:#5fd3f3" aria-label="Shield">
-        <svg viewBox="0 0 24 24"><path d="M12 2l8 3v6c0 5-3.4 9.4-8 11-4.6-1.6-8-6-8-11V5z"/></svg><span>Shield</span></button>
-      <button type="button" class="ab" data-k="o" style="--c:#ff9f43" aria-label="Attack power-up">
-        <svg viewBox="0 0 24 24"><path d="M13 2L4 14h6l-1 8 9-12h-6z"/></svg><span id="offName">Triple</span></button>
+      <button type="button" class="ab" data-k="h" style="--c:#3ddc84" aria-label="Repair">
+        <svg viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg><span>Repair</span></button>
+      <div id="buff"><b>&mdash;</b><small>no pickup</small></div>
+      <button type="button" id="lockBtn">Lock<small>assist</small></button>
     </div>
     <div id="aimZone" class="zone">
       <div class="base">
@@ -201,11 +205,8 @@ input:focus{outline:none;border-color:var(--fg)}
         <div class="needle" id="aimNeedle"></div>
       </div>
       <div class="knob aim"></div>
-      <div class="hint">Aim the turret</div>
-    </div>
-    <div id="firecol">
-      <button type="button" id="lockBtn">Lock<small>assist</small></button>
-      <button type="button" id="fireBtn"><span class="wn" id="fireWeapon">Cannon</span><span id="fireLabel">FIRE</span><span class="sub" id="fireSub"></span></button>
+      <div class="wname" id="fireWeapon">Cannon</div>
+      <div class="hint" id="aimHint">Aim &middot; push out to fire</div>
     </div>
     <div id="overlay" hidden></div>
   </div>
@@ -348,10 +349,6 @@ function weaponHtml(){
   return `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
     `<button type="button" class="opt${state.wp === k ? ' on' : ''}" data-wp="${k}">${WEAPONS[k].name}<small>${WEAPONS[k].blurb}</small></button>`).join('')}</div></div>`;
 }
-function loadoutHtml(){
-  return `<div class="loadout"><div class="lbl">Attack power-up</div><div class="grid g3">${Object.entries(OFF).map(([k, v]) =>
-    `<button type="button" class="opt${state.off === k ? ' on' : ''}" data-off="${k}">${v[0]}<small>${v[2]}</small></button>`).join('')}</div></div>`;
-}
 function teamHtml(){
   if (!state.teams) return '';
   const w = state.want;
@@ -439,16 +436,17 @@ function render(){
   if (s.phase !== 'lobby' && s.phase !== 'over') lobbyHidden = false;
   $('#menuBtn').hidden = !(lobbyHidden && s.phase === 'lobby');
   if (s.phase === 'lobby' && lobbyHidden) {
-    setStatus('Practice: drive, aim, fire and try your power-ups', false);
+    setStatus('Practice: drive, aim and push the dial out to fire', false);
   } else if (s.phase === 'lobby') {
     setStatus(s.count > 1 ? `${s.count} players in. Waiting for start.` : 'Waiting for more players...', false);
-    showOverlay(`<p class="muted">You're in as <b style="color:var(--me)">${esc(s.name)}</b>. Find your colour on the big screen.</p>${weaponHtml()}${loadoutHtml()}${teamHtml()}
+    showOverlay(`<p class="muted">You're in as <b style="color:var(--me)">${esc(s.name)}</b>. Find your colour on the big screen.</p>${weaponHtml()}${teamHtml()}
+      <p class="muted" style="margin:0">Shields and attack power-ups fall from the sky mid-match. Drive over a crate to take it.</p>
       <button type="button" class="btn ghost" data-act="practice">Practice while you wait</button>`, s.vip);
   } else if (s.phase === 'intro') {
     setStatus(s.teams ? `${MODES[s.mode].name}. Get ready!` : `Round ${s.round} of ${s.rounds}. Get ready!`, true);
   } else if (s.phase === 'play') {
     setStatus(s.alive ? (s.hint || '') : (s.teams ? 'Destroyed. Respawning...' : 'Destroyed. You are back next round.'), !s.alive);
-    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> ${s.teams ? 'Back in a moment.' : "You're back next round."}</p>${weaponHtml()}${loadoutHtml()}`, false);
+    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> ${s.teams ? 'Back in a moment.' : "You're back next round."}</p>${weaponHtml()}`, false);
   } else if (s.phase === 'outro') {
     setStatus(s.msg || 'Round over', true);
   } else if (s.phase === 'over') {
@@ -456,13 +454,13 @@ function render(){
     showOverlay(resultsHtml(s), s.vip, 'New session');
   } else if (s.phase === 'waiting') {
     setStatus('You join at the start of the next round.', false);
-    showOverlay(`<p>You join at the start of the next round.</p>${weaponHtml()}${loadoutHtml()}`, false);
+    showOverlay(`<p>You join at the start of the next round.</p>${weaponHtml()}`, false);
   }
 }
 function showOverlay(html, vip, label){
   const ov = $('#overlay'); ov.hidden = false; ov.innerHTML = html;
   const slot = ov.querySelector('.pvslot');
-  if (slot) PV.mount(slot, state.wp, state.off, state.color);
+  if (slot) PV.mount(slot, state.wp, state.color);
   if (vip && state.canStart) {
     const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
     b.textContent = label || 'Start session';
@@ -480,8 +478,7 @@ $('#overlay').addEventListener('click', e => {
   if (b.dataset.act === 'leave') { buzz(20); leaveRoom(); return; }
   if (b.dataset.rmc != null) { raw(JSON.stringify({ t:'rm', c: +b.dataset.rmc })); buzz(12); return; }
   if (b.dataset.addcpu) { raw(JSON.stringify({ t:'addcpu' })); buzz(12); return; }
-  if (b.dataset.wp) { raw(JSON.stringify({ t:'weapon', w: b.dataset.wp })); state.wp = b.dataset.wp; PV.show(state.wp, state.off); render(); }
-  else if (b.dataset.off) { raw(JSON.stringify({ t:'loadout', off: b.dataset.off })); state.off = b.dataset.off; PV.show(state.wp, state.off); render(); }
+  if (b.dataset.wp) { raw(JSON.stringify({ t:'weapon', w: b.dataset.wp })); state.wp = b.dataset.wp; PV.show(state.wp); render(); }
   else if (b.dataset.team) { const v = b.dataset.team === 'auto' ? null : +b.dataset.team; raw(JSON.stringify({ t:'team', v })); state.want = v; render(); }
   else if (b.dataset.mode) raw(JSON.stringify({ t:'pick', mode: b.dataset.mode }));
   else if (b.dataset.map) raw(JSON.stringify({ t:'pick', map: b.dataset.map }));
@@ -531,23 +528,17 @@ document.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', 
 }));
 
 // ---------- Fire trigger and assist lock ----------
-const fireBtn = $('#fireBtn'), lockBtn = $('#lockBtn');
-let firePointers = 0;
+// The trigger lives on the aim dial: push the knob past the dashed circle and the
+// gun goes off. A flat gun fires straight away and keeps firing while you hold it
+// out there; artillery charges while you hold and lets go when you come back in.
+const aimZone = $('#aimZone'), lockBtn = $('#lockBtn');
 function setFire(on){
   if (on === !!input.f) return;
   input.f = on ? 1 : 0;
-  fireBtn.classList.toggle('held', on);
+  aimZone.classList.toggle('firing', on);
   buzz(on ? 10 : 18);
   pushInput(true);
 }
-function holdFire(el){
-  el.addEventListener('pointerdown', e => { e.preventDefault(); firePointers++; el.setPointerCapture?.(e.pointerId); setFire(true); });
-  const up = e => { firePointers = Math.max(0, firePointers - 1); if (!firePointers) setFire(false); };
-  el.addEventListener('pointerup', up);
-  el.addEventListener('pointercancel', up);
-  el.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') up(e); });
-}
-holdFire(fireBtn);
 lockBtn.addEventListener('pointerdown', e => {
   e.preventDefault();
   input.lock = 1; pushInput(true); buzz(14);
@@ -593,17 +584,13 @@ const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
   pushInput();
 }, () => { input.x = 0; input.y = 0; pushInput(); });
 
-// The aim dial only ever aims. A second finger anywhere on it also pulls the trigger,
-// so you can shoot without reaching for the button.
-const extraFire = new Set();
+// Inside the dashed circle the dial only aims; past it, it also pulls the trigger.
+const FIRE_AT = R * 0.9;
 const aimStick = makeStick($('#aimZone'), R, (dx, dy, d) => {
   if (d > R * 0.22) { input.ax = Math.round(dx / d * 100); input.ay = Math.round(-dy / d * 100); }
+  setFire(d > FIRE_AT);
   pushInput();
-}, () => { input.ax = 0; input.ay = 0; pushInput(); },
-(down, pid) => {
-  if (down) { extraFire.add(pid); firePointers++; setFire(true); }
-  else if (extraFire.delete(pid)) { firePointers = Math.max(0, firePointers - 1); if (!firePointers) setFire(false); }
-});
+}, () => { input.ax = 0; input.ay = 0; setFire(false); pushInput(); });
 
 function resetStick(){ moveStick.reset(); aimStick.reset(); }
 addEventListener('resize', () => { if (moveStick.id === null && aimStick.id === null) resetStick(); });
@@ -620,18 +607,22 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
   aimNeedle.classList.toggle('on', !!live.aligned || !!live.locked);
   lockBtn.classList.toggle('on', !!live.locked);
 
-  // Fire button: charge while held, reload ring while cooling.
+  // The ring around the aim dial: charge while you hold it out, reload while cooling.
   const w = WEAPONS[s.wp] || WEAPONS.cannon;
   let p = 0, cls = '';
   if (!playing || !s.alive) { p = 0; }
   else if (live.charging && w.charge) { p = live.charge; cls = 'charging'; }
   else if (live.cool > 0) { p = 1 - clamp(live.cool / w.reload, 0, 1); cls = 'cool'; }
   else { p = 1; cls = 'ready'; }
-  fireBtn.style.setProperty('--fp', p.toFixed(3));
-  fireBtn.style.setProperty('--fc', cls === 'cool' ? '#5a6570' : (w.tint || '#ffd34d'));
-  fireBtn.className = ''; if (cls) fireBtn.classList.add(cls);
-  $('#fireLabel').textContent = cls === 'cool' ? 'WAIT' : cls === 'charging' ? Math.round(live.charge * 100) + '%' : 'FIRE';
-  $('#fireSub').textContent = live.locked ? 'locked on' : w.charge ? (cls === 'charging' ? (w.needFull ? 'hold to steady' : 'release to shoot') : 'hold to charge') : 'tap to shoot';
+  const base = aimZone.querySelector('.base');
+  base.style.setProperty('--fp', p.toFixed(3));
+  base.style.setProperty('--fc', cls === 'cool' ? '#5a6570' : (w.tint || '#ffd34d'));
+  aimZone.classList.toggle('cool', cls === 'cool');
+  aimZone.classList.toggle('charging', cls === 'charging');
+  const wn = cls === 'charging' ? `${w.name} ${Math.round(live.charge * 100)}%` : cls === 'cool' ? `${w.name} · reloading` : w.name;
+  if ($('#fireWeapon').textContent !== wn) $('#fireWeapon').textContent = wn;
+  const ht = live.locked ? 'Locked on · push out to fire' : w.charge ? 'Hold out to charge, let go to fire' : 'Aim · push out to fire';
+  if ($('#aimHint').textContent !== ht) $('#aimHint').textContent = ht;
 
   const ab = s.ab;
   if (ab) {
@@ -645,11 +636,18 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
       abWasReady[k] = ready;
     });
   }
-  const a = s.act || {};
-  document.querySelector('.ab[data-k="s"]').classList.toggle('on', !!a.sh);
-  document.querySelector('.ab[data-k="o"]').classList.toggle('on', !!(a.nx || a.rp));
-  const nm = (OFF[s.off] || OFF.triple)[1];
-  if ($('#offName').textContent !== nm) $('#offName').textContent = nm;
+  // What the last crate gave you, if anything is still in hand.
+  const act = s.act || {};
+  const buff = act.sh ? ['Shield', 'holding', '#5fd3f3']
+    : act.rp ? ['Rapid', 'fast reload', '#ffd34d']
+    : act.nx ? [(OFF[act.nx] || OFF.triple)[1], 'next shot', act.nx === 'big' ? '#ff6a4d' : '#ff9f43']
+    : null;
+  const bEl = $('#buff');
+  bEl.classList.toggle('on', !!buff);
+  bEl.style.setProperty('--bc', buff ? buff[2] : 'transparent');
+  const bt = buff ? buff[0] : '—', bs = buff ? buff[1] : 'no pickup';
+  if (bEl.firstElementChild.textContent !== bt) bEl.firstElementChild.textContent = bt;
+  if (bEl.lastElementChild.textContent !== bs) bEl.lastElementChild.textContent = bs;
 })();
 
 // ---------- Looping 3D preview of your gun and power-up ----------
@@ -657,7 +655,7 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
 // chosen so you can see what it does. three.js loads the first time it is shown.
 const PV = (() => {
   const G = CFG.g, MUZY = CFG.muzzleY, MUZF = CFG.muzzleFwd;
-  const DIST = { cannon: 20, shotgun: 11, sniper: 34, artillery: 24 };
+  const DIST = { cannon: 22, shotgun: 10, sniper: 34, artillery: 24 };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const FOV = 34, LOOK_Y = 2.2;
   const EYE = [-0.919, 0.386, -0.092];
@@ -849,6 +847,8 @@ const PV = (() => {
       if (s.trail <= 0) { s.trail = Math.max(0.02, s.w.trail); emitP(s.x, s.y, s.z, { count: 1, color: [0xb9c0c5], size: 0.14, grow: 2, life: 0.4, speed: 0.4, opacity: 0.45 }); }
       const onTarget = s.y < 2.4 && Math.hypot(s.x - pivot.position.x, s.z - pivot.position.z) < 1.7;
       if (s.y <= 0.14 || onTarget) { boom(s.x, Math.max(0.14, s.y), s.z, s.w, s.big); scene.remove(s.mesh); shots.splice(i, 1); }
+      // A straight gun never falls, so stray pellets need somewhere to stop.
+      else if (Math.hypot(s.x, s.z) > dist * 2 + 24) { scene.remove(s.mesh); shots.splice(i, 1); }
     }
     const drag = Math.exp(-2.2 * dt);
     for (const p of pool) {
@@ -900,18 +900,17 @@ const PV = (() => {
     }).catch(() => { st = 'failed'; note.textContent = 'Preview unavailable'; });
   }
   return {
-    mount(slot, w, o, color) {
+    mount(slot, w, color) {
       slot.appendChild(node());
       if (color && color !== col) { col = color; if (hull) hull.color.set(col); }
-      this.show(w, o);
+      this.show(w);
       if (st === 'idle') start();
     },
-    show(w, o) {
+    show(w) {
       if (!WEAPONS[w]) w = 'cannon';
-      if (!OFF[o]) o = 'triple';
-      if (tag) tag.textContent = `${WEAPONS[w].name} · ${OFF[o][1]}`;
-      if (w === wkey && o === okey) return;
-      wkey = w; okey = o;
+      if (tag) tag.textContent = `${WEAPONS[w].name} · ${WEAPONS[w].hint}`;
+      if (w === wkey) return;
+      wkey = w; okey = null;
       makePlan();
     },
   };

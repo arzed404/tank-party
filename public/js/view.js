@@ -192,7 +192,8 @@ const View = (() => {
       emit(ev.x, ev.y, ev.z, { count: 4, color: [0xd9dde0], size: 0.4, grow: 2.2, life: 0.7, speed: 1.6, up: 1, opacity: 0.5 });
       sfxFire(ev.w);
     } else if (ev.e === 'd') {
-      feedText('Supply drop inbound', '#ffd34d');
+      const def = PICKUPS[ev.k] || PICKUPS[0];
+      feedText(`${def.name} drop inbound`, def.css);
       sfxTone(0.5, 760, 540, 0.1, 'sine');
     } else if (ev.e === 'k') {
       const v = players[ev.i], k = ev.by >= 0 ? players[ev.by] : null;
@@ -240,7 +241,7 @@ const View = (() => {
     blended.c[2] = lerp((a.c || b.c)[2], b.c[2], f);
     blended.d = b.d || null;
     if (b.d && a.d && a.d.length === b.d.length) {
-      blended.d = b.d.map((db, i) => [db[0], lerp(a.d[i][1], db[1], f), db[2], db[3]]);
+      blended.d = b.d.map((db, i) => [db[0], lerp(a.d[i][1], db[1], f), db[2], db[3], db[4]]);
     }
     blended.ph = out.ph; blended.z = out.z;
     return blended;
@@ -294,10 +295,14 @@ const View = (() => {
       const d = drops[i];
       c.grp.visible = !!d;
       if (!d) return;
+      // Repaint to whatever this crate is carrying - the pool is shared.
+      const tint = (PICKUPS[d[4]] || PICKUPS[0]).tint;
+      if (c.tint !== tint) { c.tint = tint; c.band.material.color.setHex(tint); c.mark.material.color.setHex(tint); c.halo.material.color.setHex(tint); c.beam.material.color.setHex(tint); }
       c.grp.position.set(d[0], d[1], d[2]);
       c.grp.rotation.y += dt * (d[3] ? 0.35 : 0.6);
       c.chute.visible = !d[3];
       c.halo.visible = !!d[3];
+      c.beam.visible = !!d[3];
       if (d[3]) c.halo.material.opacity = 0.3 + Math.abs(Math.sin(performance.now() / 333)) * 0.35;
     });
     streamCam.x = s.c[0]; streamCam.z = s.c[1]; streamCam.d = s.c[2];

@@ -36,7 +36,7 @@ const ringGeo = new THREE.RingGeometry(0.82, 1, 40);
 const dotGeo = new THREE.SphereGeometry(0.12, 6, 5);
 const guideGeo = new THREE.OctahedronGeometry(0.18, 0);
 const bubbleGeo = new THREE.SphereGeometry(2.2, 20, 14);
-const GUIDE_DOTS = 34;
+const GUIDE_DOTS = 56;
 
 const players = [];            // everyone in the room
 const byId = new Map();        // remote seat id -> player
@@ -59,7 +59,6 @@ function makePlayer(kind, id, name, opts) {
     color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null,
     input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false }, kbScheme: null,
     weapon: kind === 'cpu' ? WEAPON_KEYS[(Math.random() * WEAPON_KEYS.length) | 0] : 'cannon',
-    off: kind === 'cpu' ? Object.keys(OFFENSIVE)[(Math.random() * 3) | 0] : 'triple',
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
     charge: 0, charging: false, cool: 0, rev: false, respawnT: 0,
@@ -173,7 +172,9 @@ function predictShot(p, chargeOverride) {
   const fx = Math.sin(ang), fz = Math.cos(ang);
   let x = p.x + fx * CFG.muzzleFwd, z = p.z + fz * CFG.muzzleFwd, y = p.y + CFG.muzzleY;
   let vx = fx * v * Math.cos(pitch), vy = v * Math.sin(pitch), vz = fz * v * Math.cos(pitch);
-  const dt = w.flat ? 1 / 90 : 1 / 45;
+  // Step by distance, not by time: a sniper shell covers 170 m a second and would
+  // otherwise skip straight through a wall between two samples.
+  const dt = w.flat ? 0.6 / Math.max(1, v) : 1 / 45;
   guidePts.length = 0;
   let t = 0, hitTank = null;
   for (let i = 0; i < 420; i++) {
@@ -279,48 +280,54 @@ function explode(s, x, y, z) {
 function updateShells(dt) {
   for (let i = shells.length - 1; i >= 0; i--) {
     const s = shells[i];
-    s.age += dt;
-    s.vy -= s.g * dt;
-    const px = s.x, pz = s.z;
-    s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-    s.travel += Math.hypot(s.x - px, s.z - pz);
+    // March in sub-steps of at most 0.8 m. A fast shell crosses several metres in
+    // one frame, and a shell that teleports past a wall is a shell through cover.
+    const speed = Math.hypot(s.vx, s.vy, s.vz);
+    const steps = Math.max(1, Math.min(12, Math.ceil(speed * dt / 0.8)));
+    const sdt = dt / steps;
+    let hit = false, spent = false;
+    for (let k = 0; k < steps && !hit && !spent; k++) {
+      s.age += sdt;
+      s.vy -= s.g * sdt;
+      const px = s.x, pz = s.z;
+      s.x += s.vx * sdt; s.y += s.vy * sdt; s.z += s.vz * sdt;
+      s.travel += Math.hypot(s.x - px, s.z - pz);
+      s.trailT -= sdt;
+      if (s.trailT <= 0) {
+        s.trailT = s.w.trail;
+        emit(s.x, s.y, s.z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: s.y - 0.5 });
+      }
+      hit = s.y <= groundHeight(s.x, s.z);
+      if (!hit) for (const o of obstacles) {
+        if (s.y >= o.top) continue;
+        if (o.type === 'box' ? Math.abs(s.x - o.x) < o.hw && Math.abs(s.z - o.z) < o.hd : Math.hypot(s.x - o.x, s.z - o.z) < o.r) { hit = true; break; }
+      }
+      if (!hit) for (const t of liveTanks()) {
+        if (!t.alive || (t === s.owner && s.age < 0.12)) continue;
+        if (s.y - t.y < 2.1 && s.y - t.y > -0.5 && Math.hypot(s.x - t.x, s.z - t.z) < CFG.tankR + 0.15) { hit = true; break; }
+      }
+      if (!hit && (edgeDist(s.x, s.z) > 8 || s.age > s.w.life)) spent = true;
+    }
     s.mesh.position.set(s.x, s.y, s.z);
-    s.trailT -= dt;
-    if (s.trailT <= 0) {
-      s.trailT = s.w.trail;
-      emit(s.x, s.y, s.z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: s.y - 0.5 });
-    }
-    let hit = s.y <= groundHeight(s.x, s.z);
-    if (!hit) for (const o of obstacles) {
-      if (s.y >= o.top) continue;
-      if (o.type === 'box' ? Math.abs(s.x - o.x) < o.hw && Math.abs(s.z - o.z) < o.hd : Math.hypot(s.x - o.x, s.z - o.z) < o.r) { hit = true; break; }
-    }
-    if (!hit) for (const t of liveTanks()) {
-      if (!t.alive || (t === s.owner && s.age < 0.12)) continue;
-      if (s.y - t.y < 2.1 && s.y - t.y > -0.5 && Math.hypot(s.x - t.x, s.z - t.z) < CFG.tankR + 0.15) { hit = true; break; }
-    }
-    if (!hit && (edgeDist(s.x, s.z) > 8 || s.age > s.w.life)) { scene.remove(s.mesh); shells.splice(i, 1); continue; }
     if (hit) { explode(s, s.x, Math.max(groundHeight(s.x, s.z), s.y), s.z); scene.remove(s.mesh); shells.splice(i, 1); }
+    else if (spent) {
+      // A straight gun has a range; let the shell fizzle out where it ends so you
+      // can see where that is instead of wondering what happened.
+      emit(s.x, s.y, s.z, { count: 4, color: [0xd9dde0, 0xa9aeb2], size: 0.22, grow: 2.4, life: 0.4, speed: 1.2, opacity: 0.5 });
+      scene.remove(s.mesh); shells.splice(i, 1);
+    }
   }
 }
 
 // ---------------- Power-ups ----------------
+// The only power-up on a cooldown now. Shields and attack pickups come out of
+// supply crates instead, so the controller stays down to one button.
 function useAbility(p, k) {
-  if (!AB[k] || !p.alive || (phase !== 'play' && phase !== 'lobby') || p.cd[k] > 0) return false;
-  if (k === 'h') {
-    if (p.hp >= 0.999) { sendTo(p, { t: 'buzz', ms: 15 }); return false; }
-    p.hp = Math.min(1, p.hp + HEAL_AMOUNT);
-    emit(p.x, p.y + 0.6, p.z, { count: 18, color: [0x6dff9a, 0xc8ffd6, 0x3ddc84], size: 0.22, grow: 1.4, life: 0.9, speed: 2.5, up: 4 });
-    sfxTone(0.12, 520, 780, 0.18, 'triangle'); setTimeout(() => sfxTone(0.18, 780, 1170, 0.16, 'triangle'), 110);
-  } else if (k === 's') {
-    p.shieldT = SHIELD_TIME;
-    emit(p.x, p.y + 1.2, p.z, { count: 14, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
-    sfxTone(0.35, 300, 900, 0.16, 'sine');
-  } else {
-    if (p.off === 'rapid') p.rapidT = RAPID_TIME; else p.next = p.off;
-    emit(p.x, p.y + 1.4, p.z, { count: 12, color: [0xffb347, 0xfff1a8], size: 0.25, grow: 1.4, life: 0.5, speed: 4, up: 2 });
-    sfxTone(0.2, 400, 1000, 0.16, 'square');
-  }
+  if (k !== 'h' || !AB[k] || !p.alive || (phase !== 'play' && phase !== 'lobby') || p.cd[k] > 0) return false;
+  if (p.hp >= 0.999) { sendTo(p, { t: 'buzz', ms: 15 }); return false; }
+  p.hp = Math.min(1, p.hp + HEAL_AMOUNT);
+  emit(p.x, p.y + 0.6, p.z, { count: 18, color: [0x6dff9a, 0xc8ffd6, 0x3ddc84], size: 0.22, grow: 1.4, life: 0.9, speed: 2.5, up: 4 });
+  sfxTone(0.12, 520, 780, 0.18, 'triangle'); setTimeout(() => sfxTone(0.18, 780, 1170, 0.16, 'triangle'), 110);
   p.cd[k] = AB[k].total;
   sendTo(p, { t: 'buzz', ms: 35 });
   syncPads(true);
@@ -588,14 +595,23 @@ function updateAimGuide(p, full) {
   // land, then tracks the real power as soon as you start charging.
   const idle = w.charge > 0 && !p.charging;
   const hit = predictShot(p, idle ? 0.5 : undefined);
+  // Space the dots by distance travelled rather than by simulation step, so a
+  // sniper line reaching the far wall still reads as a line and not as four dots.
   const n = guidePts.length / 3;
-  const want = Math.min(GUIDE_DOTS, Math.max(6, Math.round(n / (w.flat ? 10 : 3))));
-  let c = 0;
-  for (let i = 0; i < want; i++) {
-    const idx = Math.floor((i + 1) / want * (n - 1)) * 3;
-    const t = i / want;
-    _m4.makeTranslation(guidePts[idx], guidePts[idx + 1], guidePts[idx + 2]);
-    _m4.scale(_s3.setScalar(0.55 + t * 0.5));
+  let len = 0;
+  for (let i = 1; i < n; i++) {
+    const a = (i - 1) * 3, b = i * 3;
+    len += Math.hypot(guidePts[b] - guidePts[a], guidePts[b + 1] - guidePts[a + 1], guidePts[b + 2] - guidePts[a + 2]);
+  }
+  const step = Math.max(1.8, len / GUIDE_DOTS);
+  let c = 0, walked = 0, next = step;
+  for (let i = 1; i < n && c < GUIDE_DOTS; i++) {
+    const a = (i - 1) * 3, b = i * 3;
+    walked += Math.hypot(guidePts[b] - guidePts[a], guidePts[b + 1] - guidePts[a + 1], guidePts[b + 2] - guidePts[a + 2]);
+    if (walked < next) continue;
+    next += step;
+    _m4.makeTranslation(guidePts[b], guidePts[b + 1], guidePts[b + 2]);
+    _m4.scale(_s3.setScalar(0.5 + (walked / Math.max(1, len)) * 0.5));
     p.guide.setMatrixAt(c++, _m4);
   }
   p.guide.count = c; p.guide.instanceMatrix.needsUpdate = true;

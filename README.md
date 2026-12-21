@@ -14,7 +14,7 @@ Four modes, four guns, seven arenas with high ground worth fighting for. No buil
 
 | Phone controller | Session ranking |
 |---|---|
-| <img src="docs/screenshots/phone-controller.jpg" alt="Phone controller with drive stick, aim pad and fire button" width="260"> | ![End-of-session ranking](docs/screenshots/results.jpg) |
+| <img src="docs/screenshots/phone-controller.jpg" alt="Phone controller: drive stick, repair button and the aim dial" width="260"> | ![End-of-session ranking](docs/screenshots/results.jpg) |
 
 | Frost Quarry | Red Canyon | Container Yard | Green Atoll |
 |---|---|---|---|
@@ -84,27 +84,31 @@ So your first point falls quickly, the middle one is a fight, and taking theirs 
 
 ## Guns
 
-Pick yours on the phone in the lobby, or while you wait to respawn. A small 3D preview replays the gun you have selected so you can see its arc before you commit.
+The gun is the only thing you choose. Pick it on the phone in the lobby, or while you wait to respawn; a small 3D preview replays the one you have selected so you can see what it does before you commit.
 
-| Gun | Range | How it fires | Reload |
+Three of the four shoot in a **dead straight line** — no drop at all — so the dotted line on screen is exactly where the shell goes. What separates them is how far that line reaches:
+
+| Gun | Reach | How it fires | Reload |
 |---|---|---|---|
-| **Cannon** | Mid | Flat and fast. Tap to fire, hold for repeat fire. The all-rounder. | 0.9 s |
-| **Shotgun** | Close | Seven pellets in a cone. Brutal up close, almost harmless past 26 m. | 1.1 s |
-| **Sniper** | Long | Hold to charge; it only fires at a **full** charge. Hits hard, turns slowly. | 2.0 s |
-| **Artillery** | Lobbed | Hold to charge, let go to lob. Big splash, clears cover. | 1.25 s |
+| **Cannon** | ~45 m, straight | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
+| **Shotgun** | ~26 m, straight | Seven pellets in a cone. Brutal up close, nothing at range. | 1.1 s |
+| **Sniper** | All the way to the far wall | One straight line, one heavy hit, slow turret. | 2.0 s |
+| **Artillery** | Lobbed, by charge | Hold the dial out to charge, come back in to lob it. Big splash, clears cover. | 1.25 s |
 
-Charged guns **never fire on their own**. You hold, you aim, you let go when you are ready.
+Nothing goes through cover: a shell stops at the first wall, rock or container in its path, whatever the range. Artillery is the answer to that — it is the only gun that arcs over.
+
+Artillery **never fires on its own**, however long you hold it. You decide when to let go.
 
 ## Aiming and shooting
 
 Aiming used to be the hard part. It is now built around showing you what the gun will actually do:
 
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
-- **A dotted line of your shot's path** with an **impact ring** at the end, sized to the blast. For lobbed shots it draws the whole arc, over cover and down the other side. It follows the terrain, so a hill in the way shortens it.
+- **A dotted line of your shot's path** with an **impact ring** at the end, sized to the blast. Straight for the direct guns, the whole arc for artillery. It follows the terrain and stops at cover, so the line never promises a shot the gun cannot make.
 - **The turret eases in** as it nears the angle you asked for instead of sweeping straight past it, so small corrections stay small.
 - **Assist lock**: tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target. With a lobbed gun the charge solves itself for their range. Tap again to let go.
-- **Fire is its own big button**, separate from aiming, so lining a shot up never pulls the trigger. A second finger anywhere on the aim pad also fires, if you prefer the old way.
-- Two needles on the aim pad show the **turret heading** and the **hull heading**, so you always know which way you are pointing versus which way you are driving.
+- **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery charges while you hold it out and lets go when you slide back in. One thumb, no reaching for a button.
+- Two needles on the aim dial show the **turret heading** and the **hull heading**, so you always know which way you are pointing versus which way you are driving. The ring around the dial fills as you charge and refills as you reload.
 
 ## High ground
 
@@ -124,7 +128,7 @@ Every arena has ground you can climb for an advantage, and slopes you cannot. Dr
 
 ## Keeping a match interesting
 
-- **Supply drops.** Every ~26 s a crate parachutes into the open. Drive over it to clear a power-up cooldown and patch up. It gives everyone a reason to leave cover.
+- **Supply drops.** Every ~20 s a crate parachutes into the open, painted with what is inside so you can decide from across the map whether the detour is worth it. It is the only way to get a shield or an attack power-up.
 - **Streaks and multi-kills.** Two kills in four seconds is a Double Kill; the feed calls out runs of three, five, seven and ten, and tells everyone who ended them.
 - **Match point.** When a side is one good push from winning, everybody's phone buzzes.
 - **The last 30 seconds.** The clock turns red and pulses.
@@ -132,28 +136,31 @@ Every arena has ground you can climb for an advantage, and slopes you cannot. Dr
 
 ## Power-ups
 
-Three buttons sit beside the drive stick on the phone. Each starts empty every round and fills over time. Tap it when it is full (it lights up and the phone buzzes).
+**One button on the controller: Repair.** It fills over time, lights up and buzzes when it is ready, and gives you +50% health. Keyboard players press Q (or `/`).
 
-| Slot | Effect | Recharge |
+Everything else **falls out of the sky**. Nobody picks a loadout; you choose a gun and then grab whatever the next crate turns out to be.
+
+| Crate | Colour | Effect |
 |---|---|---|
-| **Heal** | +50% health, up to full. Won't fire at full health. | 15 s |
-| **Shield** | A bubble that blocks all damage for 4 s and softens knockback | 30 s |
-| **Attack** (your pick) | **Triple Shot:** next shot fires 3 shells · **Heavy Shell:** next shot has a much bigger blast and more damage · **Rapid Fire:** 6 s of half-time charging and no reload | 20 s |
+| **Shield** | cyan | A bubble that blocks all damage for 5 s and softens knockback, up the moment you grab it |
+| **Triple Shot** | orange | Your next shot fires 3 shells |
+| **Heavy Shell** | red | Your next shot has a much bigger blast and more damage |
+| **Rapid Fire** | yellow | 6 s of half-time charging and no reload |
 
-Keyboard players use Q / E / R (or , . /). CPU tanks use power-ups too, and they go for supply drops.
+The phone shows what you are holding next to the Repair button. CPU tanks go for crates too, and more eagerly when they are hurt.
 
 ## Controls
 
 **Phone**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses.
-- **Aim pad:** turret only. The needles show turret and hull heading.
-- **Fire:** the big button. Hold it for charged guns; the ring around it shows charge and reload.
+- **Right dial:** aim and fire. Inside the dashed circle it only aims; push past it to shoot. Hold it out there to keep firing, or to charge artillery.
+- **Repair:** the one power-up button.
 - **Lock:** assist lock on and off.
-- Phones vibrate on charge, fire, hits, captures and match point. Each phone shows its live ping.
+- Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
 **Keyboard** (testing, or extra players on the screen)
-- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q / E / R for power-ups, 1–4 to pick a gun.
-- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock.
+- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun.
+- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair.
 
 **CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank.
 
@@ -188,7 +195,7 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, climb limit, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it, modes in `MODES`, supply drops in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Gameplay numbers (speed, climb limit, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a straight gun is just `grav: 0`, and its reach is `v` x `life`. Modes are in `MODES`, crate contents in `PICKUPS`, drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `height(x, z, edgeDist)` function built from the `H.plateau` / `H.ramp` / `H.mound` / `H.ridge` primitives, a `build()` that places props, and `zones` for the team modes.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

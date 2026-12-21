@@ -135,7 +135,17 @@ function updateCamera(dt) {
   const list = focusList();
   if (list && list.length) {
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    for (const t of list) { minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); ty += t.y; }
+    for (const t of list) {
+      minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); ty += t.y;
+      // Keep part of each player's own aim line in frame. The straight guns reach
+      // a long way, and shooting at something off the edge of the screen is no fun.
+      if (t.alive && t.aimRing && t.aimRing.visible) {
+        const dx = t.aimRing.position.x - t.x, dz = t.aimRing.position.z - t.z;
+        const d = Math.hypot(dx, dz) || 1, reach = Math.min(d, 26);
+        const px = t.x + dx / d * reach, pz = t.z + dz / d * reach;
+        minX = Math.min(minX, px); maxX = Math.max(maxX, px); minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);
+      }
+    }
     ty /= list.length;
     tx = (minX + maxX) / 2; tz = (minZ + maxZ) / 2;
     const k = 2 * Math.tan(camera.fov * Math.PI / 360);

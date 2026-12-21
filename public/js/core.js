@@ -52,8 +52,8 @@ const TEAMS = [
 const BOT_NAMES = ['Rusty', 'Bolt', 'Mako', 'Pike', 'Vega', 'Crank', 'Nomad', 'Tusk', 'Ember', 'Flint', 'Scrap', 'Dozer'];
 
 const KB_SCHEMES = [
-  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ', s: 'KeyE', o: 'KeyR' }, mouse: true },
-  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Comma', s: 'Period', o: 'Slash' }, mouse: false },
+  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, mouse: true },
+  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, mouse: false },
 ];
 
 // ---------------- Guns ----------------
@@ -64,28 +64,31 @@ const KB_SCHEMES = [
 // dmg     : damage at the centre of the blast; crit multiplies a direct hit
 // turret  : turret slew rate in rad/s
 const WEAPONS = {
+  // The three direct guns fly dead straight - no drop at all - so the dotted line
+  // on screen is exactly where the shell goes. What separates them is how far
+  // that line reaches: `life` x `v` is the range.
   cannon: {
     key: 'cannon', name: 'Cannon', badge: 'CANNON', tint: '#ffd34d',
-    blurb: 'Flat, fast shell. The all-rounder.', hint: 'Tap to fire. Hold to keep firing.',
-    flat: true, charge: 0, v: 46, pitch: 0.055, grav: 0.5, pellets: 1, spread: 0,
-    dmg: 0.26, crit: 1.3, splash: 2.6, knock: 9, reload: 0.9, turret: 3.1, shellR: 1, trail: 0.02, life: 3,
+    blurb: 'Dead straight, out to about 45 m. The all-rounder.', hint: 'Push the dial out to shoot.',
+    flat: true, charge: 0, v: 70, pitch: 0, grav: 0, pellets: 1, spread: 0,
+    dmg: 0.26, crit: 1.3, splash: 2.6, knock: 9, reload: 0.9, turret: 3.1, shellR: 1, trail: 0.014, life: 0.65,
   },
   shotgun: {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
-    blurb: 'Seven pellets. Brutal up close, thin at range.', hint: 'Get close. Tap to fire.',
-    flat: true, charge: 0, v: 33, pitch: 0.075, grav: 0.85, pellets: 7, spread: 0.12,
-    dmg: 0.085, crit: 1.6, splash: 1.4, knock: 4, reload: 1.1, turret: 3.9, shellR: 0.72, trail: 0.05, life: 2,
+    blurb: 'Seven pellets, straight out to 26 m. Brutal up close.', hint: 'Get close, then push out.',
+    flat: true, charge: 0, v: 52, pitch: 0, grav: 0, pellets: 7, spread: 0.12,
+    dmg: 0.085, crit: 1.6, splash: 1.4, knock: 4, reload: 1.1, turret: 3.9, shellR: 0.72, trail: 0.03, life: 0.5,
     falloff: [11, 26, 0.3],  // full damage to 11 m, down to 30% at 26 m
   },
   sniper: {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
-    blurb: 'Steady up, then one heavy hit from far away.', hint: 'Hold to steady, release to fire.',
-    flat: true, charge: 0.7, needFull: true, v: 92, pitch: 0.014, grav: 0.22, pellets: 1, spread: 0,
-    dmg: 0.3, crit: 1.85, splash: 1.7, knock: 12, reload: 2, turret: 1.9, steady: 0.4, shellR: 0.85, trail: 0.012, life: 4,
+    blurb: 'A straight line all the way to the far wall.', hint: 'Line it up, then push out.',
+    flat: true, charge: 0, v: 170, pitch: 0, grav: 0, pellets: 1, spread: 0,
+    dmg: 0.3, crit: 1.85, splash: 1.7, knock: 12, reload: 2, turret: 1.9, shellR: 0.85, trail: 0.008, life: 2.5,
   },
   artillery: {
     key: 'artillery', name: 'Artillery', badge: 'ARTILLERY', tint: '#c6a2ff',
-    blurb: 'Lobs over walls. Hold to throw it further.', hint: 'Hold to charge, release to fire.',
+    blurb: 'Lobs over walls. Hold it out to throw further.', hint: 'Hold the dial out, let go to fire.',
     flat: false, charge: 1.15, v: [11, 31], pitch: 0.62, grav: 1, pellets: 1, spread: 0,
     dmg: 0.26, crit: 1.25, splash: 5.2, knock: 15, reload: 1.25, turret: 2.6, shellR: 1.15, trail: 0.025, life: 8,
   },
@@ -95,13 +98,25 @@ const weaponOf = p => WEAPONS[p && p.weapon] || WEAPONS.cannon;
 function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1], charge) : w.v; }
 
 // ---------------- Power-ups ----------------
-const AB = { h: { total: 15 }, s: { total: 30 }, o: { total: 20 } };
-const HEAL_AMOUNT = 0.5, SHIELD_TIME = 4, RAPID_TIME = 6;
+// Repair is the only button on the controller. Everything else falls out of the
+// sky in a supply crate, so nobody has to choose a loadout - you just pick a gun
+// and grab whatever lands.
+const AB = { h: { total: 15 } };
+const HEAL_AMOUNT = 0.5, SHIELD_TIME = 5, RAPID_TIME = 6;
 const OFFENSIVE = {
   triple: { name: 'Triple Shot', badge: 'x3' },
   big: { name: 'Heavy Shell', badge: 'HEAVY' },
   rapid: { name: 'Rapid Fire', badge: 'RAPID' },
 };
+// What a crate can hold, and the colour it is painted so you can see from across
+// the map whether the detour is worth it.
+const PICKUPS = [
+  { key: 'shield', name: 'Shield', tint: 0x5fd3f3, css: '#5fd3f3' },
+  { key: 'triple', name: 'Triple Shot', tint: 0xff9f43, css: '#ff9f43' },
+  { key: 'big', name: 'Heavy Shell', tint: 0xff6a4d, css: '#ff6a4d' },
+  { key: 'rapid', name: 'Rapid Fire', tint: 0xffd34d, css: '#ffd34d' },
+];
+const PICKUP_KEYS = PICKUPS.map(p => p.key);
 
 // ---------------- Game modes ----------------
 // teams   : two sides instead of a free-for-all
@@ -145,4 +160,4 @@ const ZONE_TIER = ['near', 'middle', 'deep'];
 const ZONE_SCORE_RATE = 1.5;              // base points a second for one zone
 
 // ---------------- Supply drops ----------------
-const DROP = { first: 20, every: 26, fall: 9, high: 30, grab: 3.2, heal: 0.3 };
+const DROP = { first: 14, every: 20, fall: 9, high: 30, grab: 3.2, heal: 0.15 };
