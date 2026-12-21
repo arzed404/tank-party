@@ -124,9 +124,9 @@ function attachReader(socket, onText, onClose) {
 }
 
 // ---------- Relay ----------
-// Host (the big screen) <-> server <-> pads (phones).
-// Pad -> host:  server forwards "<padId>|<message>"
-// Host -> pad:  host sends "<padId>|<message>" or "*|<message>" for everyone
+// Host (the main screen) <-> server <-> clients (phones and extra screens).
+// Client -> host:  server forwards "<clientId>|<message>"
+// Host -> client:  host sends "<clientId>|<message>" or "*|<message>" for everyone
 let host = null;
 const pads = new Map(); // id -> socket
 
@@ -139,7 +139,7 @@ server.on('upgrade', (req, socket) => {
   if (role === 'host') {
     if (host) { try { host.end(); } catch (e) {} }
     host = socket;
-    console.log('Screen connected');
+    console.log('Main screen connected');
     for (const id of pads.keys()) send(host, `${id}|{"t":"open"}`);
     attachReader(socket, msg => {
       const bar = msg.indexOf('|');
@@ -148,13 +148,14 @@ server.on('upgrade', (req, socket) => {
       if (to === '*') { const f = frame(body); for (const s of pads.values()) if (s.writable) s.write(f); }
       else send(pads.get(to), body);
     }, () => {
-      if (host === socket) { host = null; console.log('Screen disconnected'); for (const s of pads.values()) send(s, '{"t":"nohost"}'); }
+      if (host === socket) { host = null; console.log('Main screen disconnected'); for (const s of pads.values()) send(s, '{"t":"nohost"}'); }
     });
     return;
   }
 
+  // "pad" is a phone, "client"/"view" is another screen: the relay treats them alike.
   const id = (url.searchParams.get('id') || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
-  if (role !== 'pad' || !id) { socket.destroy(); return; }
+  if (!['pad', 'client', 'view'].includes(role) || !id) { socket.destroy(); return; }
   const old = pads.get(id);
   if (old && old !== socket) { try { old.destroy(); } catch (e) {} }
   pads.set(id, socket);
@@ -171,6 +172,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Tank Party is running.');
   console.log(`  Big screen:  http://localhost:${PORT}`);
   console.log(`  Phones join: http://${HOST_IP}:${PORT}/pad  (or scan the QR code on the screen)`);
+  console.log(`  Extra screen: http://${HOST_IP}:${PORT}/?join`);
   console.log('');
   console.log('  If phones cannot connect, allow Node.js through Windows Firewall on Private networks,');
   console.log('  and make sure the phones are on the same Wi-Fi as this PC.');
