@@ -195,26 +195,29 @@ function predictShot(p, chargeOverride) {
   // otherwise skip straight through a wall between two samples.
   const dt = w.flat ? 0.6 / Math.max(1, v) : 1 / 45;
   guidePts.length = 0;
-  let t = 0, hitTank = null;
+  let t = 0, hitTank = null, landed = false;
   for (let i = 0; i < 420; i++) {
     const px = x, py = y, pz = z;
-    x += vx * dt; y += vy * dt; z += vz * dt; vy -= g * dt; t += dt;
+    // Exact parabola, not Euler: y advances by the closed form so the step size
+    // cannot bias the drop. The shell below marches the same way, so the ring
+    // lands where the shell lands whatever the frame rate is doing.
+    x += vx * dt; y += vy * dt - 0.5 * g * dt * dt; z += vz * dt; vy -= g * dt; t += dt;
     guidePts.push(x, y, z);
-    if (y <= groundHeight(x, z)) break;
+    if (y <= groundHeight(x, z)) { landed = true; break; }
     let blocked = false;
     for (const o of obstacles) {
       if (y >= o.top) continue;
       if (o.type === 'box' ? Math.abs(x - o.x) < o.hw && Math.abs(z - o.z) < o.hd : Math.hypot(x - o.x, z - o.z) < o.r) { blocked = true; break; }
     }
-    if (blocked) break;
+    if (blocked) { landed = true; break; }
     for (const q of liveTanks()) {
       if (q === p || !q.alive) continue;
       if (y - q.y < 2.1 && y - q.y > -0.4 && Math.hypot(x - q.x, z - q.z) < CFG.tankR + 0.2) { hitTank = q; break; }
     }
-    if (hitTank) break;
+    if (hitTank) { landed = true; break; }
     if (t > w.life || edgeDist(x, z) > 6) break;
   }
-  return { x, y, z, hitTank, t };
+  return { x, y, z, hitTank, t, landed };
 }
 
 const shells = [];
@@ -314,9 +317,9 @@ function updateShells(dt) {
     let hit = false, spent = false, gone = false;
     for (let k = 0; k < steps && !hit && !spent && !gone; k++) {
       s.age += sdt;
-      s.vy -= s.g * sdt;
       const px = s.x, pz = s.z;
-      s.x += s.vx * sdt; s.y += s.vy * sdt; s.z += s.vz * sdt;
+      s.x += s.vx * sdt; s.y += s.vy * sdt - 0.5 * s.g * sdt * sdt; s.z += s.vz * sdt;
+      s.vy -= s.g * sdt;
       s.travel += Math.hypot(s.x - px, s.z - pz);
       s.trailT -= sdt;
       if (s.trailT <= 0) {
@@ -623,20 +626,18 @@ function updateAimGuide(p, full) {
   if (!full) {
     // Someone else's tank: a stub out of the barrel, just to show the facing.
     p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false;
-    const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
-    for (let i = 0; i < 3; i++) {
-      const d = 2.4 + i * 1.1;
-      _m4.makeTranslation(p.x + fx * d, p.y + CFG.muzzleY + 0.1, p.z + fz * d);
-      _m4.scale(_s3.set(0.5, 0.5, 0.5));
-      p.guide.setMatrixAt(i, _m4);
-    }
-    p.guide.count = 3; p.guide.instanceMatrix.needsUpdate = true;
+    facingStub(p);
     return;
   }
-  // Before you squeeze the trigger a charged gun shows where a half charge would
-  // land, then tracks the real power as soon as you start charging.
-  const idle = w.charge > 0 && !p.charging;
-  const hit = predictShot(p, idle ? 0.5 : undefined);
+  // A charged gun aims while you hold the trigger and not before. With the
+  // trigger up there is no shot to draw, so it shows the barrel's heading and
+  // no landing marker at all - a ring you have no way of hitting is a lie.
+  if (w.charge > 0 && !p.charging) {
+    p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false;
+    facingStub(p);
+    return;
+  }
+  const hit = predictShot(p);
 
   if (w.flat) {
     // One box, stretched from the muzzle to the end of the shot and pointed at it.
@@ -675,16 +676,32 @@ function updateAimGuide(p, full) {
     p.guide.setMatrixAt(c++, _m4);
   }
   p.guide.count = c; p.guide.instanceMatrix.needsUpdate = true;
-  p.guide.material.opacity = idle ? 0.4 : 0.7;
+  p.guide.material.opacity = 0.7;
+  // Only mark the ground when the arc actually ends on something. A shot still
+  // climbing when it leaves the arena has nowhere to mark.
+  p.aimRing.visible = hit.landed;
+  p.aimDot.visible = hit.landed;
+  if (!hit.landed) return;
   const nr = groundNormal(hit.x, hit.z);
-  p.aimRing.visible = true;
   p.aimRing.position.set(hit.x, (hit.hitTank ? hit.y : groundHeight(hit.x, hit.z) + 0.08), hit.z);
   p.aimRing.quaternion.setFromUnitVectors(UP3, _nv.set(nr.x, nr.y, nr.z));
   p.aimRing.rotateX(-Math.PI / 2);
   p.aimRing.scale.setScalar(Math.max(1.1, w.splash * 0.85));
-  p.aimRing.material.opacity = (hit.hitTank ? 1 : 0.65) * (idle ? 0.55 : 1);
-  p.aimDot.visible = true;
+  p.aimRing.material.opacity = hit.hitTank ? 1 : 0.65;
   p.aimDot.position.copy(p.aimRing.position);
   p.aimDot.scale.setScalar(hit.hitTank ? 2.2 : 1);
+}
+
+// Three dots out of the muzzle: which way the barrel points, nothing more.
+function facingStub(p) {
+  const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
+  for (let i = 0; i < 3; i++) {
+    const d = 2.4 + i * 1.1;
+    _m4.makeTranslation(p.x + fx * d, p.y + CFG.muzzleY + 0.1, p.z + fz * d);
+    _m4.scale(_s3.set(0.5, 0.5, 0.5));
+    p.guide.setMatrixAt(i, _m4);
+  }
+  p.guide.count = 3; p.guide.instanceMatrix.needsUpdate = true;
+  p.guide.material.opacity = 0.45;
 }
 const _m4 = new THREE.Matrix4(), _s3 = new THREE.Vector3();

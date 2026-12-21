@@ -94,25 +94,25 @@ Three of the four are **stabilised**: the shell leaves the barrel dead level how
 
 | Gun | Reach | Hit | How it fires | Reload |
 |---|---|---|---|---|
-| **Cannon** | ~35 m, straight | 25% | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
-| **Shotgun** | ~22 m, straight | 80% point blank, fading with range | Seven pellets in a cone. Brutal up close, a nuisance at the edge of its reach. | 1.1 s |
+| **Cannon** | ~22 m, straight | 25% | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
+| **Shotgun** | ~12 m, straight | 80% point blank, fading with range | Seven pellets in a cone. You have to be right on top of them. | 1.1 s |
 | **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. | 2.0 s |
 | **Artillery** | Lobbed, by charge | 30% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. | 1.25 s |
 
-The shotgun is the only one whose damage changes with distance: every pellet lands at point blank, and by 22 m each one is worth a quarter of that.
+The shotgun is the only one whose damage changes with distance: every pellet lands out to 4 m, and by 12 m each one is worth a quarter of that.
 
 Nothing goes through cover: a shell stops at the first wall, rock or container in its path, whatever the range. Artillery is the answer to that — it is the only gun that arcs over.
 
 The cannon and the shotgun **burst when they run out of range** rather than carrying on for ever, so the end of the line is a real thing that happens. Only the sniper's round keeps flying until it hits something.
 
-Artillery **never fires on its own**, however long you hold it. You decide when to let go.
+Artillery **never fires on its own**, however long you hold it. You decide when to let go. With the trigger up it shows no impact ring at all — only a short stub out of the barrel for the heading. The marker appears the moment you start charging and walks outward as the charge builds, so you let go when the ring is sitting on them.
 
 ## Aiming and shooting
 
 Aiming used to be the hard part. It is now built around showing you what the gun will actually do:
 
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
-- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a hillside, a tank or the end of the gun's range. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along.
+- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a hillside, a tank or the end of the gun's range. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the ring is where it lands and not a metre short of it.
 - **How far you push the dial is how fast the turret swings.** Just outside the dead zone is a fine adjustment; a full push sweeps the gun right across. It still eases in as it nears the angle you asked for, so it settles instead of sailing past.
 - **Assist lock**: tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target. With a lobbed gun the charge solves itself for their range. Tap again to let go.
 - **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery charges while you hold it out and lets go when you slide back in. One thumb, no reaching for a button.
@@ -162,7 +162,7 @@ The phone shows what you are holding next to the Repair button. CPU tanks go for
 ## Controls
 
 **Phone**
-- **Left stick:** drive. The tank turns toward where you point; pull back and it reverses.
+- **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
 - **Right dial:** aim and fire. There is a dead zone in the middle; past it, how far you push sets how fast the turret swings. Push past the dashed circle to shoot, hold it out there to keep firing, or to charge artillery.
 - **Repair:** the one power-up button.
 - **Lock:** assist lock on and off.

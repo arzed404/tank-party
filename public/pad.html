@@ -652,7 +652,7 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
 // chosen so you can see what it does. three.js loads the first time it is shown.
 const PV = (() => {
   const G = CFG.g, MUZY = CFG.muzzleY, MUZF = CFG.muzzleFwd;
-  const DIST = { cannon: 22, shotgun: 10, sniper: 34, artillery: 24 };
+  const DIST = { cannon: 16, shotgun: 7, sniper: 34, artillery: 24 };
   const rnd = (a, b) => a + Math.random() * (b - a);
   const FOV = 34, LOOK_Y = 2.2;
   const EYE = [-0.919, 0.386, -0.092];

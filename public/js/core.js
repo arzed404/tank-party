@@ -26,7 +26,7 @@ function keySeed(k) { let h = 2166136261; for (let i = 0; i < k.length; i++) { h
 // ---------------- Tuning ----------------
 const CFG = {
   arena: 30,                 // default half-size; each map can override
-  tankR: 1.35, maxSpeed: 9, turnRate: 3.4, accelK: 7,
+  tankR: 1.35, maxSpeed: 6.3, turnRate: 3.4, accelK: 7,
   g: 22, muzzleY: 1.32, muzzleFwd: 2.0,
   maxClimb: 0.95,            // tan of the steepest slope a tank can drive up (~44 deg)
   rampGrade: 0.7,            // how fast the ground falls away beside a ramp - under maxClimb, so you can drive off one
@@ -72,18 +72,18 @@ const WEAPONS = {
   // no life limit - its round runs until it hits something.
   cannon: {
     key: 'cannon', name: 'Cannon', badge: 'CANNON', tint: '#ffd34d',
-    blurb: '25% a hit, straight out to 35 m. The all-rounder.', hint: 'Line it up, then push out.',
+    blurb: '25% a hit, straight out to 22 m. The all-rounder.', hint: 'Line it up, then push out.',
     flat: true, charge: 0, v: 70, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
     dmg: 0.25, splash: 2.4, knock: 9, reload: 0.9, turret: 1.9, shellR: 1, trail: 0.014,
-    life: 0.5, burst: true,
+    life: 0.32, burst: true,
   },
   shotgun: {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
-    blurb: 'Seven pellets. 80% point blank, fading out to 22 m.', hint: 'Get close, then push out.',
+    blurb: 'Seven pellets. 80% point blank, gone by 12 m.', hint: 'Get right on top of them.',
     flat: true, charge: 0, v: 52, pitch: 0, grav: 0, tilt: 0, pellets: 7, spread: 0.1,
     dmg: 0.8 / 7, splash: 1.3, knock: 4, reload: 1.1, turret: 2.3, shellR: 0.72, trail: 0.03,
-    life: 0.43, burst: true,
-    falloff: [7, 22, 0.25],   // every pellet lands to 7 m, down to a quarter at 22 m
+    life: 0.237, burst: true,
+    falloff: [2, 10, 0.25],   // measured from the muzzle: full bite to ~4 m, a quarter by 12 m
   },
   sniper: {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
