@@ -73,7 +73,7 @@ const View = (() => {
     const c = peer.connect(PEER_PREFIX + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
     conn = c;
     c.on('open', () => { if (conn === c) onOpen(); });
-    c.on('data', d => onMsg(typeof d === 'string' ? d : String(d)));
+    c.on('data', d => textOf(d, onMsg));
     c.on('close', () => { if (conn === c) { vstatus('Reconnecting...'); redial(); } });
     c.on('error', () => { if (conn === c) redial(); });
   }

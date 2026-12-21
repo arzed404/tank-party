@@ -81,7 +81,7 @@ function startPeer() {
         conns.set(id, conn);
         onClientMsg(id, '{"t":"open"}');
       });
-      conn.on('data', d => onClientMsg(id, typeof d === 'string' ? d : String(d)));
+      conn.on('data', d => textOf(d, m => onClientMsg(id, m)));
       const gone = () => { if (conns.get(id) === conn) { conns.delete(id); onClientMsg(id, '{"t":"close"}'); } };
       conn.on('close', gone);
       conn.on('error', gone);

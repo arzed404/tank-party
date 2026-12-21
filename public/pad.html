@@ -8,6 +8,26 @@
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:,">
 <title>Tank Party Controller</title>
+<script>
+// First thing on the page: if a script fails to load or something throws,
+// the phone says what happened. A controller that silently does nothing is
+// impossible to work out from the other end of a living room.
+window.__fault = "";
+function showFault(msg){
+  window.__fault = String(msg).slice(0, 180);
+  var j = document.getElementById("joinStatus"), st = document.getElementById("status");
+  var join = document.getElementById("join");
+  if (j && join && !join.hidden) j.textContent = window.__fault;
+  if (st) st.textContent = window.__fault;
+}
+addEventListener("error", function(e){
+  if (e.target && e.target.src) showFault("Could not load " + String(e.target.src).split("/").pop() + ". Check your connection and reload.");
+  else showFault((e.message || "Something broke") + "");
+}, true);
+addEventListener("unhandledrejection", function(e){
+  var r = e.reason; showFault(((r && r.message) || r || "Something broke") + "");
+});
+</script>
 <style>
 :root{
   --bg:#14181c; --panel:#1f252b; --line:#323a42; --fg:#eef1f3; --dim:#8d99a4;
@@ -257,6 +277,7 @@ function onLinkOpen(){ retry = 0; setStatus('Connected. Waiting for the screen..
 function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
 
 function connectWs(){
+  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   ws = new WebSocket(`${proto}://${location.host}/ws?role=pad&id=${myId}`);
   ws.onopen = onLinkOpen;
@@ -269,17 +290,35 @@ function connectWs(){
   ws.onerror = () => {};
 }
 
-let peer = null, conn = null, dialTimer = 0, openTimer = 0;
+let peer = null, conn = null, dialTimer = 0, openTimer = 0, signalTimer = 0;
 function connectPeer(){
   if (!window.Peer) { setStatus('Could not load the connection library. Check your internet and reload.', false); return; }
+  if (!window.RTCPeerConnection) {
+    setStatus('This browser cannot make the connection. Open the link in Safari or Chrome rather than inside another app.', false);
+    return;
+  }
   if (peer && !peer.destroyed) { if (peer.open) dial(); return; }
   setStatus(`Joining room ${room}...`, false);
   peer = new Peer({ debug: 1 });
-  peer.on('open', dial);
+  // PeerJS has no event for "the handshake simply never happened", so without a
+  // deadline the phone sits on "Joining..." for ever with nothing to go on.
+  clearTimeout(signalTimer);
+  signalTimer = setTimeout(() => {
+    if (!peer || peer.open) return;
+    setStatus('Cannot reach the matchmaking server. Trying again...', false);
+    try { peer.destroy(); } catch (e) {}
+    peer = null;
+    setTimeout(() => { if (wantOpen) connectPeer(); }, Math.min(5000, 600 + retry++ * 700));
+  }, 9000);
+  peer.on('open', () => { clearTimeout(signalTimer); dial(); });
   peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
   peer.on('error', err => {
-    if (err.type === 'peer-unavailable') { setStatus(`Room ${room} isn't open. Check the code on the big screen.`, false); redial(); }
-    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { setStatus('Connection problem. Retrying...', false); redial(); }
+    const t = err && err.type;
+    if (t === 'peer-unavailable') { setStatus(`Room ${room} isn't open. Check the code on the big screen.`, false); redial(); }
+    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(t)) { setStatus('Connection problem. Retrying...', false); redial(); }
+    else if (t === 'browser-incompatible') setStatus("This browser can't do the connection. Open the link in Safari or Chrome.", false);
+    // Anything else used to fail in total silence. Say what it was.
+    else { setStatus(`Connection error: ${t || (err && err.message) || 'unknown'}. Retrying...`, false); redial(); }
   });
 }
 function dial(){
@@ -288,7 +327,7 @@ function dial(){
   clearTimeout(openTimer);
   openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus('Still connecting. Check the room code and your connection.', false); try { c.close(); } catch (e) {} redial(); } }, 12000);
   c.on('open', () => { if (conn !== c) return; clearTimeout(openTimer); onLinkOpen(); });
-  c.on('data', d => onMessage(typeof d === 'string' ? d : String(d)));
+  c.on('data', d => textOf(d, onMessage));
   c.on('close', () => { if (conn === c && wantOpen) { setStatus('Reconnecting...', false); redial(); } });
   c.on('error', () => { if (conn === c) redial(); });
 }
@@ -315,11 +354,14 @@ setInterval(() => raw(`p,${performance.now().toFixed(1)}`), 1000);
 function sayGoodbye(){
   if (!wantOpen) return;
   wantOpen = false;
+  clearTimeout(signalTimer);
   raw(JSON.stringify({ t:'bye' }));
   try { if (ws) ws.close(); } catch(e){}
   try { if (conn) conn.close(); } catch(e){}
 }
-addEventListener('pagehide', sayGoodbye);
+// iOS fires pagehide when the screen locks or you switch apps, with the page
+// kept alive to come back to. Only a real unload gives up the seat.
+addEventListener('pagehide', e => { if (!e.persisted) sayGoodbye(); });
 addEventListener('beforeunload', sayGoodbye);
 addEventListener('pageshow', e => { if (e.persisted && myName) { wantOpen = true; retry = 0; connect(); } });
 
@@ -492,7 +534,14 @@ $('#joinForm').addEventListener('submit', async e => {
 });
 let wakeLock = null;
 function keepAwake(){ try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {} }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && wantOpen) keepAwake(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !myName) return;
+  keepAwake();
+  // A phone that was asleep comes back with a dead link and no event to say so.
+  if (!wantOpen) { wantOpen = true; retry = 0; connect(); return; }
+  const linked = mode === 'local' ? (ws && ws.readyState === 1) : (conn && conn.open);
+  if (!linked) { retry = 0; connect(); }
+});
 function goFullscreen(){
   const el = document.documentElement;
   try {

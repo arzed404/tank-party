@@ -14,6 +14,17 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function hash3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
 function noise2(x, z) { return Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.5 + Math.sin(x * 0.07 + z * 0.11) * 0.5; }
+// A data channel hands back a string in one browser and an ArrayBuffer or a
+// Blob in another. Everything on the wire here is text, so normalise it before
+// anyone tries to read a character out of it.
+function textOf(d, then) {
+  if (typeof d === 'string') { then(d); return; }
+  if (d && typeof d.arrayBuffer === 'function') {           // Blob
+    d.arrayBuffer().then(ab => then(new TextDecoder().decode(ab))).catch(() => {});
+    return;
+  }
+  try { then(new TextDecoder().decode(d)); } catch (e) { then(String(d)); }
+}
 function mmss(s) { s = Math.max(0, Math.ceil(s)); return `${(s / 60) | 0}:${String(s % 60).padStart(2, '0')}`; }
 
 // Map decoration is placed with this seeded generator, so a guest screen that
