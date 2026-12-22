@@ -95,7 +95,7 @@ Three of the four are **stabilised**: the shell leaves the barrel dead level how
 | Gun | Reach | Hit | How it fires | Reload |
 |---|---|---|---|---|
 | **Cannon** | ~22 m, straight | 25% | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
-| **Shotgun** | ~12 m, straight | 80% point blank, fading with range | Seven pellets in a cone. You have to be right on top of them. | 0.85 s |
+| **Shotgun** | ~12 m, straight | 80% point blank, fading with range | Seven pellets in a cone. You have to be right on top of them. | 1.5 s |
 | **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. | 2.0 s |
 | **Artillery** | Lobbed, by charge | 30% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. | 1.25 s |
 

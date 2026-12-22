@@ -109,7 +109,7 @@ const WEAPONS = {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
     blurb: 'Seven pellets. 80% point blank, gone by 12 m.', hint: 'Get right on top of them.',
     flat: true, charge: 0, v: 52, pitch: 0, grav: 0, tilt: 0, pellets: 7, spread: 0.1,
-    dmg: 0.8 / 7, splash: 1.3, knock: 4, reload: 0.85, turret: 2.3, shellR: 0.72, trail: 0.03,
+    dmg: 0.8 / 7, splash: 1.3, knock: 4, reload: 1.5, turret: 2.3, shellR: 0.72, trail: 0.03,
     life: 0.237, burst: true,
     falloff: [2, 10, 0.25],   // measured from the muzzle: full bite to ~4 m, a quarter by 12 m
   },
