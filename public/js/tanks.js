@@ -39,7 +39,22 @@ const UP3 = new THREE.Vector3(0, 1, 0);
 const ringGeo = new THREE.RingGeometry(0.82, 1, 40);
 const dotGeo = new THREE.SphereGeometry(0.12, 6, 5);
 const guideGeo = new THREE.OctahedronGeometry(0.18, 0);
-const beamGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0, 0.5);   // unit beam along +Z
+// A unit beam along +Z with no end caps. The aim line is a chain of these and
+// it is see-through, so a closed box would show its two end faces at every
+// joint and the line would read as a ladder instead of a line.
+const beamGeo = (() => {
+  const g = new THREE.BufferGeometry(), v = [], idx = [];
+  const c = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+  for (const z of [0, 1]) for (const [x, y] of c) v.push(x, y, z);
+  for (let i = 0; i < 4; i++) {
+    const a = i, b = (i + 1) % 4;
+    idx.push(a, b, b + 4, a, b + 4, a + 4);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setIndex(idx);
+  return g;
+})();
+const BEAM_SEGS = 26;    // enough joints to read as one line while it bends
 const bubbleGeo = new THREE.SphereGeometry(2.2, 20, 14);
 const GUIDE_DOTS = 56;
 
@@ -95,8 +110,10 @@ function attachAvatar(p) {
   p.guide.count = 0; p.guide.frustumCulled = false; scene.add(p.guide);
   // The straight guns draw one solid line from the muzzle to wherever the shell
   // stops. No dots to count, no ring to read: the line is the shot.
-  p.beam = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.6, depthWrite: false }));
-  p.beam.visible = false; p.beam.frustumCulled = false; scene.add(p.beam);
+  p.beam = new THREE.InstancedMesh(beamGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.DoubleSide }), BEAM_SEGS);
+  p.beam.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  p.beam.count = 0; p.beam.visible = false; p.beam.frustumCulled = false; scene.add(p.beam);
+  p.beamEnd = new THREE.Vector3();
   p.bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: 0x8eeaff, transparent: true, opacity: 0.28, depthWrite: false }));
   p.bubble.visible = false; group.add(p.bubble);
   p.teamRing = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.95, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
@@ -187,7 +204,7 @@ function predictShot(p, chargeOverride) {
   const w = weaponOf(p);
   const charge = chargeOverride != null ? chargeOverride : (w.charge ? p.charge : 1);
   const ang = p.h + p.tr, pitch = shotPitch(p, ang, w);
-  const v = muzzleSpeed(w, charge), g = CFG.g * w.grav;
+  const v = muzzleSpeed(w, charge), g = shellGrav(w);
   const fx = Math.sin(ang), fz = Math.cos(ang);
   let x = p.x + fx * CFG.muzzleFwd, z = p.z + fz * CFG.muzzleFwd, y = p.y + CFG.muzzleY;
   let vx = fx * v * Math.cos(pitch), vy = v * Math.sin(pitch), vz = fz * v * Math.cos(pitch);
@@ -201,9 +218,20 @@ function predictShot(p, chargeOverride) {
     // Exact parabola, not Euler: y advances by the closed form so the step size
     // cannot bias the drop. The shell below marches the same way, so the ring
     // lands where the shell lands whatever the frame rate is doing.
-    x += vx * dt; y += vy * dt - 0.5 * g * dt * dt; z += vz * dt; vy -= g * dt; t += dt;
+    // Same order as the shell below: age first, then the weight that age earns.
+    t += dt;
+    const gt = g * gravScale(w, t);
+    x += vx * dt; y += vy * dt - 0.5 * gt * dt * dt; z += vz * dt; vy -= gt * dt;
     guidePts.push(x, y, z);
-    if (y <= groundHeight(x, z)) { landed = true; break; }
+    if (y <= groundHeight(x, z)) {
+      // Finish on the dirt, not a step past it, so the line ends where the
+      // shell ends rather than half a metre into the hillside.
+      const d0 = py - groundHeight(px, pz), d1 = y - groundHeight(x, z);
+      const f = d0 - d1 > 1e-6 ? c01(d0 / (d0 - d1)) : 1;
+      x = px + (x - px) * f; y = py + (y - py) * f; z = pz + (z - pz) * f;
+      guidePts[guidePts.length - 3] = x; guidePts[guidePts.length - 2] = y; guidePts[guidePts.length - 1] = z;
+      landed = true; break;
+    }
     let blocked = false;
     for (const o of obstacles) {
       if (y >= o.top) continue;
@@ -234,7 +262,7 @@ function spawnShell(p, w, ang, pitch, v, big, scale) {
     splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), knock: w.knock * (big ? 1.3 : 1), big,
     x: p.x + fx * CFG.muzzleFwd, y: p.y + CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
     vx: fx * v * Math.cos(pitch), vy: v * Math.sin(pitch), vz: fz * v * Math.cos(pitch),
-    g: CFG.g * w.grav,
+    g: shellGrav(w),
   };
   m.position.set(s.x, s.y, s.z);
   shells.push(s);
@@ -318,8 +346,9 @@ function updateShells(dt) {
     for (let k = 0; k < steps && !hit && !spent && !gone; k++) {
       s.age += sdt;
       const px = s.x, pz = s.z;
-      s.x += s.vx * sdt; s.y += s.vy * sdt - 0.5 * s.g * sdt * sdt; s.z += s.vz * sdt;
-      s.vy -= s.g * sdt;
+      const sg = s.g * gravScale(s.w, s.age);
+      s.x += s.vx * sdt; s.y += s.vy * sdt - 0.5 * sg * sdt * sdt; s.z += s.vz * sdt;
+      s.vy -= sg * sdt;
       s.travel += Math.hypot(s.x - px, s.z - pz);
       s.trailT -= sdt;
       if (s.trailT <= 0) {
@@ -625,7 +654,6 @@ function poseTank(p) {
 // line from the muzzle to the point the shell stops - no dots, no ring, nothing
 // to interpret. Artillery keeps the dotted arc and the ring where it will land,
 // because a lobbed shell really does come down somewhere you cannot see along.
-const _beamEnd = new THREE.Vector3();
 function updateAimGuide(p, full) {
   if (!p.alive || (phase !== 'play' && phase !== 'lobby')) {
     p.guide.count = 0; p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; return;
@@ -648,19 +676,26 @@ function updateAimGuide(p, full) {
   const hit = predictShot(p);
 
   if (w.flat) {
-    // One box, stretched from the muzzle to the end of the shot and pointed at it.
+    // One solid line from the muzzle to the end of the shot - no dots, no ring.
+    // It is drawn as a chain of boxes rather than one, so a shell that runs
+    // level and then sinks is shown running level and then sinking.
     p.guide.count = 0; p.aimRing.visible = false; p.aimDot.visible = false;
     const ang = p.h + p.tr;
-    const mx = p.x + Math.sin(ang) * CFG.muzzleFwd, mz = p.z + Math.cos(ang) * CFG.muzzleFwd;
-    const my = p.y + CFG.muzzleY;
-    const len = Math.hypot(hit.x - mx, hit.y - my, hit.z - mz);
-    p.beam.visible = len > 0.6;
-    if (p.beam.visible) {
-      p.beam.position.set(mx, my, mz);
-      p.beam.lookAt(_beamEnd.set(hit.x, hit.y, hit.z));
-      p.beam.scale.set(0.28, 0.1, len);
-      p.beam.material.opacity = hit.hitTank ? 0.92 : p.cool > 0 ? 0.3 : 0.6;
+    let px = p.x + Math.sin(ang) * CFG.muzzleFwd, pz = p.z + Math.cos(ang) * CFG.muzzleFwd;
+    let py = p.y + CFG.muzzleY;
+    p.beamEnd.set(hit.x, hit.y, hit.z);
+    p.beam.material.opacity = hit.hitTank ? 0.72 : p.cool > 0 ? 0.22 : 0.45;
+    const n = guidePts.length / 3, stride = Math.max(1, Math.ceil(n / (BEAM_SEGS - 1)));
+    let c = 0;
+    for (let i = stride - 1; i < n && c < BEAM_SEGS - 1; i += stride) {
+      const b = i * 3;
+      c = beamSeg(p, c, px, py, pz, guidePts[b], guidePts[b + 1], guidePts[b + 2]);
+      px = guidePts[b]; py = guidePts[b + 1]; pz = guidePts[b + 2];
     }
+    c = beamSeg(p, c, px, py, pz, hit.x, hit.y, hit.z);
+    p.beam.count = c;
+    p.beam.instanceMatrix.needsUpdate = true;
+    p.beam.visible = c > 0;
     return;
   }
 
@@ -698,6 +733,22 @@ function updateAimGuide(p, full) {
   p.aimRing.material.opacity = hit.hitTank ? 1 : 0.65;
   p.aimDot.position.copy(p.aimRing.position);
   p.aimDot.scale.setScalar(hit.hitTank ? 2.2 : 1);
+}
+
+// One box of the aim line, laid from a to b. They meet end to end rather than
+// overlapping: the line is see-through, so an overlap would blend twice and
+// show up as a bright rung at every joint.
+const _bq = new THREE.Quaternion(), _bp = new THREE.Vector3(), _bs = new THREE.Vector3();
+const _bdir = new THREE.Vector3(), Z3 = new THREE.Vector3(0, 0, 1);
+function beamSeg(p, c, ax, ay, az, bx, by, bz) {
+  if (c >= BEAM_SEGS) return c;
+  _bdir.set(bx - ax, by - ay, bz - az);
+  const len = _bdir.length();
+  if (len < 0.02) return c;
+  _bq.setFromUnitVectors(Z3, _bdir.divideScalar(len));
+  _m4.compose(_bp.set(ax, ay, az), _bq, _bs.set(0.28, 0.1, len));
+  p.beam.setMatrixAt(c, _m4);
+  return c + 1;
 }
 
 // Three dots out of the muzzle: which way the barrel points, nothing more.

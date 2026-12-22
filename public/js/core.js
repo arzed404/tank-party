@@ -94,23 +94,26 @@ const KB_SCHEMES = [
 // turret  : turret slew rate in rad/s
 const WEAPONS = {
   // The three direct guns are stabilised: the shell leaves the barrel dead level
-  // whatever the ground is doing, flies perfectly straight, and the solid line on
-  // screen is exactly where it goes. `dmg` is what a direct hit takes off, and
-  // `v` x `life` is how far the shell gets before it bursts. Only the sniper has
-  // no life limit - its round runs until it hits something.
+  // whatever the ground is doing, and the solid line on screen is exactly where
+  // it goes. `dmg` is what a direct hit takes off and `v` x `life` is its reach.
+  // The cannon and the shotgun are not weightless: they run dead flat for the
+  // first `hang` of that flight and then sink `drop` metres, which is tuned to
+  // put them on the dirt exactly as their range runs out. Only the sniper flies
+  // truly flat, and it has no life limit - its round runs until it hits
+  // something.
   cannon: {
     key: 'cannon', name: 'Cannon', badge: 'CANNON', tint: '#ffd34d',
-    blurb: '25% a hit, straight out to 22 m. The all-rounder.', hint: 'Line it up, then push out.',
+    blurb: '25% a hit, flat to 22 m then down. The all-rounder.', hint: 'Line it up, then push out.',
     flat: true, charge: 0, v: 70, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
-    dmg: 0.25, splash: 2.4, knock: 9, reload: 0.9, turret: 1.9, shellR: 1, trail: 0.014,
-    life: 0.32, burst: true,
+    dmg: 0.25, splash: 3.4, knock: 9, reload: 0.9, turret: 1.9, shellR: 1, trail: 0.014,
+    life: 0.32, burst: true, hang: 0.25, drop: 1.45,
   },
   shotgun: {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
-    blurb: 'Seven pellets. 80% point blank, gone by 12 m.', hint: 'Get right on top of them.',
+    blurb: 'Seven pellets. 80% point blank, on the dirt by 12 m.', hint: 'Get right on top of them.',
     flat: true, charge: 0, v: 52, pitch: 0, grav: 0, tilt: 0, pellets: 7, spread: 0.1,
-    dmg: 0.8 / 7, splash: 1.3, knock: 4, reload: 1.5, turret: 2.3, shellR: 0.72, trail: 0.03,
-    life: 0.237, burst: true,
+    dmg: 0.8 / 7, splash: 2.8, knock: 4, reload: 1.5, turret: 2.3, shellR: 0.72, trail: 0.03,
+    life: 0.237, burst: true, hang: 0.25, drop: 1.45,
     falloff: [2, 10, 0.25],   // measured from the muzzle: full bite to ~4 m, a quarter by 12 m
   },
   sniper: {
@@ -130,6 +133,22 @@ const WEAPONS = {
 };
 const WEAPON_KEYS = Object.keys(WEAPONS);
 const weaponOf = p => WEAPONS[p && p.weapon] || WEAPONS.cannon;
+// A shell with `hang` runs dead level while it is carrying speed, then starts
+// to sink: no weight at all for the first `hang` of its life, full weight after.
+// The path has no kink at the handover - the shell is still falling at nothing
+// when weight arrives, so a straight line eases into a fall. The pull is picked
+// so it has sunk exactly `drop` metres as its range runs out, which is what
+// puts it on the ground there and nowhere earlier.
+function dropGrav(w) {
+  const r = w.life * (1 - w.hang);
+  return 2 * w.drop / (r * r);
+}
+function gravScale(w, age) {
+  if (!w.hang) return 1;
+  return age > w.hang * w.life ? 1 : 0;
+}
+function shellGrav(w) { return w.drop ? dropGrav(w) : CFG.g * w.grav; }
+
 function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1], charge) : w.v; }
 
 // ---------------- Power-ups ----------------

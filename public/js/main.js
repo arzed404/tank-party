@@ -119,11 +119,6 @@ const viewAbPrev = {}, viewWpPrev = {};
 // ---------------- Camera ----------------
 // Where a solid aim line stops, in world space: the beam is a unit box scaled
 // along its own +Z, so its far end is that length down its forward axis.
-const _bv = new THREE.Vector3(), _bd = new THREE.Vector3();
-function beamEndOf(t) {
-  _bd.set(0, 0, 1).applyQuaternion(t.beam.quaternion).multiplyScalar(t.beam.scale.z);
-  return _bv.copy(t.beam.position).add(_bd);
-}
 
 // Each screen frames the tanks it is responsible for: the host frames the players
 // sitting in front of it, a guest screen frames the phones paired to it.
@@ -153,7 +148,7 @@ function updateCamera(dt) {
       // a long way, and shooting at something off the edge of the screen is no fun.
       const mark = t.alive && t.beam && t.beam.visible ? t.beam : t.alive && t.aimRing && t.aimRing.visible ? t.aimRing : null;
       if (mark) {
-        const end = mark === t.beam ? beamEndOf(t) : mark.position;
+        const end = mark === t.beam ? t.beamEnd : mark.position;
         const dx = end.x - t.x, dz = end.z - t.z;
         const d = Math.hypot(dx, dz) || 1, reach = Math.min(d, 26);
         const px = t.x + dx / d * reach, pz = t.z + dz / d * reach;

@@ -90,12 +90,12 @@ So your first point falls quickly, the middle one is a fight, and taking theirs 
 
 The gun is the only thing you choose. Pick it on the phone in the lobby, or while you wait to respawn; a small 3D preview replays the one you have selected so you can see what it does before you commit.
 
-Three of the four are **stabilised**: the shell leaves the barrel dead level however the hull is sitting, flies in a perfectly straight line, and the **solid line on screen is exactly where it goes**. What separates them is how far that line reaches and how hard it lands:
+Three of the four are **stabilised**: the shell leaves the barrel dead level however the hull is sitting, and the **solid line on screen is exactly where it goes** — including the way the cannon and the shotgun sink into the ground at the end of their reach. What separates them is how far that line goes and how hard it lands:
 
 | Gun | Reach | Hit | How it fires | Reload |
 |---|---|---|---|---|
-| **Cannon** | ~22 m, straight | 25% | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
-| **Shotgun** | ~12 m, straight | 80% point blank, fading with range | Seven pellets in a cone. You have to be right on top of them. | 1.5 s |
+| **Cannon** | ~22 m, flat then falls | 25% direct, splash to 3.4 m | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
+| **Shotgun** | ~12 m, flat then falls | 80% point blank, fading with range, splash to 2.8 m | Seven pellets in a cone. You have to be right on top of them. | 1.5 s |
 | **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. | 2.0 s |
 | **Artillery** | Lobbed, by charge | 50% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. | 1.25 s |
 
@@ -103,7 +103,9 @@ The shotgun is the only one whose damage changes with distance: every pellet lan
 
 Nothing goes through cover: a shell stops at the first wall, rock or container in its path, whatever the range. Artillery is the answer to that — it is the only gun that arcs over.
 
-The cannon and the shotgun **burst when they run out of range** rather than carrying on for ever, so the end of the line is a real thing that happens. Only the sniper's round keeps flying until it hits something.
+The cannon and the shotgun have weight. Each one runs **dead level** for the first stretch of its flight — 5.6 m for the cannon, 3.1 m for the shotgun — and only then starts to sink, gently at first and steeper as it goes, so it is on the dirt exactly as its range runs out. The level run is the point: at close quarters the shell cannot sail over a tank parked in front of you, and nothing you hit inside that distance is affected by the drop at all. Only the sniper flies truly flat, and its round keeps going until something stops it.
+
+Because they land rather than vanish, both now **blast where they hit**. A shell that falls beside a tank still hurts it: the cannon takes 13% off at 2 m from the impact and 7% at 3 m, and every shotgun pellet carries its own small blast. A near miss is no longer a complete miss.
 
 Artillery **never fires on its own**, however long you hold it. You decide when to let go. With the trigger up it shows no impact ring at all — only a short stub out of the barrel for the heading. The marker appears the moment you start charging and walks outward as the charge builds, so you let go when the ring is sitting on them.
 
@@ -112,7 +114,7 @@ Artillery **never fires on its own**, however long you hold it. You decide when 
 Aiming used to be the hard part. It is now built around showing you what the gun will actually do:
 
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
-- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a hillside, a tank or the end of the gun's range. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the ring is where it lands and not a metre short of it.
+- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a hillside, a tank or the dirt at the end of the gun's range. It is the shell's own path, so for the cannon and the shotgun it runs straight and then bends down with them. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the ring is where it lands and not a metre short of it.
 - **The dial is the turret.** Point it and the gun is already there — no sweep to wait out. Past the dead zone, the direction you are pushing is the direction the gun faces.
 - **The turret keeps its own heading.** Turning the hull swings the body around underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots and the assist lock still sweep at the gun's slew rate — that is what makes a bot beatable.
 - **Assist lock**: tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target. With a lobbed gun the charge solves itself for their range. Tap again to let go.
@@ -123,7 +125,7 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 
 Every arena has ground you can climb for an advantage, and cliffs you cannot. Ramps are wide and gentle, with the ground falling away beside them at a gradient a tank can still drive, so drifting wide on the way up is a slide back down rather than an invisible wall; the climb also finishes just short of the top and runs level into the plateau, so there is no lip at the summit to catch on. The floor between the landmarks is flat on purpose — bumps only ever cost you a shot you thought you had.
 
-The three straight guns are stabilised, so standing on a slope does not tilt your shot. Artillery is not: its barrel picks up the ground, which is what makes lobbing downhill feel good.
+The three direct guns are stabilised, so standing on a slope does not tilt your shot — the shell always leaves the barrel level, and where it goes from there is the gun's own weight, not the hill's. Artillery is not stabilised: its barrel picks up the ground, which is what makes lobbing downhill feel good.
 
 ### Arenas
 | Arena | High ground |
@@ -207,7 +209,7 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, climb limit, ramp gradient, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a straight gun is `grav: 0` and `tilt: 0`, its reach is `v` x `life`, `dmg` is what a direct hit takes off, and `burst: true` makes it explode when the range runs out. Modes are in `MODES`, crate contents in `PICKUPS`, drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Gameplay numbers (speed, climb limit, ramp gradient, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `height(x, z, edgeDist)` function built from the `H.plateau` / `H.ramp` / `H.mound` / `H.ridge` primitives, a `build()` that places props, and `zones` for the team modes.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.
