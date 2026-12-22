@@ -124,7 +124,7 @@ const WEAPONS = {
     key: 'artillery', name: 'Artillery', badge: 'ARTILLERY', tint: '#c6a2ff',
     blurb: 'Lobs over walls. Hold it out to throw further.', hint: 'Hold the dial out, let go to fire.',
     flat: false, charge: 1.15, v: [11, 31], pitch: 0.62, grav: 1, tilt: 0.6, pellets: 1, spread: 0,
-    dmg: 0.3, splash: 5.2, knock: 15, reload: 1.25, turret: 1.7, shellR: 1.15, trail: 0.025,
+    dmg: 0.5, splash: 5.2, knock: 15, reload: 1.25, turret: 1.7, shellR: 1.15, trail: 0.025,
     life: 8,
   },
 };
