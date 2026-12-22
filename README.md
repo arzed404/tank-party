@@ -95,7 +95,7 @@ Three of the four are **stabilised**: the shell leaves the barrel dead level how
 | Gun | Reach | Hit | How it fires | Reload |
 |---|---|---|---|---|
 | **Cannon** | ~22 m, straight | 25% | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
-| **Shotgun** | ~12 m, straight | 80% point blank, fading with range | Seven pellets in a cone. You have to be right on top of them. | 1.1 s |
+| **Shotgun** | ~12 m, straight | 80% point blank, fading with range | Seven pellets in a cone. You have to be right on top of them. | 0.85 s |
 | **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. | 2.0 s |
 | **Artillery** | Lobbed, by charge | 30% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. | 1.25 s |
 
@@ -113,7 +113,8 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
 - **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a hillside, a tank or the end of the gun's range. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the ring is where it lands and not a metre short of it.
-- **How far you push the dial is how fast the turret swings.** Just outside the dead zone is a fine adjustment; a full push sweeps the gun right across. It still eases in as it nears the angle you asked for, so it settles instead of sailing past.
+- **The dial is the turret.** Point it and the gun is already there — no sweep to wait out. Past the dead zone, the direction you are pushing is the direction the gun faces.
+- **The turret keeps its own heading.** Turning the hull swings the body around underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots and the assist lock still sweep at the gun's slew rate — that is what makes a bot beatable.
 - **Assist lock**: tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target. With a lobbed gun the charge solves itself for their range. Tap again to let go.
 - **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery charges while you hold it out and lets go when you slide back in. One thumb, no reaching for a button.
 - The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial fills as you charge and refills as you reload.
@@ -163,7 +164,7 @@ The phone shows what you are holding next to the Repair button. CPU tanks go for
 
 **Phone**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
-- **Right dial:** aim and fire. There is a dead zone in the middle; past it, how far you push sets how fast the turret swings. Push past the dashed circle to shoot, hold it out there to keep firing, or to charge artillery.
+- **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, hold it out there to keep firing, or to charge artillery.
 - **Repair:** the one power-up button.
 - **Lock:** assist lock on and off.
 - **Gun and side** in the lobby overlay. Nothing else: the session's mode, arena and length belong to the main screen.

@@ -61,7 +61,7 @@ const View = (() => {
     }
     if (!window.Peer) { vstatus('Could not load the connection library.'); return; }
     if (peer && !peer.destroyed) { if (peer.open) dial(); return; }
-    peer = new Peer({ debug: 1 });
+    peer = new Peer({ debug: 1, config: RTC_CONFIG });
     peer.on('open', dial);
     peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
     peer.on('error', err => {

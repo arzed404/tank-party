@@ -14,6 +14,23 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 function hash3(x, y, z) { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); }
 function noise2(x, z) { return Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.5 + Math.sin(x * 0.07 + z * 0.11) * 0.5; }
+// What WebRTC is allowed to try when it looks for a path between two devices.
+// PeerJS's own default is one STUN server and two relays on UDP 3478, which is
+// fine on a home Wi-Fi and hopeless on mobile data: carrier NAT needs a relay,
+// and plenty of carriers block that port. Same relays, but reachable over TCP
+// and TLS 443 as well, which almost nothing blocks.
+const RTC_CONFIG = {
+  iceServers: [
+    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302',
+             'stun:stun.cloudflare.com:3478'] },
+    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478',
+             'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp',
+             'turns:eu-0.turn.peerjs.com:5349', 'turns:us-0.turn.peerjs.com:5349'],
+      username: 'peerjs', credential: 'peerjsp' },
+  ],
+  sdpSemantics: 'unified-plan',
+};
+
 // A data channel hands back a string in one browser and an ArrayBuffer or a
 // Blob in another. Everything on the wire here is text, so normalise it before
 // anyone tries to read a character out of it.
@@ -92,7 +109,7 @@ const WEAPONS = {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
     blurb: 'Seven pellets. 80% point blank, gone by 12 m.', hint: 'Get right on top of them.',
     flat: true, charge: 0, v: 52, pitch: 0, grav: 0, tilt: 0, pellets: 7, spread: 0.1,
-    dmg: 0.8 / 7, splash: 1.3, knock: 4, reload: 1.1, turret: 2.3, shellR: 0.72, trail: 0.03,
+    dmg: 0.8 / 7, splash: 1.3, knock: 4, reload: 0.85, turret: 2.3, shellR: 0.72, trail: 0.03,
     life: 0.237, burst: true,
     falloff: [2, 10, 0.25],   // measured from the muzzle: full bite to ~4 m, a quarter by 12 m
   },

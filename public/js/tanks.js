@@ -476,20 +476,28 @@ function updateTank(p, dt, ctl, enabled) {
     if (p.lockOn && (!p.lockOn.alive || !liveTanks().includes(p.lockOn) || Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z) > 90)) p.lockOn = null;
 
     move = ctl.move; turn = ctl.turn;
+    const h0 = p.h;
     p.h = wrap(p.h + turn * CFG.turnRate * dt);
+    // The turret holds its own heading. Turning the hull swings the body around
+    // underneath the gun instead of dragging the gun along with it, so driving
+    // never costs you the angle you had lined up.
+    p.tr = wrap(p.tr - wrap(p.h - h0));
 
-    // Turret: ease in near the target angle so it stops cleanly instead of
-    // sweeping straight past whatever you were trying to line up.
     let want = p.lockOn ? leadAngle(p, p.lockOn, w) : (ctl.aim != null ? assistAngle(p, ctl.aim) : null);
     if (want != null) {
       const err = wrap(wrap(want - p.h) - p.tr);
-      // How far the dial is pushed is how fast the turret swings: a light push is
-      // a fine adjustment, a full push is a sweep. It still eases in near the
-      // target angle so it settles instead of sailing past.
-      const rate = w.turret * (ctl.rate == null ? 1 : ctl.rate) * (0.25 + 0.75 * c01(Math.abs(err) / 0.7));
-      const step = rate * dt;
-      p.tr = wrap(p.tr + clamp(err, -step, step));
-      p.aligned = Math.abs(err) < 0.045;
+      if (p.kind !== 'cpu' && !p.lockOn) {
+        // The dial is the turret: point it and the gun is already there.
+        p.tr = wrap(want - p.h);
+        p.aligned = true;
+      } else {
+        // Bots and the assist lock still sweep - the gun's slew rate is what
+        // makes a bot beatable and what makes a tracked target feel tracked.
+        const rate = w.turret * (ctl.rate == null ? 1 : ctl.rate) * (0.25 + 0.75 * c01(Math.abs(err) / 0.7));
+        const step = rate * dt;
+        p.tr = wrap(p.tr + clamp(err, -step, step));
+        p.aligned = Math.abs(err) < 0.045;
+      }
     } else p.aligned = false;
 
     // Firing. Flat guns shoot the moment you press and keep going while held.

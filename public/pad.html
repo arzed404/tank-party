@@ -299,7 +299,7 @@ function connectPeer(){
   }
   if (peer && !peer.destroyed) { if (peer.open) dial(); return; }
   setStatus(`Joining room ${room}...`, false);
-  peer = new Peer({ debug: 1 });
+  peer = new Peer({ debug: 1, config: RTC_CONFIG });
   // PeerJS has no event for "the handshake simply never happened", so without a
   // deadline the phone sits on "Joining..." for ever with nothing to go on.
   clearTimeout(signalTimer);
@@ -325,12 +325,23 @@ function dial(){
   const c = peer.connect('tankparty-v2-' + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
   conn = c;
   clearTimeout(openTimer);
-  openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus('Still connecting. Check the room code and your connection.', false); try { c.close(); } catch (e) {} redial(); } }, 12000);
+  openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus(whyStuck(c), false); try { c.close(); } catch (e) {} redial(); } }, 12000);
   c.on('open', () => { if (conn !== c) return; clearTimeout(openTimer); onLinkOpen(); });
   c.on('data', d => textOf(d, onMessage));
   c.on('close', () => { if (conn === c && wantOpen) { setStatus('Reconnecting...', false); redial(); } });
   c.on('error', () => { if (conn === c) redial(); });
 }
+// Reaching the lobby and reaching the other phone fail in completely different
+// ways and need completely different answers, so say which one went wrong.
+function whyStuck(c){
+  const pc = c && c.peerConnection;
+  const ice = pc ? pc.iceConnectionState : '';
+  if (!pc) return `Room ${room} did not answer. Check the code on the big screen.`;
+  if (ice === 'failed' || ice === 'disconnected' || ice === 'checking' || ice === 'new')
+    return 'Found the screen, but this network will not let the phone reach it. Try Wi-Fi instead of mobile data.';
+  return `Still connecting (${ice || 'no route'}). Check the room code and your connection.`;
+}
+
 function redial(){
   if (dialTimer) return;
   dialTimer = setTimeout(() => { dialTimer = 0; if (peer && !peer.destroyed && peer.open) dial(); else { if (peer) try { peer.destroy(); } catch (e) {} peer = null; connectPeer(); } }, Math.min(4000, 800 + retry++ * 600));

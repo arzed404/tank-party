@@ -70,7 +70,7 @@ function startPeer() {
   net.send = (id, s) => { const c = conns.get(id); if (c && c.open) { try { c.send(s); } catch (e) {} } };
   let code = roomCode(false), peer = null, retryT = 0;
   const open = () => {
-    peer = new Peer(PEER_PREFIX + code, { debug: 1 });
+    peer = new Peer(PEER_PREFIX + code, { debug: 1, config: RTC_CONFIG });
     peer.on('open', () => { serverMsg(''); showJoin(`${location.origin}/pad?room=${code}`, code); });
     peer.on('connection', conn => {
       const id = String((conn.metadata && conn.metadata.id) || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
