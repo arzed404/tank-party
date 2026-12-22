@@ -88,7 +88,7 @@ function updateLabels() {
     p.tagCh.style.opacity = p.charging ? 1 : 0;
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
-    const badge = p.carrying != null ? 'FLAG' : p.next ? OFFENSIVE[p.next].badge : p.rapidT > 0 ? 'RAPID' : p.shieldT > 0 ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
+    const badge = p.carrying != null ? 'FLAG' : p.next ? OFFENSIVE[p.next].badge : p.rapidT > 0 ? 'RAPID' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
     if (p.tagBadge.textContent !== badge) p.tagBadge.textContent = badge;
   }
 }

@@ -253,6 +253,17 @@ if (!myId) { myId = Math.random().toString(36).slice(2, 12); store.set('tp_id', 
 $('#name').value = store.get('tp_name') || '';
 
 let ws = null, wantOpen = false, retry = 0, myName = '';
+// Was there ever a live session on this link, and how long has it been down?
+// A phone that joined before the big screen opened is in a different position
+// from one whose game vanished mid-round.
+let everOpen = false, lostAt = 0;
+const LOST_LIMIT = 25000;
+function linkLost(){ if (!lostAt) lostAt = performance.now(); }
+function giveUpIfLost(){
+  if (!everOpen || !lostAt || performance.now() - lostAt < LOST_LIMIT) return false;
+  leaveRoom('Lost the game screen. Tap Join game to try again.');
+  return true;
+}
 let state = { phase:'lobby', alive:false, ct:1.15, wp:'cannon' };
 const input = { x:0, y:0, ax:0, ay:0, f:0, lock:0 };
 let lastSent = '', lastSendAt = 0, sendTimer = 0;
@@ -273,7 +284,7 @@ const modeReady = (async () => {
   if (!room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
 })();
 
-function onLinkOpen(){ retry = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined })); }
+function onLinkOpen(){ retry = 0; lostAt = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined })); }
 function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
 
 function connectWs(){
@@ -284,6 +295,8 @@ function connectWs(){
   ws.onmessage = e => onMessage(e.data);
   ws.onclose = () => {
     if (!wantOpen) return;
+    linkLost();
+    if (giveUpIfLost()) return;
     setStatus('Reconnecting...', false);
     setTimeout(connectWs, Math.min(2000, 300 + retry++ * 300));
   };
@@ -328,7 +341,7 @@ function dial(){
   openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus(whyStuck(c), false); try { c.close(); } catch (e) {} redial(); } }, 12000);
   c.on('open', () => { if (conn !== c) return; clearTimeout(openTimer); onLinkOpen(); });
   c.on('data', d => textOf(d, onMessage));
-  c.on('close', () => { if (conn === c && wantOpen) { setStatus('Reconnecting...', false); redial(); } });
+  c.on('close', () => { if (conn === c && wantOpen) { linkLost(); if (giveUpIfLost()) return; setStatus('Reconnecting...', false); redial(); } });
   c.on('error', () => { if (conn === c) redial(); });
 }
 // Reaching the lobby and reaching the other phone fail in completely different
@@ -344,7 +357,7 @@ function whyStuck(c){
 
 function redial(){
   if (dialTimer) return;
-  dialTimer = setTimeout(() => { dialTimer = 0; if (peer && !peer.destroyed && peer.open) dial(); else { if (peer) try { peer.destroy(); } catch (e) {} peer = null; connectPeer(); } }, Math.min(4000, 800 + retry++ * 600));
+  dialTimer = setTimeout(() => { dialTimer = 0; if (giveUpIfLost()) return; if (peer && !peer.destroyed && peer.open) dial(); else { if (peer) try { peer.destroy(); } catch (e) {} peer = null; connectPeer(); } }, Math.min(4000, 800 + retry++ * 600));
 }
 function raw(s){
   if (mode === 'local') { if (ws && ws.readyState === 1) ws.send(s); }
@@ -391,9 +404,17 @@ function onMessage(data){
   if (m.t === 'p') {
     const rtt = Math.round(performance.now() - m.ts);
     const el = $('#ping'); el.textContent = rtt + ' ms'; el.classList.toggle('bad', rtt > 80);
-  } else if (m.t === 'nohost') setStatus('Open the game on the big screen.', false);
+  } else if (m.t === 'end') {
+    // The big screen closed its tab. There is nothing to reconnect to.
+    leaveRoom(mode === 'peer'
+      ? 'The game screen closed. Enter the code of the next room.'
+      : 'The game screen closed. Tap Join game when it is back.');
+  } else if (m.t === 'nohost') {
+    if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
+    else setStatus('Open the game on the big screen.', false);
+  }
   else if (m.t === 'full') setStatus('The game is full.', false);
-  else if (m.t === 's') { Object.assign(state, m); if (m.ab) abRecv = performance.now(); render(); }
+  else if (m.t === 's') { everOpen = true; lostAt = 0; Object.assign(state, m); if (m.ab) abRecv = performance.now(); render(); }
   else if (m.t === 'buzz') buzz(m.ms || 40);
   else if (m.t === 'hello?') raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined }));
 }
@@ -441,7 +462,7 @@ function resultsHtml(s){
 }
 
 // Hand the slot back and return to the code prompt, ready for a different room.
-function leaveRoom(){
+function leaveRoom(why){
   sayGoodbye();
   state = { phase:'lobby', alive:false, ct:1.15, wp:'cannon' };
   input.x = input.y = input.ax = input.ay = input.f = input.lock = 0;
@@ -453,9 +474,9 @@ function leaveRoom(){
     room = '';
     try { history.replaceState(null, '', location.pathname); } catch(e){}
     $('#room').hidden = false; $('#room').required = true; $('#room').value = '';
-    $('#joinStatus').textContent = 'Session finished. Enter the code of the room you want next.';
+    $('#joinStatus').textContent = why || 'Session finished. Enter the code of the room you want next.';
   } else {
-    $('#joinStatus').textContent = 'Session finished. Tap Join game to come back.';
+    $('#joinStatus').textContent = why || 'Session finished. Tap Join game to come back.';
   }
 }
 

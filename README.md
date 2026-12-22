@@ -57,7 +57,9 @@ Anyone can open the game on their own laptop or TV and join the same match:
 
 Guest screens get a 20 Hz stream of the match and smooth it out locally, so the game looks live rather than like a video call. They see the same arena, the same tanks and the same scoreboard, framed on their own tank.
 
-**Leaving.** Close the tab and your seat is released within a couple of seconds — no ghost tanks. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
+**Leaving.** Close the tab and your seat is released within a couple of seconds — no ghost tanks. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. A phone that only sleeps or switches apps keeps its seat and picks the link back up when you return to it. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
+
+**If the big screen closes mid-game**, it says so on the way out and every phone drops straight back to the join screen rather than sitting there holding a controller for a game that is gone. Should the screen vanish without warning — a crash, a flat battery — the phones try to reconnect for 25 seconds and then give up the same way.
 
 ## Modes
 
@@ -121,6 +123,10 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 - **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery charges while you hold it out and lets go when you slide back in. One thumb, no reaching for a button.
 - The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial fills as you charge and refills as you reload.
 
+## The camera
+
+One shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot.
+
 ## High ground
 
 Every arena has ground you can climb for an advantage, and cliffs you cannot. Ramps are wide and gentle, with the ground falling away beside them at a gradient a tank can still drive, so drifting wide on the way up is a slide back down rather than an invisible wall; the climb also finishes just short of the top and runs level into the plateau, so there is no lip at the summit to catch on. The floor between the landmarks is flat on purpose — bumps only ever cost you a shot you thought you had.
@@ -155,7 +161,7 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 
 | Crate | Colour | Effect |
 |---|---|---|
-| **Shield** | cyan | A bubble that blocks all damage for 5 s and softens knockback, up the moment you grab it |
+| **Shield** | cyan | A bubble that blocks all damage and softens knockback, up the moment you grab it. No clock on it: it holds until something lands, a direct hit or a blast at the rim alike, and that one hit is what takes it. Breaking it leaves a moment's grace, so a single shotgun volley costs you the shield rather than the shield and the tank behind it. A teammate's blast does not waste it |
 | **Triple Shot** | orange | Your next shot fires 3 shells |
 | **Heavy Shell** | red | Your next shot has a much bigger blast and more damage |
 | **Rapid Fire** | yellow | 6 s of half-time charging and no reload |

@@ -108,6 +108,7 @@ const View = (() => {
       if (m.t === 'f') return applyFrame(m);
       if (m.t === 'welcome') { padUrl = m.pad || padUrl; room = m.room || room; showPair(); return; }
       if (m.t === 'nohost') { vstatus('The main screen is not open.'); return; }
+      if (m.t === 'end') { vstatus('The main screen closed the session.'); seated = false; const c = conn; conn = null; try { if (c) c.close(); } catch (e) {} return; }
       if (m.t === 'full') { vstatus('The game is full, so this screen is watching only.'); seated = false; return; }
       if (m.t === 'hello?') { onOpen(); return; }
     }
@@ -318,6 +319,7 @@ const View = (() => {
 
   const streamCam = { x: 0, z: 0, d: 70 };
   function ownTanks() { return players.filter(p => p.own && p.group.visible); }
+  function allTanks() { return players.filter(p => p.group.visible); }
 
   function requestSeat() {
     wantSeat = true;
@@ -327,5 +329,5 @@ const View = (() => {
   function sendInput(s) { vsend(s); }
   function leave() { vsend(JSON.stringify({ t: 'bye' })); }
 
-  return { boot, join, apply, ownTanks, streamCam, requestSeat, sendInput, leave, id: () => myId, seated: () => seated };
+  return { boot, join, apply, ownTanks, allTanks, streamCam, requestSeat, sendInput, leave, id: () => myId, seated: () => seated };
 })();

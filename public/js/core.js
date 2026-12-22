@@ -156,7 +156,7 @@ function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1
 // sky in a supply crate, so nobody has to choose a loadout - you just pick a gun
 // and grab whatever lands.
 const AB = { h: { total: 15 } };
-const HEAL_AMOUNT = 0.5, SHIELD_TIME = 5, RAPID_TIME = 6;
+const HEAL_AMOUNT = 0.5, SHIELD_BREAK = 0.3, RAPID_TIME = 6;
 const OFFENSIVE = {
   triple: { name: 'Triple Shot', badge: 'x3' },
   big: { name: 'Heavy Shell', badge: 'HEAVY' },

@@ -11,6 +11,20 @@ let worldVer = 0, pendingEvents = [];
 function rawTo(id, s) { if (ROLE !== 'view') net.send(id, s); }
 function sendTo(p, obj) { if (p && p.kind === 'pad' && p.connected) rawTo(p.id, JSON.stringify(obj)); }
 function markAllOffline() { for (const p of players) if (p.kind === 'pad') { p.connected = false; p.goneAt = performance.now(); } refreshLobby(); }
+// Closing the big screen ends the session for everyone. Without this the phones
+// are left holding a controller for a game that is not there any more, retrying
+// into the dark; a guest screen is left watching a frozen arena.
+function announceEnd() {
+  if (ROLE === 'view' || !net.send) return;
+  const s = JSON.stringify({ t: 'end' });
+  try {
+    if (net.mode === 'local') net.send('*', s);
+    else for (const id of clients.keys()) rawTo(id, s);
+  } catch (e) {}
+}
+addEventListener('pagehide', e => { if (!e.persisted) announceEnd(); });
+addEventListener('beforeunload', announceEnd);
+
 function viewerCount() { let n = 0; for (const c of clients.values()) if (c.kind === 'view') n++; return n; }
 function viewerIds() { const a = []; for (const [id, c] of clients) if (c.kind === 'view') a.push(id); return a; }
 
@@ -222,7 +236,7 @@ function syncPads(force) {
       wp: p.weapon, ct: w.charge, hint: w.hint,
       setup: setupOpen ? 1 : 0,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
-      act: { sh: p.shieldT > 0, nx: p.next, rp: p.rapidT > 0, fl: p.carrying != null ? 1 : 0 },
+      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, rp: p.rapidT > 0, fl: p.carrying != null ? 1 : 0 },
       rdy: Object.keys(AB).filter(k => p.cd[k] <= 0).join(''),
     };
     const str = JSON.stringify(s);
@@ -282,7 +296,7 @@ function netFrame(dt) {
     sc: match.teams ? [r2(score[0]), r2(score[1])] : null,
     bn: bannerNow,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0),
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0),
       r2(p.charge)]),
     s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1)]),
     st: players.map(p => [p.kills, p.deaths, p.caps, p.wins]),

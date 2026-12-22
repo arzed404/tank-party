@@ -82,7 +82,7 @@ function makePlayer(kind, id, name, opts) {
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
     charge: 0, charging: false, cool: 0, rev: false, respawnT: 0,
-    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, next: null, rapidT: 0, abPrev: {},
+    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, rapidT: 0, abPrev: {},
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
     ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, wander: rand(0, TAU), goal: null, goalT: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
@@ -159,7 +159,7 @@ function placeAtSpawn(p, i, n) {
 function resetTank(p) {
   p.tr = 0; p.turret.rotation.y = 0; p.lockOn = null;
   for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
-  p.shieldT = 0; p.next = null; p.rapidT = 0;
+  p.shieldT = 0; p.shieldHold = false; p.next = null; p.rapidT = 0;
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
   p.group.visible = true; p.y = groundHeight(p.x, p.z);
   p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
@@ -313,10 +313,21 @@ function explode(s, x, y, z) {
     const f = Math.max(0, 1 - d / reach);
     const dl = Math.hypot(dx, dz) || 1;
     const friendly = match.teams && t.team === s.team && t !== owner;
-    const shielded = t.shieldT > 0;
+    const shielded = t.shieldT > 0 || t.shieldHold;
     t.vx += dx / dl * s.knock * f * (shielded ? 0.35 : 1); t.vz += dz / dl * s.knock * f * (shielded ? 0.35 : 1);
     if (shielded) {
-      emit(t.x, t.y + 1.4, t.z, { count: 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: 0.35, speed: 6, up: 2 });
+      // A picked-up shield holds for as long as it takes: no clock on it. The
+      // first thing that lands breaks it, a direct hit and a blast at the rim
+      // alike. Breaking it leaves a moment's grace, so one shotgun volley takes
+      // the shield rather than the shield and the tank behind it.
+      const breaks = t.shieldHold && phase === 'play' && !friendly;
+      if (breaks) {
+        t.shieldHold = false;
+        t.shieldT = Math.max(t.shieldT, SHIELD_BREAK);
+        sendTo(t, { t: 'buzz', ms: 150 });
+        sfxTone(0.3, 700, 180, 0.16, 'sawtooth');
+      }
+      emit(t.x, t.y + 1.4, t.z, { count: breaks ? 22 : 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: breaks ? 0.5 : 0.35, speed: breaks ? 9 : 6, up: 2 });
       sfxTone(0.15, 900, 1400, 0.12, 'triangle'); continue;
     }
     if (phase !== 'play' || friendly) continue;     // lobby practice and teammates: knockback only
@@ -418,7 +429,7 @@ function killTank(t, killer) {
   const ended = t.streak || 0;
   t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
   stopTone(t);
-  t.shieldT = 0; t.rapidT = 0; t.next = null; t.bubble.visible = false; t.lockOn = null;
+  t.shieldT = 0; t.shieldHold = false; t.rapidT = 0; t.next = null; t.bubble.visible = false; t.lockOn = null;
   t.deaths++;
   const self = !killer || killer === t;
   const friendly = !self && match.teams && killer.team === t.team;

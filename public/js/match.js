@@ -206,7 +206,7 @@ function spawnDrop() {
 function applyPickup(p, kind) {
   const def = PICKUPS.find(q => q.key === kind) || PICKUPS[0];
   if (kind === 'shield') {
-    p.shieldT = SHIELD_TIME;
+    p.shieldHold = true;
     emit(p.x, p.y + 1.2, p.z, { count: 16, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
     sfxTone(0.35, 300, 900, 0.16, 'sine');
   } else if (kind === 'rapid') {

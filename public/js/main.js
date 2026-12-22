@@ -124,18 +124,18 @@ const viewAbPrev = {}, viewWpPrev = {};
 // sitting in front of it, a guest screen frames the phones paired to it.
 const cam = { x: 0, z: 0, d: 70, y: 0 };
 const PITCH = 1.0;
+// The camera frames everybody who is still in the round, not just the players
+// sitting at this screen. A fight you cannot see is not a fight, and knowing
+// where the others are is most of the game.
 function focusList() {
   if (ROLE === 'view') {
-    const own = View.ownTanks().filter(t => t.alive);
-    if (own.length) return own;
-    const all = View.ownTanks();
-    return all.length ? all : null;
+    const all = View.allTanks();
+    const live = all.filter(t => t.alive);
+    return live.length ? live : (all.length ? all : null);
   }
   if (phase === 'lobby') return null;      // the lobby shows the whole arena
-  const mine = tanksInRound.filter(t => !t.screen && t.kind !== 'cpu');
-  const pool = mine.length ? mine : tanksInRound;
-  const live = pool.filter(t => t.alive && t.group.visible);
-  return live.length ? live : (pool.length ? pool : null);
+  const live = tanksInRound.filter(t => t.alive && t.group.visible);
+  return live.length ? live : (tanksInRound.length ? tanksInRound : null);
 }
 function updateCamera(dt) {
   let tx = 0, tz = 0, ty = 0, td = ARENA * 2.3;
@@ -144,13 +144,15 @@ function updateCamera(dt) {
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
     for (const t of list) {
       minX = Math.min(minX, t.x); maxX = Math.max(maxX, t.x); minZ = Math.min(minZ, t.z); maxZ = Math.max(maxZ, t.z); ty += t.y;
-      // Keep part of each player's own aim line in frame. The straight guns reach
-      // a long way, and shooting at something off the edge of the screen is no fun.
+      // Keep part of each player's aim line in frame - shooting at something off
+      // the edge of the screen is no fun. Only part of it, though: pulling the
+      // whole of a long line into shot would hold the camera wide open even
+      // when every tank is in one corner.
       const mark = t.alive && t.beam && t.beam.visible ? t.beam : t.alive && t.aimRing && t.aimRing.visible ? t.aimRing : null;
       if (mark) {
         const end = mark === t.beam ? t.beamEnd : mark.position;
         const dx = end.x - t.x, dz = end.z - t.z;
-        const d = Math.hypot(dx, dz) || 1, reach = Math.min(d, 26);
+        const d = Math.hypot(dx, dz) || 1, reach = Math.min(d, 15);
         const px = t.x + dx / d * reach, pz = t.z + dz / d * reach;
         minX = Math.min(minX, px); maxX = Math.max(maxX, px); minZ = Math.min(minZ, pz); maxZ = Math.max(maxZ, pz);
       }
@@ -158,9 +160,12 @@ function updateCamera(dt) {
     ty /= list.length;
     tx = (minX + maxX) / 2; tz = (minZ + maxZ) / 2;
     const k = 2 * Math.tan(camera.fov * Math.PI / 360);
-    const pad = list.length > 1 ? 26 : 48;
-    const dW = (maxX - minX + pad) / (k * camera.aspect), dH = (maxZ - minZ + pad) / k * 0.92;
-    td = clamp(Math.max(dW, dH), clamp(ARENA * 1.1, 34, 62), ARENA * 2.6);
+    const pad = list.length > 1 ? 16 : 34;
+    const dW = (maxX - minX + pad) / (k * camera.aspect), dH = (maxZ - minZ + pad) / k * 1.04;
+    // Wide enough to hold the whole arena when the round is spread across it,
+    // because the point of framing everybody is that nobody falls off the edge -
+    // and close enough to be worth watching when they are all in one corner.
+    td = clamp(Math.max(dW, dH), 26, ARENA * 3.6);
   } else if (ROLE === 'view') {
     tx = View.streamCam.x; tz = View.streamCam.z; td = View.streamCam.d;
   }
@@ -199,7 +204,7 @@ function frame(now) {
   updateDrops(dt);
   for (const p of active) {
     poseTank(p);
-    p.bubble.visible = p.alive && p.shieldT > 0 && (p.shieldT > 1 || Math.floor(p.shieldT * 10) % 2 === 0);
+    p.bubble.visible = p.alive && (p.shieldHold || (p.shieldT > 0 && (p.shieldT > 1 || Math.floor(p.shieldT * 10) % 2 === 0)));
     if (p.bubble.visible) p.bubble.scale.setScalar(1 + Math.sin(now / 90) * 0.03);
     p.teamRing.visible = match.teams && p.alive;
     if (match.teams && p.team != null) p.teamRing.material.color.set(TEAMS[p.team].hex);
