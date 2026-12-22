@@ -55,6 +55,11 @@ input:focus{outline:none;border-color:var(--fg)}
 .btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--line)}
 .btn:disabled{opacity:.35}
 #joinStatus{min-height:1.3em;font-size:14px}
+.btn.tiny{font-size:12px;padding:8px 12px;opacity:.6}
+#diag{margin:0;max-width:min(420px,96vw);max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-word;
+  font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;text-align:left;color:var(--dim);
+  background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;
+  -webkit-user-select:text;user-select:text}
 
 /* Top bar */
 #pad{gap:6px}
@@ -203,6 +208,8 @@ input:focus{outline:none;border-color:var(--fg)}
     <button class="btn" type="submit">Join game</button>
   </form>
   <div id="joinStatus" class="muted"></div>
+  <button type="button" id="diagBtn" class="btn ghost tiny">Connection details</button>
+  <pre id="diag" hidden></pre>
 </section>
 
 <section id="pad" class="screen" hidden>
@@ -284,6 +291,34 @@ const modeReady = (async () => {
   if (!room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
 })();
 
+let lastErr = '';
+function noteErr(e){ lastErr = String(e).slice(0, 140); }
+
+// Everything we know about why this phone is not talking to the big screen,
+// in one block that can be read out or screenshotted. Guessing at this from
+// the other end of a phone call does not work.
+async function showDiag(){
+  const el = $('#diag');
+  el.hidden = false;
+  el.textContent = 'Checking the network...';
+  const ice = await iceProbe(7000);
+  el.textContent = [
+    'page     ' + location.host + location.pathname,
+    'mode     ' + (mode || 'deciding') + (room ? '   room ' + room : ''),
+    'library  ' + (window.Peer ? 'loaded' : 'MISSING'),
+    'webrtc   ' + (window.RTCPeerConnection ? 'yes' : 'NO'),
+    'ice cfg  #' + rtcPickName(),
+    'ice test ' + ice,
+    'peer     ' + (peer ? (peer.open ? 'open ' + peer.id : peer.destroyed ? 'destroyed' : 'connecting') : 'none'),
+    'link     ' + (mode === 'local'
+      ? (ws ? 'socket state ' + ws.readyState : 'no socket')
+      : (conn ? (conn.open ? 'open' : 'not open') : 'no connection')),
+    'session  ' + (everOpen ? 'was live' : 'never started'),
+    'last     ' + (lastErr || window.__fault || 'nothing reported'),
+    'browser  ' + navigator.userAgent.slice(0, 100),
+  ].join('\n');
+}
+
 function onLinkOpen(){ retry = 0; lostAt = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined })); }
 function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
 
@@ -312,12 +347,13 @@ function connectPeer(){
   }
   if (peer && !peer.destroyed) { if (peer.open) dial(); return; }
   setStatus(`Joining room ${room}...`, false);
-  peer = new Peer({ debug: 1, config: RTC_CONFIG });
+  peer = new Peer({ debug: 1, config: rtcConfig() });
   // PeerJS has no event for "the handshake simply never happened", so without a
   // deadline the phone sits on "Joining..." for ever with nothing to go on.
   clearTimeout(signalTimer);
   signalTimer = setTimeout(() => {
     if (!peer || peer.open) return;
+    noteErr('no answer from the matchmaking server in 9s');
     setStatus('Cannot reach the matchmaking server. Trying again...', false);
     try { peer.destroy(); } catch (e) {}
     peer = null;
@@ -327,6 +363,7 @@ function connectPeer(){
   peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
   peer.on('error', err => {
     const t = err && err.type;
+    noteErr((t || 'error') + ': ' + ((err && err.message) || ''));
     if (t === 'peer-unavailable') { setStatus(`Room ${room} isn't open. Check the code on the big screen.`, false); redial(); }
     else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(t)) { setStatus('Connection problem. Retrying...', false); redial(); }
     else if (t === 'browser-incompatible') setStatus("This browser can't do the connection. Open the link in Safari or Chrome.", false);
@@ -338,7 +375,7 @@ function dial(){
   const c = peer.connect('tankparty-v2-' + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
   conn = c;
   clearTimeout(openTimer);
-  openTimer = setTimeout(() => { if (conn === c && !c.open) { setStatus(whyStuck(c), false); try { c.close(); } catch (e) {} redial(); } }, 12000);
+  openTimer = setTimeout(() => { if (conn === c && !c.open) { noteErr('dial did not open in 12s: ' + whyStuck(c)); setStatus(whyStuck(c), false); try { c.close(); } catch (e) {} redial(); } }, 12000);
   c.on('open', () => { if (conn !== c) return; clearTimeout(openTimer); onLinkOpen(); });
   c.on('data', d => textOf(d, onMessage));
   c.on('close', () => { if (conn === c && wantOpen) { linkLost(); if (giveUpIfLost()) return; setStatus('Reconnecting...', false); redial(); } });
@@ -548,6 +585,7 @@ $('#overlay').addEventListener('click', e => {
 });
 
 // ---------- Join ----------
+$('#diagBtn').addEventListener('click', showDiag);
 $('#joinForm').addEventListener('submit', async e => {
   e.preventDefault();
   await modeReady;

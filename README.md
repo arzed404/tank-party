@@ -59,6 +59,8 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 
 **Leaving.** Close the tab and your seat is released within a couple of seconds — no ghost tanks. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. A phone that only sleeps or switches apps keeps its seat and picks the link back up when you return to it. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
 
+**If a phone will not connect**, tap **Connection details** on its join screen. It reports which transport the phone chose, whether the WebRTC library loaded, what the last error was, and — the useful part — which kinds of ICE candidate the phone's network actually produces. `host` alone means STUN and the relays are both unreachable from that network; `host + srflx` means STUN works but no relay answered; `host + srflx + relay` means the network is fine and the fault is elsewhere. Those three need different fixes, so it is worth the ten seconds.
+
 **If the big screen closes mid-game**, it says so on the way out and every phone drops straight back to the join screen rather than sitting there holding a controller for a game that is gone. Should the screen vanish without warning — a crash, a flat battery — the phones try to reconnect for 25 seconds and then give up the same way.
 
 ## Modes

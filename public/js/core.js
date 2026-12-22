@@ -19,17 +19,70 @@ function noise2(x, z) { return Math.sin(x * 0.21) * Math.cos(z * 0.17) * 0.5 + M
 // fine on a home Wi-Fi and hopeless on mobile data: carrier NAT needs a relay,
 // and plenty of carriers block that port. Same relays, but reachable over TCP
 // and TLS 443 as well, which almost nothing blocks.
-const RTC_CONFIG = {
-  iceServers: [
-    { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302',
-             'stun:stun.cloudflare.com:3478'] },
-    { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478',
-             'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp',
-             'turns:eu-0.turn.peerjs.com:5349', 'turns:us-0.turn.peerjs.com:5349'],
-      username: 'peerjs', credential: 'peerjsp' },
-  ],
-  sdpSemantics: 'unified-plan',
-};
+// Which ICE settings this browser will actually take. Safari is stricter about
+// server URLs than Chrome is, and a config it rejects throws inside
+// RTCPeerConnection - which takes the whole connection down rather than just
+// costing us a relay. So offer the good one, fall back until one is accepted,
+// and remember what worked.
+const TURN_AUTH = { username: 'peerjs', credential: 'peerjsp' };
+const RTC_TRIES = [
+  { iceServers: [
+      { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] },
+      { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478',
+               'turn:eu-0.turn.peerjs.com:3478?transport=tcp', 'turn:us-0.turn.peerjs.com:3478?transport=tcp',
+               'turns:eu-0.turn.peerjs.com:5349', 'turns:us-0.turn.peerjs.com:5349'], ...TURN_AUTH },
+    ] },
+  { iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'turn:eu-0.turn.peerjs.com:3478?transport=tcp', ...TURN_AUTH },
+      { urls: 'turn:us-0.turn.peerjs.com:3478?transport=tcp', ...TURN_AUTH },
+    ] },
+  { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] },
+  {},
+];
+let _rtcPick = null;
+function rtcConfig() {
+  if (_rtcPick) return _rtcPick.cfg;
+  if (!window.RTCPeerConnection) { _rtcPick = { cfg: {}, n: -1 }; return _rtcPick.cfg; }
+  for (let i = 0; i < RTC_TRIES.length; i++) {
+    try { const pc = new RTCPeerConnection(RTC_TRIES[i]); pc.close(); _rtcPick = { cfg: RTC_TRIES[i], n: i }; return _rtcPick.cfg; }
+    catch (e) {}
+  }
+  _rtcPick = { cfg: {}, n: -2 };
+  return _rtcPick.cfg;
+}
+function rtcPickName() { rtcConfig(); return _rtcPick.n; }
+
+// What this phone's network actually allows, asked directly rather than
+// guessed. No `srflx` candidate means the STUN servers cannot be reached; no
+// `relay` means the TURN relays cannot. A link that never opens is one or the
+// other, and they do not have the same answer.
+function iceProbe(ms) {
+  return new Promise(resolve => {
+    if (!window.RTCPeerConnection) return resolve('no webrtc in this browser');
+    let pc;
+    try { pc = new RTCPeerConnection(rtcConfig()); }
+    catch (e) { return resolve('config rejected: ' + (e && e.message)); }
+    const kinds = [];
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      try { pc.close(); } catch (e) {}
+      resolve(kinds.length ? kinds.join(' + ') : 'no candidates at all');
+    };
+    try {
+      pc.createDataChannel('probe');
+      pc.onicecandidate = e => {
+        if (!e.candidate || !e.candidate.candidate) return finish();
+        const m = /typ (\w+)/.exec(e.candidate.candidate);
+        if (m && kinds.indexOf(m[1]) < 0) kinds.push(m[1]);
+      };
+      pc.createOffer().then(o => pc.setLocalDescription(o)).catch(e => { kinds.push('offer failed: ' + (e && e.message)); finish(); });
+    } catch (e) { kinds.push('probe failed: ' + (e && e.message)); return finish(); }
+    setTimeout(finish, ms || 7000);
+  });
+}
 
 // A data channel hands back a string in one browser and an ArrayBuffer or a
 // Blob in another. Everything on the wire here is text, so normalise it before
