@@ -1,11 +1,18 @@
 'use strict';
 // Renderer, lights, the ground and the obstacles every map is made of.
 
+// What this page is: the big screen running the game (`host`), somebody else's
+// screen watching it (`view`), or the picture inside a phone's sniper scope
+// (`scope`). Only the host simulates; the other two draw what it sends them.
+const ROLE = /[?&]scope(=|&|$)/.test(location.search) ? 'scope' : /[?&](room|join)(=|&|$)/.test(location.search) ? 'view' : 'host';
+
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, ROLE === 'scope' ? 1.5 : 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// A phone draws the arena's shadows once and keeps them, which costs it nothing.
+if (ROLE === 'scope') { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; }
 const scene = new THREE.Scene();
 const SKY = 0x9db2bc;
 scene.background = new THREE.Color(SKY);
@@ -246,6 +253,41 @@ function bakeMap() {
     for (const m of list) { mapGroup.remove(m); m.geometry.dispose(); }
     mapGroup.add(merged);
   }
+}
+
+// How high the solid scenery reaches over every half metre of ground, read off
+// the meshes themselves: walls, trees, awnings, beams, whatever is in the picture.
+function meshTops() {
+  const step = 0.5, min = -ARENA - 4, n = Math.ceil((ARENA + 4) * 2 / step) + 1;
+  const top = new Float32Array(n * n).fill(-1e3);
+  const cell = v => Math.floor((v - min) / step);
+  const mark = (x, y, z) => { const i = cell(x), j = cell(z); if (i >= 0 && j >= 0 && i < n && j < n && y > top[j * n + i]) top[j * n + i] = y; };
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (const m of mapGroup.children) {
+    if (!m.isMesh || m.isInstancedMesh || m.userData.keep || m.material.transparent) continue;
+    m.updateMatrix();
+    const pos = m.geometry.attributes.position, idx = m.geometry.index, count = idx ? idx.count : pos.count;
+    for (let t = 0; t + 2 < count; t += 3) {
+      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(pos, idx ? idx.getX(t + k) : t + k).applyMatrix4(m.matrix);
+      const [a, b, c] = v;
+      const parts = Math.min(400, Math.ceil(Math.max(Math.hypot(b.x - a.x, b.z - a.z), Math.hypot(c.x - a.x, c.z - a.z), Math.hypot(c.x - b.x, c.z - b.z)) / (step * 0.7)) || 1);
+      for (let i = 0; i <= parts; i++) for (let j = 0; i + j <= parts; j++) {
+        const f = i / parts, g = j / parts, h = 1 - f - g;
+        mark(a.x * h + b.x * f + c.x * g, a.y * h + b.y * f + c.y * g, a.z * h + b.z * f + c.z * g);
+      }
+    }
+  }
+  return {
+    // Is anything within `r` of here taller than `y`?
+    over(x, z, r, y) {
+      for (let j = cell(z - r); j <= cell(z + r); j++) for (let i = cell(x - r); i <= cell(x + r); i++) {
+        if (i < 0 || j < 0 || i >= n || j >= n || top[j * n + i] <= y) continue;
+        const dx = Math.max(0, Math.abs(min + (i + 0.5) * step - x) - step / 2), dz = Math.max(0, Math.abs(min + (j + 0.5) * step - z) - step / 2);
+        if (dx * dx + dz * dz < r * r) return true;
+      }
+      return false;
+    },
+  };
 }
 
 // A ring or filled disc laid onto the height field, so a capture zone hugs the

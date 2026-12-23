@@ -1,7 +1,5 @@
 'use strict';
-// Boot, local input, camera and the frame loop (one for the host, one for a guest screen).
-
-const ROLE = /[?&](room|join)(=|&|$)/.test(location.search) ? 'view' : 'host';
+// Boot, local input, camera and the frame loop (the host's, a guest screen's, and a scope's).
 
 // ---------------- Local input ----------------
 const keys = {};
@@ -46,17 +44,20 @@ function mouseGround() {
   }
   return null;
 }
-// Where the pointer puts the strike ring. It stays mid-map, where it appeared,
-// until the mouse is actually moved.
-function mouseSpot(a) {
-  if (!a.mouse) a.mouse = { px: mouse.px, py: mouse.py };
-  if (!a.follow && Math.hypot(mouse.px - a.mouse.px, mouse.py - a.mouse.py) > 6) a.follow = true;
-  return a.follow ? mouseGround() : null;
-}
-// The same thing for artillery: bearing and distance from the tank.
+// The same spot for artillery: bearing and distance from the tank.
 function mouseLob(p) {
   const g = mouseGround();
   return g && { ang: Math.atan2(g.x - p.x, g.z - p.z), dist: Math.hypot(g.x - p.x, g.z - p.z) };
+}
+// Where a strike called without a pointer goes: onto the enemy nearest the gun's line.
+function sightedSpot(p) {
+  let best = null, score = 1e9;
+  for (const q of liveTanks()) {
+    if (!q.alive || !isEnemy(p, q)) continue;
+    const s = Math.abs(wrap(angleTo(p, q) - p.h - p.tr)) * 20 + Math.hypot(q.x - p.x, q.z - p.z) * 0.1;
+    if (s < score) { score = s; best = q; }
+  }
+  return best && { x: best.x, z: best.z };
 }
 // Artillery off a stick: the direction is the bearing, and how far out is how far.
 function stickLob(ax, ay) { return { ang: Math.atan2(ax, -ay), frac: c01((Math.hypot(ax, ay) - 0.2) / 0.8) }; }
@@ -66,17 +67,19 @@ function controlFor(p, dt) {
   if (p.kind === 'cpu') return aiControl(p, dt);
   if (p.kind === 'kb') {
     const s = KB_SCHEMES[p.kbScheme];
+    const tapped = code => { const down = !!keys[code], fresh = down && !p.keyPrev[code]; p.keyPrev[code] = down; return fresh; };
     let use = null;
-    for (const k in s.ab) { const down = !!keys[s.ab[k]]; if (down && !p.abPrev[k]) use = k; p.abPrev[k] = down; }
-    for (let i = 0; i < WEAPON_KEYS.length; i++) {
-      if (keys['Digit' + (i + 1)] && !(phase === 'play' && p.alive) && p.weapon !== WEAPON_KEYS[i]) { p.weapon = WEAPON_KEYS[i]; netWorld(); }
-    }
-    // Fire doubles as START: a fresh press while the round is waiting.
+    for (const k in s.ab) if (tapped(s.ab[k])) use = k;
+    WEAPON_KEYS.forEach((w, i) => { if (tapped('Digit' + (i + 1))) pickGun(p, w); });
+    const side = (tapped(s.right) ? 1 : 0) - (tapped(s.left) ? 1 : 0), calls = tapped(s.call);
+    if (side && phase === 'ready' && match.teams && !p.ready) pickSide(p, (p.team + side + match.teamCount) % match.teamCount);
+    // Fire doubles as START while the round is waiting, and as SPAWN when they are out.
     let fire = s.fire.some(k => keys[k]) || !!(s.mouse && mouse.down);
     const pressed = fire && !p.firePrev, released = !fire && p.firePrev;
-    if (phase === 'ready' && pressed) setReady(p);
     p.firePrev = fire;
-    // A press that called in a strike is spent: it does not also fire the gun.
+    if (phase === 'ready' && pressed) setReady(p);
+    if (pressed && canSpawn(p) && p.outT > 0.35) { spawnNow(p); p.spent = true; }
+    // A press that brought them back is spent: it does not also fire the gun.
     if (!fire) p.spent = false;
     else if (p.spent) fire = false;
     const tilt = (keys[s.raise] ? 1 : 0) - (keys[s.lower] ? 1 : 0), notches = s.mouse ? wheel : 0;
@@ -97,20 +100,9 @@ function controlFor(p, dt) {
       turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0),
       lock: !!keys[s.lock],
     };
-    const callKey = s.mouse && !!keys.KeyE, callPressed = callKey && !p.callPrev;
-    p.callPrev = callKey;
-    if (p.strikeAim) {
-      // Holding a strike: place the ring, then fire (or E) calls it in.
-      out.fire = false;
-      out.call = pressed || callPressed;
-      if (out.call) p.spent = true;
-      if (s.mouse) out.spot = mouseSpot(p.strikeAim);
-      else if (keys[s.lock]) {
-        // Arrow keys: hold the lock key and the arrows move the ring instead.
-        out.push = { x: -out.turn * AIM_SPEED * 0.6, z: -out.move * AIM_SPEED * 0.6 };
-        out.move = out.turn = 0;
-      }
-    } else if (s.mouse && weaponOf(p).key === 'artillery') {
+    // A strike goes where the pointer is; without one, onto whoever the gun is facing.
+    if (calls && p.strike) out.call = s.mouse ? mouseGround() : sightedSpot(p);
+    if (s.mouse && weaponOf(p).key === 'artillery') {
       // Hold the button and the ring is under the pointer; let go to fire there.
       const at = mouseLob(p);
       out.lob = fire ? at : null;
@@ -123,6 +115,12 @@ function controlFor(p, dt) {
   // A remote seat: a phone, or a keyboard on somebody else's screen. A press
   // that arrived and let go since the last frame still counts, once.
   const { x, y, ax, ay } = p.input;
+  // Down the scope: the hull stays where it is and the gun is on the crosshair.
+  if (p.scope) {
+    const fire = p.input.f || p.input.tap;
+    p.input.tap = false; p.input.lockTap = false; p.input.shot = null;
+    return { move: 0, turn: 0, aim: null, fire, lock: false };
+  }
   // Only a flat gun fires off a latched tap: a charged one is meant to be held,
   // so a stray tap there would launch a dud shell nobody asked for.
   const fire = p.input.f || (p.input.tap && !weaponOf(p).charge);
@@ -136,13 +134,7 @@ function controlFor(p, dt) {
   const elev = p.input.elev;
   const shot = p.input.shot; p.input.shot = null;
   let gun = { fire, aim: push > 0.12 ? Math.atan2(ax, -ay) : null };
-  if (p.strikeAim) {
-    // The stick drives the target ring: the further it is pushed, the faster.
-    // A screen's own seat places with its pointer instead ('spot'), and the
-    // ax/ay it sends is only where its gun faces.
-    const v = push > 0.12 && p.screen !== p.id ? AIM_SPEED * (0.1 + 0.9 * c01((push - 0.22) / 0.78)) : 0;
-    gun = { fire: false, aim: null, push: v ? { x: ax / push * v, z: -ay / push * v } : null };
-  } else if (weaponOf(p).key === 'artillery') {
+  if (weaponOf(p).key === 'artillery') {
     gun = { fire: false, aim: null, lob: p.input.f && push > 0.1 ? stickLob(ax, ay) : null, shot: shot && stickLob(shot.ax, shot.ay) };
   }
   if (mag < 0.1) return { move: 0, turn: 0, ...gun, rate, lock, elev };
@@ -157,7 +149,7 @@ function controlFor(p, dt) {
 // On a guest screen the local player is simulated by the host, so the keyboard
 // and mouse are packed into exactly the same message a phone sends.
 let viewInputT = 0, lastViewInput = '', viewElev = 0;
-let viewDown = false, viewSpent = false, viewLobbing = false, viewCallKey = false, lastViewSpot = '';
+let viewDown = false, viewSpent = false, viewLobbing = false, viewCallKey = false;
 function sendViewInput(dt) {
   viewInputT -= dt;
   if (viewInputT > 0) return;
@@ -178,17 +170,12 @@ function sendViewInput(dt) {
   if (!fire) viewSpent = false;
   const callKey = !!keys.KeyE, callPressed = callKey && !viewCallKey;
   viewCallKey = callKey;
-  if (own && own.mouse && own.strikeAim) {
-    // Holding a strike: the pointer places the ring, a click (or E) calls it in.
-    const at = mouseSpot(own.strikeAim);
-    if (at) {
-      own.strikeAim.x = at.x; own.strikeAim.z = at.z;         // drawn here at once, not a round trip later
-      const msg = JSON.stringify({ t: 'spot', x: +at.x.toFixed(2), z: +at.z.toFixed(2) });
-      if (msg !== lastViewSpot) { lastViewSpot = msg; View.sendInput(msg); }
-    }
-    if (pressed || callPressed) { View.sendInput('{"t":"call"}'); viewSpent = true; }
-    fire = 0;
-  } else if (own && own.weapon === 'artillery') {
+  if (callPressed && own && own.strike) {
+    const at = mouseGround();                                 // the jets go where the pointer is
+    if (at) View.sendInput(JSON.stringify({ t: 'call', x: +at.x.toFixed(2), z: +at.z.toFixed(2) }));
+  }
+  if (own && own.mouse && !own.alive && pressed && own.respawnT) { View.sendInput('{"t":"spawn"}'); viewSpent = true; }
+  if (own && own.weapon === 'artillery') {
     const at = mouseLob(own);
     if (at) {
       const [near, far] = lobReach(), m = 0.2 + 0.8 * c01((at.dist - near) / (far - near));
@@ -222,9 +209,6 @@ function sendViewInput(dt) {
 const viewAbPrev = {}, viewWpPrev = {};
 
 // ---------------- Camera ----------------
-// Where a solid aim line stops, in world space: the beam is a unit box scaled
-// along its own +Z, so its far end is that length down its forward axis.
-
 // Each screen frames the tanks it is responsible for: the host frames the players
 // sitting in front of it, a guest screen frames the phones paired to it.
 const cam = { x: 0, z: 0, d: 70, y: 0 };
@@ -249,20 +233,14 @@ function updateCamera(dt) {
   let tx = 0, tz = 0, ty = 0, td = ARENA * 2.3, hold = false;
   const list = focusList();
   if (list && list.length) {
-    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9, closest = 26, whole = false;
+    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
     const take = (x, z, r = 0) => {
       minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minZ = Math.min(minZ, z - r); maxZ = Math.max(maxZ, z + r);
     };
     for (const t of list) {
       take(t.x, t.z); ty += t.y;
-      // A strike being placed has to be seen whole. A stick can drive its ring
-      // anywhere, so follow it; a mouse needs the whole arena to point at.
-      if (t.strikeMark && t.strikeMark.visible) {
-        if (mouseDriven(t)) whole = true;
-        else { take(t.strikeAim.x, t.strikeAim.z, STRIKE_RADIUS); closest = Math.max(closest, 44); }
-      }
       if (!t.alive) continue;
-      // Likewise the artillery ring: it is what is being aimed.
+      // The artillery ring is what is being aimed, so it stays in the picture.
       const ring = t.aimRing && t.aimRing.visible ? t.aimRing : t.loadRing && t.loadRing.visible ? t.loadRing : null;
       if (ring) {
         if (mouseDriven(t)) hold = true; else take(ring.position.x, ring.position.z, 3);
@@ -276,8 +254,6 @@ function updateCamera(dt) {
         take(t.x + dx / d * reach, t.z + dz / d * reach);
       }
     }
-    // Jets inbound: pull back far enough to watch them come over.
-    for (const k of strikes) if (k.t < k.until + 0.6) { take(k.x, k.z, STRIKE_RADIUS); closest = Math.max(closest, 56); }
     ty /= list.length;
     tx = (minX + maxX) / 2; tz = (minZ + maxZ) / 2;
     const k = 2 * Math.tan(camera.fov * Math.PI / 360);
@@ -286,8 +262,7 @@ function updateCamera(dt) {
     // Wide enough to hold the whole arena when the round is spread across it,
     // because the point of framing everybody is that nobody falls off the edge -
     // and close enough to be worth watching when they are all in one corner.
-    td = clamp(Math.max(dW, dH), closest, ARENA * 3.6);
-    if (whole) { tx = 0; tz = 0; td = Math.max(td, ARENA * 2.3); hold = false; }
+    td = clamp(Math.max(dW, dH), 26, ARENA * 3.6);
   } else if (ROLE === 'view') {
     tx = View.streamCam.x; tz = View.streamCam.z; td = View.streamCam.d;
   }
@@ -310,6 +285,7 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
 
+  if (ROLE === 'scope') { Scope.draw(dt); return; }
   if (ROLE === 'view') {
     View.apply(dt);
     if (View.seated()) sendViewInput(dt);
@@ -318,6 +294,7 @@ function frame(now) {
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
     updateCamera(dt); updateLabels(); updateClock();
     renderReady();
+    renderSpawn();
     renderer.render(scene, camera);
     return;
   }
@@ -339,9 +316,8 @@ function frame(now) {
     p.teamRing.visible = match.teams && p.alive;
     if (match.teams && p.team != null) p.teamRing.material.color.set(TEAMS[p.team].hex);
     updateAimGuide(p, p.alive && p.kind !== 'cpu' && !p.screen);
-    drawStrikeAim(p, p.kind !== 'cpu' && !p.screen && (phase === 'play' || phase === 'lobby'));
   }
-  for (const p of players) if (!active.includes(p)) { p.group.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; if (p.strikeMark) p.strikeMark.visible = false; p.guide.count = 0; }
+  for (const p of players) if (!active.includes(p)) { p.group.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; p.guide.count = 0; }
 
   // Seats that went away. Closing the tab frees the slot within a couple of
   // seconds; a socket that simply died gets a few more in case the phone is
@@ -362,8 +338,10 @@ function frame(now) {
   scoreT -= dt;
   if (phase === 'play' && scoreT <= 0) { scoreT = 0.25; renderScorebar(); }
   if (phase === 'ready') renderReady();
+  renderSpawn();
   syncPads(false);
   syncAim(dt);
+  syncMaps(dt);
   netFrame(dt);
   renderer.render(scene, camera);
 }
@@ -376,11 +354,11 @@ $('#seatBtn')?.addEventListener('click', () => View.requestSeat());
 $('#vLeave')?.addEventListener('click', () => { View.leave(); location.href = location.pathname; });
 addEventListener('pagehide', () => { if (ROLE === 'view') View.leave(); });
 
-loadMap('quarry');
-if (ROLE === 'view') {
-  View.boot();
+if (ROLE === 'scope') {
+  document.body.classList.add('scope');        // just the picture: the phone page draws the rest
 } else {
-  refreshLobby();
-  initNet();
+  loadMap('quarry');
+  if (ROLE === 'view') View.boot();
+  else { refreshLobby(); initNet(); }
 }
 requestAnimationFrame(frame);

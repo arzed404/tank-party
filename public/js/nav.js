@@ -1,0 +1,200 @@
+'use strict';
+// Where a tank can get to. The driving rules (walls, water, one-way ledges) are
+// turned into a grid once per arena. Bots plan their routes on it, and team
+// spawns and supply crates only ever go where it says every tank can drive.
+
+// ---------------- The grid ----------------
+// `open` cells can be stood in, `edge` says which neighbours each one leads to,
+// and `home` marks the ones every spawn can drive to and drive back from.
+const NAV = { step: 1, n: 0, min: 0, open: null, h: null, edge: null, home: null, spawns: {}, drops: [] };
+const NAV_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+// Would the driving rules let a tank go straight from one spot to the other?
+function canDrive(x0, z0, y0, x1, z1) {
+  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.18);
+  let px = x0, pz = z0, y = y0;
+  for (let i = 1; i <= n; i++) {
+    const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
+    if (!canStep(px, pz, x, z, y)) return false;
+    px = x; pz = z; y = groundHeight(x, z);
+  }
+  return true;
+}
+function buildNav() {
+  NAV.min = -ARENA; NAV.n = Math.ceil(ARENA * 2 / NAV.step) + 1;
+  const n = NAV.n, open = NAV.open = new Uint8Array(n * n), h = NAV.h = new Float32Array(n * n);
+  const reach = ARENA - CFG.tankR;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const x = NAV.min + i * NAV.step, z = NAV.min + j * NAV.step, k = j * n + i;
+    if (MAP.shape === 'circle' ? Math.hypot(x, z) > reach : Math.abs(x) > reach || Math.abs(z) > reach) continue;
+    const y = h[k] = groundHeight(x, z);
+    if (y < CFG.floor || wallPush(x, z, y) || voidPush(x, z)) continue;
+    let blocked = false;
+    for (const o of obstacles) {
+      if (o.top < y + 0.35 || o.base > y + 2) continue;
+      if (insideObstacle(o, x, z, CFG.tankR - 0.1)) { blocked = true; break; }
+    }
+    if (!blocked) open[k] = 1;
+  }
+  // Which neighbours each cell leads to. It is one-way: you can drop, not climb.
+  const edge = NAV.edge = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const k = j * n + i;
+    if (!open[k]) continue;
+    NAV_DIRS.forEach(([di, dj], d) => {
+      const a = i + di, b = j + dj;
+      if (a < 0 || b < 0 || a >= n || b >= n || !open[b * n + a]) return;
+      if (di && dj && (!open[j * n + a] || !open[b * n + i])) return;
+      if (canDrive(NAV.min + i, NAV.min + j, h[k], NAV.min + a, NAV.min + b)) edge[k] |= 1 << d;
+    });
+  }
+}
+const navCell = v => clamp(Math.round((v - NAV.min) / NAV.step), 0, NAV.n - 1);
+// The nearest cell a tank can stand in, preferring one on the same level.
+function navNearest(x, z, y) {
+  const n = NAV.n, ci = navCell(x), cj = navCell(z);
+  let best = -1, bd = 1e9;
+  for (let r = 0; r <= 5 && best < 0; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    const i = ci + di, j = cj + dj;
+    if (i < 0 || j < 0 || i >= n || j >= n || !NAV.open[j * n + i]) continue;
+    const d = Math.hypot(NAV.min + i - x, NAV.min + j - z) + Math.abs(NAV.h[j * n + i] - y) * 3;
+    if (d < bd) { bd = d; best = j * n + i; }
+  }
+  return best;
+}
+// Is the straight line between two spots clear, all the way, for a whole tank?
+// Both edges of the hull are checked as well as the middle, so a short cut never
+// clips the end of a wall.
+function navClear(x0, z0, y0, x1, z1) {
+  const L = Math.hypot(x1 - x0, z1 - z0), steps = Math.ceil(L / 0.5);
+  if (!steps) return true;
+  const ox = -(z1 - z0) / L * 0.45, oz = (x1 - x0) / L * 0.45;
+  for (let i = 1; i <= steps; i++) {
+    const x = x0 + (x1 - x0) * i / steps, z = z0 + (z1 - z0) * i / steps;
+    for (let side = -1; side <= 1; side++)
+      if (!NAV.open[navCell(z + oz * side) * NAV.n + navCell(x + ox * side)]) return false;
+  }
+  return canDrive(x0, z0, y0, x1, z1);
+}
+// A* across the grid. Returns waypoints from the start to the goal, or null.
+function navPath(from, to) {
+  const n = NAV.n, start = navNearest(from.x, from.z, from.y), goal = navNearest(to.x, to.z, to.y);
+  if (start < 0 || goal < 0) return null;
+  const g = new Float32Array(n * n).fill(Infinity), came = new Int32Array(n * n).fill(-1);
+  const gi = goal % n, gj = (goal / n) | 0;
+  const heur = k => { const di = Math.abs(k % n - gi), dj = Math.abs(((k / n) | 0) - gj); return Math.max(di, dj) + 0.41 * Math.min(di, dj); };
+  const heap = [];                                   // [priority, cell], smallest first
+  const push = (f, k) => {
+    let i = heap.push([f, k]) - 1;
+    while (i > 0) { const up = (i - 1) >> 1; if (heap[up][0] <= f) break; heap[i] = heap[up]; i = up; }
+    heap[i] = [f, k];
+  };
+  const pop = () => {
+    const top = heap[0], last = heap.pop();
+    if (heap.length) {
+      let i = 0;
+      for (;;) {
+        let c = i * 2 + 1;
+        if (c >= heap.length) break;
+        if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
+        if (heap[c][0] >= last[0]) break;
+        heap[i] = heap[c]; i = c;
+      }
+      heap[i] = last;
+    }
+    return top;
+  };
+  g[start] = 0; push(heur(start), start);
+  let found = false;
+  while (heap.length) {
+    const [f, k] = pop();
+    if (k === goal) { found = true; break; }
+    if (f - heur(k) > g[k] + 0.001) continue;
+    const ways = NAV.edge[k];
+    for (let d = 0; d < 8; d++) {
+      if (!(ways & (1 << d))) continue;
+      const m = k + NAV_DIRS[d][0] + NAV_DIRS[d][1] * n;
+      const cost = g[k] + (d > 3 ? 1.414 : 1);
+      if (cost < g[m]) { g[m] = cost; came[m] = k; push(cost + heur(m), m); }
+    }
+  }
+  if (!found) return null;
+  const out = [];
+  for (let k = goal; k >= 0 && k !== start; k = came[k]) out.push({ x: NAV.min + (k % n) * NAV.step, z: NAV.min + ((k / n) | 0) * NAV.step });
+  return out.reverse();
+}
+
+// Every cell that can be driven to from `start` - or, going `back`, every cell
+// that can drive to it. They differ, because a ledge only goes one way.
+function navFlood(start, back) {
+  const n = NAV.n, seen = new Uint8Array(n * n), todo = [start];
+  seen[start] = 1;
+  while (todo.length) {
+    const k = todo.pop(), i = k % n, j = (k / n) | 0;
+    for (let d = 0; d < 8; d++) {
+      const [di, dj] = NAV_DIRS[d], a = back ? i - di : i + di, b = back ? j - dj : j + dj;
+      if (a < 0 || b < 0 || a >= n || b >= n) continue;
+      const m = b * n + a;
+      if (seen[m] || !(NAV.edge[back ? m : k] & (1 << d))) continue;
+      seen[m] = 1; todo.push(m);
+    }
+  }
+  return seen;
+}
+
+// ---------------- Where things are put ----------------
+// Called once per arena, on the screen that runs the game.
+function buildSpots() {
+  const s = ffaSpawn(0), at = navNearest(s.x, s.z, groundHeight(s.x, s.z));
+  const out = navFlood(at, false), back = navFlood(at, true);
+  NAV.home = out.map((v, k) => v & back[k]);
+  buildTeamSpots();
+  buildDropSpots();
+}
+
+// Each side starts fanned out in front of its base. A place in the fan with
+// something standing on it moves to the nearest clear ground.
+const FAN = [[0, 0], [-4.5, 3], [4.5, 3], [-4.5, -3], [4.5, -3], [0, 6], [-8, 0], [8, 0]];
+function fanSpot(b, i) {
+  const [u, v] = FAN[i % FAN.length], s = Math.sin(b.a), c = Math.cos(b.a);
+  return { x: b.x + u * c - v * s, z: b.z + u * s + v * c, h: b.a };
+}
+function buildTeamSpots() {
+  NAV.spawns = {};
+  if (!MAP.zones) return;
+  const n = NAV.n;
+  for (const count in MAP.zones) NAV.spawns[count] = teamLayout(+count).bases.map(b => {
+    const y = groundHeight(b.x, b.z), taken = [];
+    const free = (x, z, gap) => taken.every(q => Math.hypot(q.x - x, q.z - z) >= gap);
+    for (let i = 0; i < FAN.length; i++) {
+      const want = fanSpot(b, i), k = navCell(want.z) * n + navCell(want.x);
+      if (NAV.home[k] && Math.abs(NAV.h[k] - y) < 0.5 && free(want.x, want.z, 3)) { taken.push(want); continue; }
+      let best = null, bd = 1e9;
+      for (let q = 0; q < n * n; q++) {
+        if (!NAV.home[q] || Math.abs(NAV.h[q] - y) > 0.5) continue;
+        const x = NAV.min + q % n, z = NAV.min + ((q / n) | 0), d = Math.hypot(x - want.x, z - want.z) + Math.hypot(x - b.x, z - b.z) * 0.6;
+        if (d < bd && free(x, z, 3.8)) { bd = d; best = { x, z, h: b.a }; }
+      }
+      taken.push(best || want);
+    }
+    return taken;
+  });
+}
+
+// Crates come down only where every tank can drive, on flat ground or a flat
+// deck, with nothing in the picture tall enough to stick into the crate or its
+// parachute. Tops are read off the arena's own meshes, so that holds for a
+// palm's leaves and a crane's beam as well as for a wall.
+const DROP_CLEAR = 2.25, DROP_FLAT = 2;
+function buildDropSpots() {
+  NAV.drops = [];
+  const tops = meshTops(), n = NAV.n, rim = [];
+  for (let i = 0; i < 12; i++) rim.push([Math.sin(i * TAU / 12) * DROP_FLAT, Math.cos(i * TAU / 12) * DROP_FLAT]);
+  for (let k = 0; k < n * n; k++) {
+    if (!NAV.home[k]) continue;
+    const x = NAV.min + k % n, z = NAV.min + ((k / n) | 0), y = NAV.h[k];
+    if (edgeDist(x, z) > -4) continue;
+    if (rim.some(([u, v]) => Math.abs(groundHeight(x + u, z + v) - y) > 0.12)) continue;
+    if (tops.over(x, z, DROP_CLEAR, y + 0.2)) continue;
+    NAV.drops.push({ x, y, z });
+  }
+}

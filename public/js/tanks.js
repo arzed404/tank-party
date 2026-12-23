@@ -72,13 +72,6 @@ const players = [];            // everyone in the room
 const byId = new Map();        // remote seat id -> player
 let tanksInRound = [];
 
-function teamColor(team) { return TEAMS[team % 2].hex; }
-function colorFor(idx, team) {
-  if (team == null) return COLORS[idx % COLORS.length].hex;
-  const pal = TEAMS[team % 2].pal;
-  return pal[idx % pal.length];
-}
-
 function makePlayer(kind, id, name, opts) {
   opts = opts || {};
   const used = new Set(players.map(p => p.colorIdx));
@@ -92,8 +85,9 @@ function makePlayer(kind, id, name, opts) {
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
     charge: 0, charging: false, cool: 0, rev: false, respawnT: 0, elev: 0, vfall: 0, ready: false,
-    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, abPrev: {},
-    boostT: 0, boostFx: 0, strikeAim: null, strikeMark: null, dragAim: false, queuedShot: null,
+    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, keyPrev: {},
+    boostT: 0, boostFx: 0, strike: false, scope: null, dragAim: false, queuedShot: null,
+    hold: false, fresh: false, outT: 0, mapT: 0,
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
     ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
@@ -169,11 +163,12 @@ function removePlayer(p) {
   players.splice(i, 1);
   if (p.id) byId.delete(p.id);
   scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide); scene.remove(p.beam);
-  scene.remove(p.loadRing); if (p.strikeMark) scene.remove(p.strikeMark);
+  scene.remove(p.loadRing);
   p.tag.remove(); stopTone(p);
   tanksInRound = tanksInRound.filter(t => t !== p);
   for (const q of players) if (q.lockOn === p) q.lockOn = null;
   dropFlagOf(p, false);
+  if (match.teams && phase === 'ready') { settleSides(); lineUp(); }
   refreshLobby();
   checkAbandoned();
 }
@@ -186,7 +181,8 @@ function resetTank(p) {
   p.tr = 0; p.turret.rotation.y = 0; p.lockOn = null;
   for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
   p.shieldT = 0; p.shieldHold = false; p.next = null; p.elev = 0; p.vfall = 0;
-  p.boostT = 0; p.strikeAim = null; p.dragAim = false; p.queuedShot = null; p.input.shot = null;
+  p.boostT = 0; p.strike = false; p.scope = null; p.dragAim = false; p.queuedShot = null; p.input.shot = null;
+  p.hold = false; p.fresh = false;
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
   p.group.visible = true; p.y = groundHeight(p.x, p.z);
   p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
@@ -337,7 +333,7 @@ function spawnShell(p, w, ang, pitch, v, big, scale) {
     splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), knock: w.knock * (big ? 1.3 : 1), big,
     x: p.x + fx * CFG.muzzleFwd, y: p.y + CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
     vx: fx * v * Math.cos(pitch), vy: v * Math.sin(pitch), vz: fz * v * Math.cos(pitch),
-    g: shellGrav(w), dud: false,
+    g: shellGrav(w), dud: false, volley: p.volley,
   };
   s.px = s.x; s.py = s.y; s.pz = s.z;
   // Stopped by a wall at the muzzle: it bursts there, and the blast is measured from the tank.
@@ -354,6 +350,7 @@ function fire(p) {
   const v = muzzleSpeed(w, charge);
   const big = p.next === 'big';
   const spread = w.spread, n = w.pellets;
+  p.volley = { hit: false };                  // however many shells, one pull of the trigger is one shot
   for (let i = 0; i < n; i++) {
     const off = n > 1 ? (i / (n - 1) - 0.5) * 2 * spread + rand(-0.02, 0.02) : 0;
     spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), big, 1);
@@ -375,7 +372,7 @@ function fire(p) {
 
 function explode(s, x, y, z, spare) {
   const owner = s.owner;
-  let hitEnemy = false;
+  let hitEnemy = false, downed = false;
   // Shotgun pellets bleed off with distance, so range still matters.
   let fall = 1;
   if (s.w.falloff) { const [a, b, min] = s.w.falloff; fall = lerp(1, min, c01((s.travel - a) / (b - a))); }
@@ -420,9 +417,12 @@ function explode(s, x, y, z, spare) {
     t.hp -= dmg;
     if (t !== owner) hitEnemy = true;
     sendTo(t, { t: 'buzz', ms: Math.round(40 + 120 * f) });
-    if (t.hp <= 0) killTank(t, owner);
+    if (t.hp <= 0) { killTank(t, owner); if (t !== owner) downed = true; }
   }
-  if (hitEnemy) owner.hits++;
+  if (hitEnemy) {
+    if (s.volley && !s.volley.hit) { s.volley.hit = true; owner.hits++; }
+    if (owner.scope) sendTo(owner, { t: 'hit', k: downed ? 1 : 0 });
+  }
   blastFx(x, y, z, s.big ? 1.6 : (s.w.splash / 4 + 0.45), s.big);
   netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +(s.big ? 1.6 : (s.w.splash / 4 + 0.45)).toFixed(2), b: s.big ? 1 : 0 });
 }
@@ -518,7 +518,7 @@ function killTank(t, killer) {
   t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
   stopTone(t);
   t.shieldT = 0; t.shieldHold = false; t.next = null; t.bubble.visible = false; t.lockOn = null;
-  t.boostT = 0; t.strikeAim = null; t.dragAim = false; t.queuedShot = null; t.loadRing.visible = false;
+  t.boostT = 0; t.strike = false; t.scope = null; t.dragAim = false; t.queuedShot = null; t.loadRing.visible = false;
   t.deaths++;
   const self = !killer || killer === t;
   const friendly = !self && match.teams && killer.team === t.team;
@@ -539,6 +539,7 @@ function killTank(t, killer) {
   netEvent({ e: 'k', i: players.indexOf(t), by: self ? -1 : players.indexOf(killer), ff: friendly ? 1 : 0 });
   dropFlagOf(t, true);
   t.streak = 0; t.multi = 0;
+  t.outT = 0; t.hold = false;
   if (match.respawn) t.respawnT = CFG.respawn;
   syncPads(true);
 }
@@ -599,16 +600,15 @@ function updateTank(p, dt, ctl, enabled) {
     if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
     if (p.boostT > 0) { p.boostT = Math.max(0, p.boostT - dt); if (!p.boostT) syncPads(true); }
     if (ctl.use) useAbility(p, ctl.use);
-    // With a strike in hand the right stick drives its target ring, and the gun
-    // waits until it has been called in.
-    const placing = !!p.strikeAim;
-    if (placing) placeStrike(p, ctl, dt);
+    if (ctl.call) callAirStrike(p, ctl.call.x, ctl.call.z);
+    if (p.scope && !w.elev) p.scope = null;
 
     // Assist lock: press to grab the target under your gun, press again to let go.
     if (ctl.lock && !p.lockPrev) { if (p.lockOn) p.lockOn = null; else acquireLock(p); }
     p.lockPrev = !!ctl.lock;
     if (p.lockOn && (!w.flat || !p.lockOn.alive || !liveTanks().includes(p.lockOn) || Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z) > 90)) p.lockOn = null;
-    if (w.elev) {
+    if (p.scope) p.elev = p.scope.pitch;
+    else if (w.elev) {
       // A locked sniper tilts itself; otherwise the barrel goes where the slider says.
       const q = p.lockOn;
       const want = q ? Math.atan2(q.y - p.y, Math.max(1, Math.hypot(q.x - p.x, q.z - p.z) - CFG.muzzleFwd)) : ctl.elev;
@@ -624,8 +624,12 @@ function updateTank(p, dt, ctl, enabled) {
     p.tr = wrap(p.tr - wrap(p.h - h0));
 
     // No magnetism on artillery either: a lobbed shot is placed exactly.
-    let want = placing ? null : p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat ? assistAngle(p, ctl.aim) : ctl.aim;
-    if (want != null) {
+    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat ? assistAngle(p, ctl.aim) : ctl.aim;
+    if (p.scope) {
+      // Through the scope the gun is held directly: exactly what the crosshair is on.
+      p.tr = wrap(p.scope.yaw - p.h);
+      p.aligned = true;
+    } else if (want != null) {
       const err = wrap(wrap(want - p.h) - p.tr);
       if (p.kind !== 'cpu' && !p.lockOn) {
         // The dial is the turret: point it and the gun is already there.
@@ -644,10 +648,7 @@ function updateTank(p, dt, ctl, enabled) {
     // Firing. Flat guns shoot the moment you press and keep going while held.
     // Artillery on a stick or a mouse is dragged into place and fires on release.
     // Bots and arrow keys fill the charge while held and fire when they let go.
-    if (placing) {
-      if (p.charging) { p.charging = false; p.charge = 0; stopTone(p); }
-      p.dragAim = false; p.queuedShot = null;
-    } else if (w.charge > 0 && ctl.lob !== undefined) dragAim(p, ctl);
+    if (w.charge > 0 && ctl.lob !== undefined) dragAim(p, ctl);
     else if (w.charge > 0) {
       if (ctl.fire && p.cool <= 0) {
         if (!p.charging) { p.charging = true; p.charge = 0; startTone(p); }
@@ -683,13 +684,6 @@ function updateTank(p, dt, ctl, enabled) {
   } else if (phase === 'play' || phase === 'outro') {
     p.smokeT -= dt; if (p.smokeT <= 0) { p.smokeT = 0.1; emit(p.x, p.y + 1.2, p.z, { count: 1, color: [0x3d3f42, 0x2c2e31, 0xff7a2b], size: 0.5, grow: 3, life: 1.8, speed: 0.5, up: 2.2, opacity: 0.7 }); }
   }
-}
-
-// The strike target: a mouse puts it where the pointer is, a stick drives it.
-function placeStrike(p, ctl, dt) {
-  if (ctl.spot) moveStrikeAim(p, ctl.spot.x, ctl.spot.z);
-  else if (ctl.push) moveStrikeAim(p, p.strikeAim.x + ctl.push.x * dt, p.strikeAim.z + ctl.push.z * dt);
-  if (ctl.call) callAirStrike(p);
 }
 
 // Artillery on a stick or a mouse. While it is held the ring is wherever it has
@@ -816,6 +810,7 @@ function poseTank(p) {
   _q2.setFromAxisAngle(UP3, p.h);
   p.group.quaternion.copy(_q1).multiply(_q2);
   p.turret.rotation.y = p.tr;
+  p.chev.visible = !p.scope;                                 // nothing on the ground gives a sniper away
   p.streaks.visible = p.alive && p.boostT > 0;
   if (p.streaks.visible) p.streaks.scale.z = 0.85 + Math.random() * 0.3;
   // Point the barrel where the shell actually goes: the hull leans with the
@@ -834,6 +829,8 @@ function updateAimGuide(p, full) {
   if (!p.alive || (phase !== 'play' && phase !== 'lobby')) {
     p.guide.count = 0; p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; return;
   }
+  // Somebody looking down their scope gives nothing away: no line, no facing dots.
+  if (p.scope) { p.guide.count = 0; p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; return; }
   const w = weaponOf(p);
   if (!full) {
     // Someone else's tank: a stub out of the barrel, just to show the facing.

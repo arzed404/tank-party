@@ -17,6 +17,14 @@ const land = {
   island: (x0, z0, x1, z1) => terrain.islands.push(rect(x0, z0, x1, z1)),
   bridge: (x0, z0, x1, z1, axis, look) => terrain.bridges.push(rect(x0, z0, x1, z1, { h: 0, axis, look })),
 };
+// Where the sides of a team game live on a map: a base for each, facing the
+// middle with its flag in front of it, and the points to fight over. `order`
+// ranks the points from easy to hard for each side, for layouts where a point
+// lies halfway between two bases; without it the nearest is the easy one.
+function sidesAt(at, points, order) {
+  const bases = at.map(([x, z]) => ({ x, z, a: Math.atan2(-x, -z) }));
+  return { bases, points, order, flags: bases.map(({ x, z, a }) => ({ x: x + Math.sin(a) * 2, z: z + Math.cos(a) * 2 })) };
+}
 // Team maps give both sides the same ground: called once with -1 and once with 1.
 const both = fn => { fn(-1); fn(1); };
 const flipped = (s, pieces) => (s < 0 ? pieces : pieces.slice().reverse());
@@ -559,13 +567,22 @@ const MAPS = [
       ], 140);
     },
     zones: {
-      bases: [{ x: -40, z: 0, a: Math.PI / 2 }, { x: 40, z: 0, a: -Math.PI / 2 }],
-      points: [
+      2: sidesAt([[-40, 0], [40, 0]], [
         { name: 'Crag', x: -22, z: 17, r: 7 },          // the west village
         { name: 'Chapel', x: 0, z: -36.5, r: 5 },       // over the stream: two bridges in
         { name: 'Cairn', x: 22, z: 17, r: 7 },          // the east village
-      ],
-      flags: [{ x: -38, z: 0 }, { x: 38, z: 0 }],
+      ]),
+      3: sidesAt([[-38, -36], [38, -36], [0, 37]], [
+        { name: 'Chapel', x: 0, z: -36.5, r: 5 },
+        { name: 'Toll', x: -18.5, z: -8.5, r: 5 },      // where the west bridge comes down
+        { name: 'Forge', x: 21, z: 1, r: 6 },
+      ], [[1, 0, 2], [0, 2, 1], [2, 1, 0]]),
+      4: sidesAt([[-38, -36], [38, -36], [-38, 36], [38, 36]], [
+        { name: 'Chapel', x: 0, z: -36.5, r: 5 },
+        { name: 'Toll', x: -18.5, z: -8.5, r: 5 },      // where the west bridge comes down
+        { name: 'Forge', x: 21, z: 1, r: 6 },
+        { name: 'Green', x: 0, z: 33, r: 5.5 },
+      ], [[1, 0, 2, 3], [0, 2, 3, 1], [3, 1, 0, 2], [2, 3, 1, 0]]),
     },
   },
   {
@@ -642,13 +659,22 @@ const MAPS = [
       scatter(90, 5, [{ geo: new THREE.DodecahedronGeometry(1, 0), mat: std(0x8f5236), at: s => ({ y: 0.3 * s, sx: s * 1.4, sy: s * 0.8, sz: s * 1.2 }) }], 150);
     },
     zones: {
-      bases: [{ x: -42, z: 0, a: Math.PI / 2 }, { x: 42, z: 0, a: -Math.PI / 2 }],
-      points: [
+      2: sidesAt([[-42, 0], [42, 0]], [
         { name: 'Drift', x: -26, z: -21, r: 7.5 },
         { name: 'Shrine', x: 0, z: 0, r: 4.5 },          // on the island: two bridges in
         { name: 'Scarp', x: 26, z: -21, r: 7.5 },
-      ],
-      flags: [{ x: -41, z: 0 }, { x: 41, z: 0 }],
+      ]),
+      3: sidesAt([[-40, 38], [40, 38], [0, -36]], [
+        { name: 'Palms', x: -21, z: 0, r: 5.5 },
+        { name: 'Temple', x: 0, z: 32.5, r: 5 },         // up on the temple floor
+        { name: 'Wells', x: 21, z: 0, r: 5.5 },
+      ], [[0, 1, 2], [1, 2, 0], [2, 0, 1]]),
+      4: sidesAt([[-38, -40], [38, -40], [-40, 38], [40, 38]], [
+        { name: 'Palms', x: -21, z: 0, r: 5.5 },
+        { name: 'Temple', x: 0, z: 32.5, r: 5 },
+        { name: 'Wells', x: 21, z: 0, r: 5.5 },
+        { name: 'Arches', x: 0, z: -36, r: 5.5 },        // under the aqueduct
+      ], [[0, 3, 1, 2], [3, 2, 0, 1], [1, 0, 2, 3], [2, 1, 3, 0]]),
     },
   },
   {
@@ -709,23 +735,31 @@ const MAPS = [
       scatter(90, 8, [{ geo: new THREE.BoxGeometry(6.1, 2.5, 2.4), mat: std(0xffffff, { roughness: 0.7 }), per: 2, colors: outside, shadow: true, at: (s, j) => ({ y: 1.25 + j * 2.6, sx: 1, sy: 1, sz: 1 }) }], 130);
     },
     zones: {
-      bases: [{ x: 0, z: -38, a: 0 }, { x: 0, z: 38, a: Math.PI }],
-      points: [
+      2: sidesAt([[0, -38], [0, 38]], [
         { name: 'Wharf', x: -20, z: -22, r: 4.8 },       // inside the north warehouse
         { name: 'Lock', x: 0, z: 0, r: 4.5 },            // on the drawbridge itself
         { name: 'Slip', x: -20, z: 22, r: 4.8 },         // inside the south warehouse
-      ],
-      flags: [{ x: 0, z: -36 }, { x: 0, z: 36 }],
+      ]),
+      3: sidesAt([[-36, -38], [25, -38], [0, 38]], [
+        { name: 'Wharf', x: -20, z: -22, r: 4.8 },
+        { name: 'Quay', x: 19, z: -14, r: 4.5 },         // up on the north quay
+        { name: 'Slip', x: -20, z: 22, r: 4.8 },
+      ], [[0, 2, 1], [1, 0, 2], [2, 0, 1]]),
+      4: sidesAt([[-36, -38], [24, -38], [-36, 38], [24, 38]], [
+        { name: 'Wharf', x: -20, z: -22, r: 4.8 },
+        { name: 'North Quay', x: 19, z: -14, r: 4.5 },
+        { name: 'Slip', x: -20, z: 22, r: 4.8 },
+        { name: 'South Quay', x: 19, z: 14, r: 4.5 },
+      ], [[0, 2, 1, 3], [1, 0, 2, 3], [2, 0, 3, 1], [3, 2, 0, 1]]),
     },
   },
 ];
 const _snow = new THREE.Color(0xc4ced4), _crag = new THREE.Color(0x8b8a80), _rust = new THREE.Color(0x8a5630);
 const MIX = { key: 'mix', name: 'Mix', blurb: 'A different arena every round', card: ['#9db2bc', '#c99d6b', '#6a9c52'] };
 const mapByKey = k => MAPS.find(m => m.key === k);
-// Which arenas can host a given mode: the team modes need bases, zones and flags.
+// Which arenas can host a given mode: the team modes need room for bases.
 function mapsFor(modeKey) {
-  const m = MODES[modeKey];
-  return MAPS.filter(map => !m.needs || (map.zones && map.zones.bases && map.zones.points && map.zones.flags));
+  return MAPS.filter(map => !MODES[modeKey].needs || map.zones);
 }
 
 function applyTheme(m) {
@@ -748,12 +782,12 @@ function ffaSpawn(slot) {
   const [x, z] = MAP.spawns[slot % MAP.spawns.length];
   return { x, z, h: Math.atan2(-x, -z) };
 }
-// Team spawn: fanned out in front of the base, facing out of it.
+// The bases, capture points and flags for this many sides.
+const teamLayout = n => MAP.zones[n || match.teamCount] || MAP.zones[2];
+// Team spawn: the places nav.js worked out around the base, facing the fight.
 function teamSpawn(team, i) {
-  const b = MAP.zones.bases[team % 2];
-  const off = [[0, 0], [-4.5, 3], [4.5, 3], [-4.5, -3], [4.5, -3], [0, 6], [-8, 0], [8, 0]][i % 8];
-  const s = Math.sin(b.a), c = Math.cos(b.a);
-  return { x: b.x + off[0] * c - off[1] * s, z: b.z + off[0] * s + off[1] * c, h: b.a };
+  const spots = (NAV.spawns[match.teamCount] || [])[team];
+  return spots ? spots[i % spots.length] : fanSpot(teamLayout().bases[team], i);
 }
 
 function loadMap(key) {
@@ -778,9 +812,10 @@ function loadMap(key) {
   // Safety net: a loose rock never sits on a spawn, a capture point or a flag.
   const spots = [];
   for (let k = 0; k < def.spawns.length; k++) spots.push(ffaSpawn(k));
-  if (def.zones) {
-    for (let t = 0; t < 2; t++) for (let i = 0; i < 8; i++) spots.push(teamSpawn(t, i));
-    spots.push(...def.zones.points, ...def.zones.flags);
+  for (const n in def.zones || {}) {
+    const lay = def.zones[n];
+    for (const b of lay.bases) for (let i = 0; i < FAN.length; i++) spots.push(fanSpot(b, i));
+    spots.push(...lay.points, ...lay.flags);
   }
   for (let i = obstacles.length - 1; i >= 0; i--) {
     const o = obstacles[i];
@@ -789,6 +824,6 @@ function loadMap(key) {
   }
   indexObstacles();
   bakeMap();
-  if (typeof buildNav === 'function') buildNav();
+  if (ROLE === 'host') { buildNav(); buildSpots(); }
   buildObjectives();
 }

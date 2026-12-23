@@ -4,17 +4,21 @@
 
 A multiplayer tank battle you play with phones. Up to **8 players**: open the game on a big screen, everyone scans the QR code, and their phones become the controllers. Friends who are not in the room can open the same game on **their own screen** and play along from anywhere.
 
-Four modes, four guns, seven arenas full of roofless ruins, bridges and sniper nooks. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
+Four modes, two to four teams, four guns, and seven arenas full of roofless ruins, bridges and sniper nooks. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
 
-![Domination on Highland Pass](docs/screenshots/gameplay.jpg)
+![Four teams in Domination on Highland Pass, with an air strike coming in](docs/screenshots/gameplay.jpg)
 
 | Lobby: scan to join | Pick the battlefield |
 |---|---|
-| ![Lobby with QR code and room code](docs/screenshots/lobby.jpg) | ![Session setup: mode, map and length](docs/screenshots/setup.jpg) |
+| ![Lobby with QR code and room code](docs/screenshots/lobby.jpg) | ![Session setup: mode, number of teams, map and length](docs/screenshots/setup.jpg) |
 
-| Before every round | In the fight, with a sniper |
+| Pick a side and a gun | In the fight, with a sniper |
 |---|---|
-| ![Phone: pick a gun and press Start](docs/screenshots/phone-ready.jpg) | ![Phone: drive stick, repair, aim dial and the sniper's tilt slider](docs/screenshots/phone-controller.jpg) |
+| ![Phone: pick a side, pick a gun and press Start](docs/screenshots/phone-ready.jpg) | ![Phone: drive stick, Repair, Call, the aim dial, and the sniper's Scope button and tilt slider](docs/screenshots/phone-controller.jpg) |
+
+| Down the sniper's scope | Placing an air strike |
+|---|---|
+| ![Phone: an enemy tank in the crosshair, turning stick on the left, Fire on the right](docs/screenshots/phone-scope.jpg) | ![Phone: a live map with every enemy on it, the mark, and the Drop button](docs/screenshots/phone-strike.jpg) |
 
 ![End-of-session ranking](docs/screenshots/results.jpg)
 
@@ -57,9 +61,11 @@ Anyone can open the game on their own laptop or TV and join the same match:
 3. Their screen starts watching the match live. Press **Play on this screen** and they get a tank of their own.
 4. Their phone can pair to *their* screen by scanning the QR code shown there, or they can play on the keyboard.
 
-Guest screens get a 20 Hz stream of the match and smooth it out locally, so the game looks live rather than like a video call. They see the same arena, the same tanks and the same scoreboard, framed on their own tank.
+Guest screens get a 20 Hz stream of the match and smooth it out locally, so the game looks live rather than like a video call. They see the same arena, the same tanks, the same score and clock, and the same table at the end.
 
 **Leaving.** Close the tab and your seat is released within a couple of seconds — no ghost tanks. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. A phone that only sleeps or switches apps keeps its seat and picks the link back up when you return to it. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
+
+**Everyone needs the same version of the game.** A phone or a second screen whose page was opened before the last update is not let in. It says so, and offers a button that opens the current version in a fresh page with the player's name kept. If it is the big screen that is behind, it says that instead: reload the big screen and join again.
 
 **If a phone will not connect**, tap **Connection details** on its join screen. It reports which transport the phone chose, whether the WebRTC library loaded, what the last error was, and — the useful part — which kinds of ICE candidate the phone's network actually produces. `host` alone means STUN and the relays are both unreachable from that network; `host + srflx` means STUN works but no relay answered; `host + srflx + relay` means the network is fine and the fault is elsewhere. Those three need different fixes, so it is worth the ten seconds.
 
@@ -70,35 +76,47 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 | Mode | How it works | Length |
 |---|---|---|
 | **Last Tank Standing** | Free-for-all rounds, one life each. Last tank alive takes the round. | 3 / 5 / 7 / 10 rounds |
-| **Team Deathmatch** | Crimson against Azure, endless respawns, first team to the kill target. | 15 / 25 / 40 kills |
-| **Domination** | Three capture points. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
-| **Capture the Flag** | Drive their flag back to your stand. Yours has to be home for it to count. | 3 / 5 / 7 captures |
+| **Team Deathmatch** | Two to four teams, endless respawns, first team to the kill target. | 15 / 25 / 40 kills |
+| **Domination** | Two to four teams and three capture points, or four with four teams. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
+| **Capture the Flag** | Two to four teams, a flag each. Drive an enemy flag back to your stand. Yours has to be home for it to count. | 3 / 5 / 7 captures |
+
+### Teams, and picking your side
+
+The main screen chooses how many teams there are: **2, 3 or 4** (Crimson, Azure, Jade and Amber). There have to be at least as many tanks as teams, so add CPU tanks if you are short.
+
+**Everybody picks their own side.** The buttons appear on the phones as soon as a team mode is chosen on the main screen, and again next to the guns before the match starts. You can change your mind until it does, even after pressing Start. The number on each button is how many tanks that side has. **Any** leaves it to the game, and CPU tanks fill up whichever sides are short. If everybody has ended up on one side, the match waits and says so.
 
 ### Every round waits for everyone
 
 Before each round, each phone shows the four guns and a **Start** button, and the round begins once every player has pressed it. That goes for the winner, the runner-up and whoever went out first alike. CPU tanks need no press, a keyboard player presses fire, a guest screen has its own Start button, and the main screen has **Start now** for when somebody has wandered off. The team modes, where you respawn, ask once at the start of the match.
 
-The team modes use the three big arenas. Teams are balanced automatically, but you can pick a side on your phone in the lobby.
+The team modes use the three big arenas. Each has its own bases, flags and capture points for two, three and four teams.
 
-**The mode, the arena and the length are chosen on the main screen only** — press **Start session** there. A phone never sets them; it picks a gun and a side, and it can do that at any time in the lobby, including while the main screen is still deciding.
+### Destroyed? Change your gun and go again
+
+In the team modes a destroyed tank goes back in by itself after **3 seconds**, counting down on the phone's **Spawn** button. Press Spawn to go sooner. Pick a different gun and the clock stops, so you can take your time: you go back in when you press Spawn. Somebody who joins in the middle of a match gets the same screen with a choice of side, and 12 seconds to make it.
+
+In Last Tank Standing you are out until the next round, and can change your gun while you wait.
+
+**The mode, the number of teams, the arena and the length are chosen on the main screen only** — press **Start session** there. A phone never sets them; it picks a gun and a side.
 
 ### Domination: not all points are equal
 
-The three points are spread into a wide triangle, not a line, and **how hard a point is depends on which side you are on**. Each one is ranked by distance from your own base:
+The points are spread wide, never in a line, and **how hard a point is depends on which side you are on**. Each one is ranked by how far it is from your own base:
 
 | | Capture time (one tank) | Points per second |
 |---|---|---|
 | The point near your base | ~2.4 s | ×1 |
-| The middle point | ~4.5 s | ×1.5 |
-| The point in their back yard | ~7.1 s | ×2 |
+| The next one | ~4.5 s | ×1.5 |
+| The far ones, in somebody else's back yard | ~7.1 s | ×2 |
 
-So your first point falls quickly, the middle one is a fight, and taking theirs is a siege — but it pays double for as long as you can sit on it. Extra tanks in the circle speed a capture up; an enemy in the circle stops it dead.
+So your first point falls quickly, the second is a fight, and taking theirs is a siege — but it pays double for as long as you can sit on it. Extra tanks in the circle speed a capture up; an enemy in the circle stops it dead.
 
 **The circle is the timer.** Drive in and it starts filling round with your colour, a slice at a time, and the point only flips when the circle is complete — so you can see exactly how much longer you have to stay. Taking one off the enemy is two stages: their claim drains away first, then yours builds. Leave early and what you banked bleeds back out. The HUD chip counts the same thing in per cent, and shows the multiplier the holder is earning once it lands; the streamer on the point's pole grows longer the more it pays.
 
 ## Guns
 
-The gun is the only thing you choose. Pick it on the phone in the lobby, before each round, or while you wait to respawn; a small 3D preview replays the one you have selected so you can see what it does before you commit.
+The gun is the only thing you choose. Pick it on the phone in the lobby, before each round, or while you are out; a small 3D preview replays the one you have selected so you can see what it does before you commit.
 
 For three of the four the **solid line on screen is exactly where the shot goes**, including the way the cannon and the shotgun sink into the ground at the end of their reach. What separates them is how far that line goes and how hard it lands:
 
@@ -106,14 +124,22 @@ For three of the four the **solid line on screen is exactly where the shot goes*
 |---|---|---|---|---|
 | **Cannon** | ~22 m, flat then falls | 25% direct, splash to 3.4 m | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
 | **Shotgun** | ~12 m, flat then falls | 80% point blank, fading with range, splash to 2.8 m | Seven pellets in a cone. You have to be right on top of them. | 1.5 s |
-| **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. You tilt the barrel up or down. | 2.0 s |
+| **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit. You tilt the barrel up or down, or look through its scope. | 2.0 s |
 | **Artillery** | Lobbed, 9 to 45 m | 50% direct, big splash | Drag the circle to where you want it and let go. Clears cover. | 1.25 s |
 
 The shotgun is the only one whose damage changes with distance: every pellet lands out to 4 m, and by 12 m each one is worth a quarter of that.
 
 Nothing goes through cover: a shell stops at the first wall, rock or container in its path, or at the edge of the arena, and a blast does not reach through a wall either. Artillery is the answer to that — it is the only gun that arcs over.
 
-**Shooting up and down.** The sniper has a **tilt slider** beside the aim dial (±15°; R / F or the mouse wheel on a keyboard), so a shot from the floor can reach a tank on a deck, and the other way round. It goes back to level at the start of each round. The cannon and the shotgun sort it out themselves: point at an enemy standing higher or lower than you, within their reach, and the barrel lifts or dips to meet them.
+**Shooting up and down.** The sniper has a **tilt slider** beside the aim dial (±15°; R / F or the mouse wheel on a keyboard), so a shot from the floor can reach a tank on a deck, and the other way round. It goes back to level at the start of each round. For anything harder, use the scope. The cannon and the shotgun sort it out themselves: point at an enemy standing higher or lower than you, within their reach, and the barrel lifts or dips to meet them.
+
+**The sniper's scope.** Tap **Scope**, in the corner of the aim side, and the phone becomes the gun's sight: the battlefield as seen down the barrel, with the shell going exactly where the crosshair is.
+
+- The **left stick** turns the turret and tilts the barrel, gently at first and faster the further you push. It goes steeper than the slider, 32° down and 26° up, so you can shoot off the edge of a deck at a tank right below. The tank itself stands still.
+- **FIRE** is on the right. The ring around it fills as the gun reloads.
+- **Exit scope**, at the top right, brings the normal controls back. Being destroyed does too.
+- With somebody in the crosshair it shows their name and how far away they are.
+- While you are looking through it, your aim line and the arrow under your tank are **gone from every big screen**, so nobody can see the shot coming.
 
 The cannon and the shotgun have weight. Each one runs **straight** for the first stretch of its flight — 5.6 m for the cannon, 3.1 m for the shotgun — and only then starts to sink, gently at first and steeper as it goes, so it is on the dirt exactly as its range runs out. The straight run is the point: at close quarters the shell cannot sail over a tank parked in front of you. Only the sniper flies truly straight all the way.
 
@@ -135,7 +161,7 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 
 ## The camera
 
-One shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot. An artillery circle or an air strike target is always in the picture, even when every tank is bunched somewhere else.
+One shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot. An artillery circle is always in the picture too, even when every tank is bunched somewhere else.
 
 ## Walls, ramps and bridges
 
@@ -155,11 +181,11 @@ Broken walls are the sniper's friend. The tall stretches stop everything; the lo
 | **Harbour Works** *(big)* | A canal with a drawbridge and a footbridge, quays, warehouses and cranes |
 | **Mix** | A different arena every round |
 
-The free-for-all arenas are lopsided on purpose, with spawns in opposite pairs. The three team arenas give both sides the same ground, dressed differently.
+The free-for-all arenas are lopsided on purpose, with spawns in opposite pairs. The three team arenas give two teams the same ground, dressed differently; with three or four, each corner has its own ground to work with.
 
 ## Keeping a match interesting
 
-- **Supply drops.** Every ~13 s a crate parachutes into the open, painted with what is inside so you can decide from across the map whether the detour is worth it. It is the only way to get a shield, a speed boost or an attack power-up. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
+- **Supply drops.** Every ~7 s **two crates** parachute in, up to six at a time, painted with what is inside so you can decide from across the map whether the detour is worth it. They come down on open ground, on decks and inside the ruins, never half in a wall and never where a tank cannot drive. It is the only way to get a shield, a speed boost or an attack power-up. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
 - **Streaks and multi-kills.** Two kills in four seconds is a Double Kill; the feed calls out runs of three, five, seven and ten, and tells everyone who ended them.
 - **Match point.** When a side is one good push from winning, everybody's phone buzzes.
 - **The last 30 seconds.** The clock turns red and pulses.
@@ -176,42 +202,44 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 | **Shield** | cyan | A bubble that blocks all damage and softens knockback, up the moment you grab it. No clock on it: it holds until something lands, a direct hit or a blast at the rim alike, and that one hit is what takes it. Breaking it leaves a moment's grace, so a single shotgun volley costs you the shield rather than the shield and the tank behind it. A teammate's blast does not waste it |
 | **Triple Shot** | orange | Your next shot fires 3 shells |
 | **Heavy Shell** | red | Your next shot has a much bigger blast and more damage |
-| **Air Strike** | purple | A target circle appears in the middle of the map. Place it, then press **Call** |
+| **Air Strike** | purple | Yours to keep until you use it. **Call** turns your phone into a live map: mark a spot, press **Drop** |
 | **Speed Boost** | lime | Twice as fast for 5 seconds |
 
 The phone shows what you are holding next to the Repair button. CPU tanks go for crates too, and more eagerly when they are hurt.
 
 ### The air strike
 
-Picking up the crate puts a target circle in the **middle of the map**, and the camera pulls back if it has to so that you can see it. The **right stick moves the circle**: push gently to creep, push far to cross the map. It stays where you leave it. When it is where you want it, press **Call**, the button under Repair.
+You hold on to it and play on as normal, gun and all. When you want it, press **Call**, the button under Repair. The aim side of your controller turns into a **live map** of the arena with every enemy on it, moving as they move. The drive stick stays where it was, so you do not have to stop.
 
-Two jets then cross the map one behind the other and each drops **one heavy shell** on the target, about 1.5 and 2 seconds after the call. A red marker shows everyone where, so move. Each shell takes 55% on a direct hit, so a tank that stays in the middle does not survive both.
+Tap or drag to put the mark down, then press **Drop**. **Back** closes the map and keeps the strike for later.
 
-While you are holding a strike the right stick belongs to the target, so your own gun is holstered until you call it in. You can still drive.
+Two jets then cross the map one behind the other and each drops **one heavy shell** on the mark, about 1.5 and 2 seconds after the call. The big screen shows the jets and the explosions but **never the mark**, so nobody knows where it is coming down. Each shell takes 25% on a clean hit: a tank caught by both loses **half its health**.
 
 ## Controls
 
 **Phone**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
-- **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, and hold it out there to keep firing. With artillery, drag to place the circle and let go to fire. While you hold an air strike, it moves the target.
-- **Start:** before every round, along with your choice of gun.
+- **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, and hold it out there to keep firing. With artillery, drag to place the circle and let go to fire.
+- **Start:** before every round, along with your choice of gun and, in a team game, your side.
+- **Spawn:** after being destroyed in a team game. It counts down 3 seconds by itself, unless you touch the guns.
 - **Tilt slider** (sniper only): beside the dial. Up and down, ±15°; it settles on level near the middle.
+- **Scope** (sniper only): turns the phone into the gun's sight, with the left stick to aim, Fire on the right and the way out at the top right.
 - **Repair:** the self-heal, when it has filled up.
-- **Call:** under Repair. Lights up while you are holding an air strike.
+- **Call:** under Repair. Lights up while you are holding an air strike, and opens its map.
 - **Lock:** assist lock on and off. Not shown for artillery.
-- **Gun and side** in the lobby overlay. Nothing else: the session's mode, arena and length belong to the main screen.
+- Nothing else: the session's mode, number of teams, arena and length belong to the main screen.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
 **Keyboard** (testing, or extra players on the screen)
-- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun, R / F or the mouse wheel to tilt the sniper. With artillery, hold the button to place the circle under the pointer and release to fire. With an air strike, the pointer moves the target and click or E calls it.
-- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair, `'` / `;` to tilt the sniper. With an air strike, hold right Shift and use the arrows to move the target, then Enter to call it.
-- Press fire to say you are ready for the next round.
+- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun, R / F or the mouse wheel to tilt the sniper. With artillery, hold the button to place the circle under the pointer and release to fire. E sends an air strike to the spot under the pointer.
+- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair, `'` / `;` to tilt the sniper. L sends an air strike to the enemy your gun is closest to pointing at.
+- Before a match, left and right pick your side. Press fire to say you are ready, and to go back in after being destroyed.
 
 **CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank.
 
 ## When a session ends
 
-The screen shows the full table: rank, kills, deaths, captures or zones, best streak and accuracy. **Every phone shows its own result too** — your rank, your kills and deaths, the team score and the whole board — with a button back to the room-code screen, ready for the next game.
+The screen shows the full table: rank, kills, deaths, captures or zones, best streak and accuracy (how many of your shots hit somebody). **Every phone shows its own result too** — your rank, your kills and deaths, the team score and the whole board — with a button back to the room-code screen, ready for the next game. Guest screens show the same table as the main one.
 
 <img src="docs/screenshots/phone-results.jpg" alt="The phone's own end-of-session card" width="300">
 
@@ -224,14 +252,18 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/core.js` | Constants shared by screen and phone: guns, modes, teams, power-ups |
 | `public/js/world.js` | Renderer, lights, camera, the height field and map building blocks |
 | `public/js/maps.js` | The seven arenas, their terrain and their objectives |
+| `public/js/nav.js` | Where a tank can drive: bot routes, team spawns and the places crates may land |
 | `public/js/fx.js` | Particles, scorch marks, screen shake and all the sound |
 | `public/js/tanks.js` | Tank models, driving over terrain, ballistics, aim guide, damage |
-| `public/js/airstrike.js` | The air strike: target circle, jets, shells and impacts |
+| `public/js/airstrike.js` | The air strike: calling it in, jets, shells and impacts |
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
 | `public/js/ui.js` | HUD, lobby, setup dialog and results |
 | `public/js/net.js` | Hosting: rooms, phones, guest screens, state sync |
 | `public/js/view.js` | The guest-screen side: joining, streaming, interpolation |
+| `public/js/scope.js` | The picture inside the sniper's scope, drawn on the phone from the same stream |
+| `public/js/pad-scope.js` | The scope's controls on the phone |
+| `public/js/pad-map.js` | The air strike map on the phone |
 | `public/js/main.js` | Input, camera framing and the frame loop |
 | `public/vendor/` | Three.js r128, qrcode-generator and PeerJS 1.5.4, stored locally |
 | `server.js` | Local mode only: static server and WebSocket relay (Node built-ins only) |
@@ -241,7 +273,8 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, the sniper's tilt range, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, the speed boost in `BOOST`, the air strike's damage in `STRIKE` (its jets and timing at the top of `airstrike.js`), drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
-- Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, its spawn points, and `zones` for the team modes. The same lists drive the meshes and the driving rules, so what you see is what stops you.
+- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, the sniper's tilt range with and without the scope, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, the speed boost in `BOOST`, the air strike's damage in `STRIKE` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, its spawn points, and `zones` for the team modes: a set of bases and capture points for each number of teams. The same lists drive the meshes and the driving rules, so what you see is what stops you.
+- **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

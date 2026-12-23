@@ -3,15 +3,26 @@
 
 const match = {
   mode: 'lastman', mapKey: 'quarry', rounds: 5, target: 0, time: 0,
-  teams: false, respawn: false,
+  teams: false, teamCount: 2, respawn: false,
 };
 let phase = 'lobby', phaseT = 0, round = 0, endDelay = -1, clock = 0, outroMsg = '';
-const score = [0, 0];
+const score = Array(MAX_TEAMS).fill(0);
 let zones = [], flagState = [], objGroup = null;
 let abandonT = -1;
 
 function setPhase(ph, t = 0) { phase = ph; phaseT = t; syncPads(true); netWorld(); }
 function modeDef() { return MODES[match.mode] || MODES.lastman; }
+// How a team game stands: every side's score, the best of them, and the one
+// side holding it (-1 while it is shared).
+function standing() {
+  const s = score.slice(0, match.teamCount).map(Math.floor), top = Math.max(...s);
+  return { s, top, win: s.filter(v => v === top).length > 1 ? -1 : s.indexOf(top) };
+}
+// "25 - 12" between two sides; with more of them each number needs its name.
+function scoreLine() {
+  const { s } = standing();
+  return s.length === 2 ? s.join(' - ') : s.map((v, t) => `${TEAMS[t].name} ${v}`).join(' · ');
+}
 
 // ---------------- Objectives ----------------
 function buildObjectives() {
@@ -19,7 +30,7 @@ function buildObjectives() {
   objGroup = new THREE.Group(); scene.add(objGroup);
   zones = []; flagState = [];
   if (!MAP.zones) return;
-  const z = MAP.zones;
+  const z = teamLayout();
   if (modeDef().needs === 'zones') {
     for (const def of z.points) {
       const y = groundHeight(def.x, def.z);
@@ -33,14 +44,14 @@ function buildObjectives() {
       pole.position.set(def.x, y + 3, def.z); pole.castShadow = true; objGroup.add(pole);
       const banner = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.1), new THREE.MeshBasicMaterial({ color: 0xcfd6db }));
       banner.position.set(def.x + 1.2, y + 5, def.z); objGroup.add(banner);
-      const z0 = { ...def, y, owner: -1, cap: 0, capTeam: -1, contest: false, effort: [1, 1], worth: [1, 1], tier: [0, 0], ring, fill, banner };
+      const z0 = { ...def, y, owner: -1, cap: 0, capTeam: -1, contest: false, effort: [], worth: [], tier: [], ring, fill, banner };
       zones.push(z0); paintZone(z0, 0);
     }
-    rankZones(z.bases);
+    rankZones(z);
   }
   if (modeDef().needs === 'flags') {
-    for (let t = 0; t < 2; t++) {
-      const def = z.flags[t], y = groundHeight(def.x, def.z);
+    z.flags.forEach((def, t) => {
+      const y = groundHeight(def.x, def.z);
       const stand = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 1.8, 0.4, 16), std(0x55595e));
       stand.position.set(def.x, y + 0.2, def.z); stand.receiveShadow = true; objGroup.add(stand);
       const grp = new THREE.Group();
@@ -50,24 +61,24 @@ function buildObjectives() {
       cloth.position.set(1, 3.2, 0); grp.add(cloth);
       objGroup.add(grp);
       flagState.push({ team: t, home: { x: def.x, z: def.z, y }, x: def.x, z: def.z, y, state: 'home', carrier: null, timer: 0, grp, cloth });
-    }
+    });
   }
 }
 
-// Rank every zone by its distance to each base. Closest to you is tier 0 (quick
-// to take, ordinary value), furthest is the last tier (slow, but worth double).
-function rankZones(bases) {
-  if (!bases) return;
-  for (let t = 0; t < 2; t++) {
-    zones.map((z, i) => [i, Math.hypot(z.x - bases[t].x, z.z - bases[t].z)])
-      .sort((m, n) => m[1] - n[1])
-      .forEach(([i], rank) => {
-        const tier = Math.min(rank, ZONE_EFFORT.length - 1);
-        zones[i].tier[t] = tier;
-        zones[i].effort[t] = ZONE_EFFORT[tier];
-        zones[i].worth[t] = ZONE_WORTH[tier];
-      });
-  }
+// How hard a point is depends on whose side you are on. The easy one is tier 0
+// (quick to take, ordinary value), and the far ones are the last tier (slow,
+// but worth double). Nearest is easiest unless the layout says otherwise.
+function rankZones(layout) {
+  layout.bases.forEach((b, t) => {
+    const far = i => Math.hypot(zones[i].x - b.x, zones[i].z - b.z);
+    const order = layout.order ? layout.order[t] : zones.map((z, i) => i).sort((m, n) => far(m) - far(n));
+    order.forEach((i, rank) => {
+      const tier = Math.min(rank, ZONE_EFFORT.length - 1);
+      zones[i].tier[t] = tier;
+      zones[i].effort[t] = ZONE_EFFORT[tier];
+      zones[i].worth[t] = ZONE_WORTH[tier];
+    });
+  });
 }
 
 function dropFlagOf(p, visible) {
@@ -101,19 +112,20 @@ function updateObjectives(dt) {
   const live = tanksInRound.filter(t => t.alive);
   // --- Domination ---
   for (const z of zones) {
-    let a = 0, b = 0;
-    for (const t of live) if (Math.hypot(t.x - z.x, t.z - z.z) < z.r && Math.abs(t.y - z.y) < 6) (t.team === 0 ? a++ : b++);
-    z.contest = a > 0 && b > 0;
-    const lead = a > b ? 0 : b > a ? 1 : -1;
-    // Nobody pushing, or both sides even: the half-finished capture bleeds away
-    // again, so progress on the ring always means someone is standing there now.
+    const here = TEAMS.map((_, t) => [0, t]);
+    for (const t of live) if (Math.hypot(t.x - z.x, t.z - z.z) < z.r && Math.abs(t.y - z.y) < 6) here[t.team][0]++;
+    const [most, next] = here.sort((a, b) => b[0] - a[0]);
+    z.contest = next[0] > 0;
+    const lead = most[0] > next[0] ? most[1] : -1;
+    // Nobody pushing, or the best two sides even: the half-finished capture bleeds
+    // away again, so progress on the ring always means someone is standing there now.
     if (lead < 0 && z.cap > 0 && z.owner !== z.capTeam) {
       z.cap = Math.max(0, z.cap - dt * 0.3);
       if (z.cap === 0) z.capTeam = -1;
     }
     if (lead >= 0) {
       // Extra tanks speed a capture up; distance from your own base slows it down.
-      const rate = (0.42 + 0.13 * Math.min(3, Math.abs(a - b) - 1)) * dt / z.effort[lead];
+      const rate = (0.42 + 0.13 * Math.min(3, most[0] - next[0] - 1)) * dt / z.effort[lead];
       if (z.capTeam !== lead && z.cap > 0) { z.cap = Math.max(0, z.cap - rate * 1.4); if (z.cap === 0) z.capTeam = lead; }
       else { z.capTeam = lead; z.cap = Math.min(1, z.cap + rate); }
       if (z.cap >= 1 && z.owner !== lead) {
@@ -134,6 +146,13 @@ function updateObjectives(dt) {
   }
   // --- Capture the flag ---
   for (const f of flagState) {
+    // A side with nobody left on it has no flag to steal.
+    if (!tanksInRound.some(t => t.team === f.team)) {
+      if (f.carrier) f.carrier.carrying = null;
+      returnFlag(f); f.state = 'off';
+    } else if (f.state === 'off') f.state = 'home';
+    f.grp.visible = f.state !== 'off';
+    if (!f.grp.visible) continue;
     if (f.state === 'carried' && f.carrier) {
       const c = f.carrier;
       f.x = c.x; f.z = c.z; f.y = c.y + 1.9;
@@ -164,53 +183,61 @@ function updateObjectives(dt) {
         syncPads(true);
       }
     }
-    f.grp.position.set(f.x, f.state === 'carried' ? f.y : f.y, f.z);
+    f.grp.position.set(f.x, f.y, f.z);
     f.grp.rotation.y = f.state === 'carried' ? clock * 2 : Math.sin(clock * 0.7) * 0.3;
     f.grp.scale.setScalar(f.state === 'carried' ? 0.7 : 1);
   }
 }
 
 // ---------------- Supply drops ----------------
-// Every so often a crate parachutes into the arena. Drive over it and one of your
-// power-ups comes straight off cooldown, plus a little patch-up. It gives everyone
-// a reason to leave cover and meet in the open.
-let crates = [], dropT = 0, dropN = 0;
+// Every few seconds a pair of crates parachutes into the arena. Drive over one
+// and you get what is painted on it, plus a little patch-up. It gives everyone a
+// reason to leave cover and meet in the open.
+let crates = [], dropT = 0;
 
 function resetDrops() {
   for (const c of crates) { scene.remove(c.grp); c.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   clearPopups();
-  crates = []; dropT = DROP.first; dropN = 0;
+  crates = []; dropT = DROP.first;
 }
 transientClears.push(() => resetDrops());
 
-// A spot a tank can actually drive to: not in the water, not inside a wall.
+// Any of the places nav.js found clear, away from the bases, the objectives and
+// the crates already out. A good share of them come down on the raised decks.
 function dropSpot() {
-  const bases = MAP.zones && MAP.zones.bases;
-  for (let tries = 0; tries < 60; tries++) {
-    const r = ARENA * (0.15 + Math.random() * 0.6), a = Math.random() * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r;
-    if (bases && bases.some(b => Math.hypot(x - b.x, z - b.z) < 14)) continue;     // never right on top of a spawn
-    const y = groundHeight(x, z);
-    if (y < CFG.floor || wallPush(x, z, y) || voidPush(x, z)) continue;
-    if (obstacles.some(o => o.top > y + 0.3 && o.base < y + 2 && insideObstacle(o, x, z, 1.4))) continue;
-    return { x, y, z };
-  }
-  return { x: 0, y: Math.max(0, groundHeight(0, 0)), z: 0 };
+  const keep = crates.map(c => [c.x, c.z, 10]);
+  if (match.teams) for (const b of teamLayout().bases) keep.push([b.x, b.z, 14]);
+  for (const z of zones) keep.push([z.x, z.z, 3]);
+  for (const f of flagState) keep.push([f.home.x, f.home.z, 5]);
+  let free = NAV.drops.filter(s => keep.every(([x, z, d]) => Math.hypot(s.x - x, s.z - z) >= d));
+  const up = free.filter(s => s.y > 1);
+  if (up.length && Math.random() < 0.35) free = up;
+  return free[(Math.random() * free.length) | 0];
 }
 
-function spawnDrop() {
-  const { x, y, z } = dropSpot();
-  const pick = PICKUPS[(Math.random() * PICKUPS.length) | 0];
-  const { grp, box, chute, halo, beam, icon } = makeCrate(pick.key);
-  grp.position.set(x, y + DROP.high, z);
-  scene.add(grp);
-  crates.push({ x, z, y, h: y + DROP.high, landed: false, kind: pick.key, grp, chute, halo, box, beam, icon });
-  feedText(`${pick.name} drop inbound`, pick.css);
+function spawnDrops() {
+  const first = (Math.random() * PICKUPS.length) | 0, step = 1 + ((Math.random() * (PICKUPS.length - 1)) | 0);
+  const sent = [];
+  for (let i = 0; i < DROP.count && crates.length < DROP.max; i++) {
+    const at = dropSpot(); if (!at) break;
+    const def = PICKUPS[(first + i * step) % PICKUPS.length];      // never two of the same thing at once
+    const { grp, box, chute, halo, beam, icon } = makeCrate(def.key);
+    grp.position.set(at.x, at.y + DROP.high, at.z);
+    scene.add(grp);
+    crates.push({ x: at.x, z: at.z, y: at.y, h: at.y + DROP.high, landed: false, kind: def.key, grp, chute, halo, box, beam, icon });
+    sent.push(def);
+  }
+  if (!sent.length) return;
+  dropNews(sent);
+  netEvent({ e: 'd', k: sent.map(d => PICKUP_KEYS.indexOf(d.key)) });
+}
+function dropNews(defs) {
+  feedText(`${defs.map(d => d.name).join(' + ')} inbound`, defs[0].css);
   sfxTone(0.5, 760, 540, 0.1, 'sine');
-  netEvent({ e: 'd', k: PICKUP_KEYS.indexOf(pick.key) });
 }
 
 // What a crate does when you drive over it. Shield and speed start right away;
-// a gun pickup arms your next shot; an air strike waits for you to place it.
+// a gun pickup arms your next shot; an air strike waits until you call it in.
 // Nothing here costs a cooldown - you found it.
 function applyPickup(p, kind) {
   const def = PICKUPS.find(q => q.key === kind) || PICKUPS[0];
@@ -222,8 +249,8 @@ function applyPickup(p, kind) {
     p.boostT = BOOST.time;                           // a second one starts the clock again
     sfxTone(0.45, 240, 1500, 0.14, 'sawtooth');
   } else if (kind === 'strike') {
-    armStrike(p);                                    // the target ring appears mid-map
-    if (p.ai) p.ai.strikeT = rand(0.7, 1.6);
+    p.strike = true;                                 // held until they press CALL
+    if (p.ai) p.ai.strikeT = rand(1, 3);
     sfxTone(0.12, 660, 990, 0.14, 'square'); setTimeout(() => sfxTone(0.16, 990, 1320, 0.14, 'square'), 110);
   } else {
     p.next = kind;                                   // arms the next shot
@@ -253,7 +280,7 @@ function grabDrop(c, p) {
 function updateDrops(dt) {
   if (phase === 'play') {
     dropT -= dt;
-    if (dropT <= 0 && crates.length < DROP.max) { dropT = DROP.every; dropN++; spawnDrop(); }
+    if (dropT <= 0 && crates.length < DROP.max) { dropT = DROP.every; spawnDrops(); }
   }
   for (const c of crates.slice()) {
     if (!c.landed) {
@@ -275,7 +302,8 @@ function updateDrops(dt) {
     if (phase !== 'play') continue;
     for (const t of tanksInRound) {
       if (!t.alive) continue;
-      if (Math.hypot(t.x - c.x, t.z - c.z) < DROP.grab && Math.abs(t.y - c.y) < 3) { grabDrop(c, t); break; }
+      // Waiting underneath works too: it is caught as it comes down to the turret.
+      if (Math.hypot(t.x - c.x, t.z - c.z) < DROP.grab && Math.abs(t.y - c.y) < 3 && c.h - t.y < 2.8) { grabDrop(c, t); break; }
     }
   }
 }
@@ -286,19 +314,51 @@ function onScore(p, kind) {
 }
 
 // ---------------- Teams ----------------
+const sideCount = t => players.filter(p => p.team === t).length;
+function smallestSide() {
+  let best = 0;
+  for (let t = 1; t < match.teamCount; t++) if (sideCount(t) < sideCount(best)) best = t;
+  return best;
+}
+const wantedSide = p => (p.teamWanted != null && p.teamWanted < match.teamCount ? p.teamWanted : null);
+const sidePaint = (t, i) => TEAMS[t].pal[i % TEAMS[t].pal.length];
+
+// Everybody onto a side: people where they asked to be, then the people who did
+// not mind, and last the CPU tanks, wherever a side is short.
+function settleSides() {
+  const people = players.filter(p => p.kind !== 'cpu'), bots = players.filter(p => p.kind === 'cpu');
+  for (const p of bots) p.team = null;
+  for (const p of people) if (p.team == null) p.team = wantedSide(p);
+  for (const p of [...people, ...bots]) if (p.team == null) p.team = smallestSide();
+  const seen = TEAMS.map(() => 0);
+  for (const p of players) recolor(p, sidePaint(p.team, seen[p.team]++));
+}
 function assignTeams() {
-  if (!match.teams) {
-    players.forEach((p, i) => { p.team = null; recolor(p, COLORS[p.colorIdx % COLORS.length].hex); });
-    return;
+  for (const p of players) p.team = null;
+  if (match.teams) settleSides();
+  else for (const p of players) recolor(p, COLORS[p.colorIdx % COLORS.length].hex);
+}
+// Side by side at their own base, facing the fight.
+function lineUp() {
+  const n = TEAMS.map(() => 0);
+  for (const p of tanksInRound) { placeAtSpawn(p, n[p.team]++, 0); resetTank(p); }
+}
+// A team game needs somebody on the other side.
+const oneSided = () => match.teams && players.length > 1 && players.every(p => p.team === players[0].team);
+
+// Somebody picked a side (null: does not mind). Before a match that is a wish,
+// kept until the match is made. While the match waits for START they cross over
+// there and then and the CPU tanks even things up, and somebody who has joined a
+// match already running can still switch until they first drive in.
+function pickSide(p, v) {
+  p.teamWanted = Number.isInteger(v) && v >= 0 && v < MAX_TEAMS ? v : null;
+  const t = match.teams ? wantedSide(p) : null;
+  if (t != null && t !== p.team) {
+    if (phase === 'ready') { p.team = t; settleSides(); lineUp(); }
+    else if (p.fresh) { recolor(p, sidePaint(t, sideCount(t))); p.team = t; }
   }
-  // Keep anyone who picked a side, then balance the rest.
-  const fixed = players.filter(p => p.teamWanted != null);
-  const rest = players.filter(p => p.teamWanted == null);
-  const count = [0, 0];
-  for (const p of fixed) { p.team = p.teamWanted; count[p.team]++; }
-  for (const p of rest) { const t = count[0] <= count[1] ? 0 : 1; p.team = t; count[t]++; }
-  const seen = [0, 0];
-  for (const p of players) recolor(p, TEAMS[p.team].pal[seen[p.team]++ % 4]);
+  if (p.fresh) p.hold = true;
+  syncPads(true); netWorld(); renderScorebar(); renderReady();
 }
 
 // ---------------- Session flow ----------------
@@ -310,8 +370,9 @@ function startSession(cfg) {
   Object.assign(match, {
     mode: cfg.mode, mapKey: cfg.map, rounds: cfg.rounds || 5, target: cfg.target || 0, time: cfg.time || 0,
     teams: !!MODES[cfg.mode].teams, respawn: !!MODES[cfg.mode].respawn,
+    teamCount: clamp(cfg.teams || 2, 2, Math.min(MAX_TEAMS, players.length)),
   });
-  score[0] = score[1] = 0;
+  score.fill(0);
   // Remember whether anyone joined by phone: a CPU-only session has nobody to lose.
   match.hadPads = players.filter(p => p.kind === 'pad').length;
   for (const p of players) { p.kills = p.deaths = p.wins = p.shots = p.hits = p.caps = p.streak = p.best = 0; p.waiting = false; p.carrying = null; }
@@ -337,10 +398,8 @@ function nextRound() {
   loadMap(roundMapKey());
   buildObjectives();      // the arena may already have been loaded, so the mode's objectives go in now
   tanksInRound = players.slice();
-  if (match.teams) {
-    const idx = [0, 0];
-    tanksInRound.forEach(p => { placeAtSpawn(p, idx[p.team]++, 0); resetTank(p); });
-  } else {
+  if (match.teams) lineUp();
+  else {
     // Spawns are listed in opposite pairs, so whichever pair a duel gets, the two
     // start facing each other across the map.
     const rot = 2 * ((Math.random() * 4) | 0), flip = (Math.random() * 2) | 0;
@@ -357,7 +416,7 @@ function nextRound() {
   setPhase('ready');
   renderScorebar();
   renderReady();
-  if (!readyLeft()) startRound();          // nobody to wait for
+  if (!readyLeft() && !oneSided()) startRound();          // nobody to wait for
 }
 
 // ---------------- Ready ----------------
@@ -367,24 +426,30 @@ const needsReady = p => (p.kind === 'pad' && p.connected) || p.kind === 'kb';
 const readyLeft = () => players.filter(p => needsReady(p) && !p.ready && !p.waiting).length;
 // Someone who turns up while the round is still waiting to start is simply in it.
 function joinBeforeStart(p) {
-  if (match.teams) {
-    const a = tanksInRound.filter(q => q.team === 0).length, b = tanksInRound.filter(q => q.team === 1).length;
-    p.team = a <= b ? 0 : 1;
-    recolor(p, TEAMS[p.team].pal[Math.min(a, b) % 4]);
-    placeAtSpawn(p, Math.min(a, b), 0);
-  } else {
-    let slot = 0;
-    while (slot < 7 && tanksInRound.some(q => q.slot === slot)) slot++;
-    p.slot = slot;
-    placeAtSpawn(p, slot, 0);
-  }
-  resetTank(p);
   p.ready = false;
+  tanksInRound.push(p);
+  if (match.teams) { settleSides(); lineUp(); return; }
+  let slot = 0;
+  while (slot < 7 && tanksInRound.some(q => q !== p && q.slot === slot)) slot++;
+  p.slot = slot;
+  placeAtSpawn(p, slot, 0);
+  resetTank(p);
+}
+// Someone who turns up in the middle of a match with respawns gets a moment to
+// pick a gun and a side, and drives in when they press SPAWN or it runs out.
+function joinLate(p) {
+  if (match.teams) {
+    const t = wantedSide(p) ?? smallestSide();
+    recolor(p, sidePaint(t, sideCount(t)));
+    p.team = t;
+  }
+  p.alive = false; p.hp = 0; p.group.visible = false;
+  p.fresh = true; p.hold = false; p.outT = 1; p.respawnT = CFG.firstSpawn;
   tanksInRound.push(p);
 }
 // The button on the big screen, for when someone has wandered off.
 function forceStart() {
-  if (phase !== 'ready') return;
+  if (phase !== 'ready' || oneSided()) return;
   for (const p of players) if (needsReady(p)) p.ready = true;
   startRound();
 }
@@ -414,18 +479,21 @@ function finishRound() {
 }
 
 function finishMatch(reason) {
-  const a = Math.floor(score[0]), b = Math.floor(score[1]);
-  const win = a === b ? -1 : a > b ? 0 : 1;
+  const { win } = standing();
   outroMsg = win < 0 ? 'Draw' : `${TEAMS[win].name} wins`;
-  if (win < 0) banner('Draw', reason || '');
-  else banner(`${TEAMS[win].name} wins`, `${a} - ${b}`, TEAMS[win].hex);
+  if (win < 0) banner('Draw', reason || scoreLine());
+  else banner(`${TEAMS[win].name} wins`, scoreLine(), TEAMS[win].hex);
   for (const p of players) if (p.team === win) p.wins++;
   setPhase('outro', 3.6);
   renderScorebar();
 }
 
 function endSession() {
-  for (const p of players) { p.charging = false; p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; p.guide.count = 0; p.strikeAim = null; if (p.strikeMark) p.strikeMark.visible = false; stopTone(p); }
+  for (const p of players) {
+    p.charging = false; p.strike = false; p.scope = null; p.mapT = 0; p.fresh = false; p.hold = false;
+    p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; p.guide.count = 0;
+    stopTone(p);
+  }
   setPhase('over');
   bannerOff();
   renderReady();
@@ -437,38 +505,60 @@ function endSession() {
 function toLobby() {
   $('#results').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = false; bannerOff();
   tanksInRound = [];
-  score[0] = score[1] = 0;
+  score.fill(0);
   match.teams = false; match.respawn = false; match.mode = 'lastman';
   for (const p of players) { p.team = null; p.carrying = null; recolor(p, COLORS[p.colorIdx % COLORS.length].hex); }
   if (match.mapKey !== 'mix') loadMap(match.mapKey);
+  buildObjectives();      // the arena stays, its flags and points do not
   players.forEach((p, i) => { placeAtSpawn(p, i, CFG.maxPlayers); resetTank(p); });
   setPhase('lobby');
   renderReady();
   refreshLobby();
 }
 
+// ---------------- Respawns ----------------
+// A destroyed tank goes back in by itself after a few seconds. Touching the gun
+// picker stops that clock (`hold`): they are choosing, and press SPAWN when done.
 function respawnTick(dt) {
   if (!match.respawn || phase !== 'play') return;
   for (const p of tanksInRound) {
     if (p.alive || p.waiting) continue;
-    if (p.respawnT > 0) {
-      p.respawnT -= dt;
-      if (p.respawnT <= 0) {
-        const mates = tanksInRound.filter(t => t.team === p.team).indexOf(p);
-        placeAtSpawn(p, Math.max(0, mates), tanksInRound.length);
-        resetTank(p);
-        p.shieldT = CFG.spawnShield;
-        emit(p.x, p.y + 1, p.z, { count: 16, color: [0xffffff, 0x8eeaff], size: 0.3, grow: 2, life: 0.5, speed: 6, up: 2 });
-        sendTo(p, { t: 'buzz', ms: 60 });
-        syncPads(true);
-      }
-    }
+    p.outT += dt;
+    if (p.hold || p.respawnT <= 0) continue;
+    p.respawnT -= dt;
+    if (p.respawnT <= 0) spawnNow(p);
   }
+}
+const canSpawn = p => !p.alive && !p.waiting && match.respawn && phase === 'play' && tanksInRound.includes(p);
+function spawnNow(p) {
+  if (!canSpawn(p)) return;
+  // Their usual place in the line, or the next one along with nobody in it.
+  const live = tanksInRound.filter(t => t.alive);
+  const mine = tanksInRound.filter(t => t.team === p.team).indexOf(p);
+  let i = mine;
+  for (let n = 0; n < FAN.length; n++) {
+    const s = teamSpawn(p.team, mine + n);
+    if (live.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 3.4)) { i = mine + n; break; }
+  }
+  placeAtSpawn(p, i, 0);
+  resetTank(p);
+  p.shieldT = CFG.spawnShield;
+  emit(p.x, p.y + 1, p.z, { count: 16, color: [0xffffff, 0x8eeaff], size: 0.3, grow: 2, life: 0.5, speed: 6, up: 2 });
+  sendTo(p, { t: 'buzz', ms: 60 });
+  syncPads(true);
+}
+// Any key press or tap that changes the gun. While they are out it also stops
+// the clock, so nobody is thrown back in with the wrong one half chosen.
+function pickGun(p, w) {
+  if (!WEAPONS[w] || (phase === 'play' && p.alive)) return;
+  if (canSpawn(p)) p.hold = true;
+  p.weapon = w;
+  syncPads(true); netWorld(); renderReady();
 }
 
 function updateFlow(dt) {
   if (phase === 'ready') {
-    if (!readyLeft() && (players.some(needsReady) || !match.hadPads)) startRound();
+    if (!readyLeft() && !oneSided() && (players.some(needsReady) || !match.hadPads)) startRound();
   } else if (phase === 'intro') {
     phaseT -= dt;
     if (phaseT <= 0) { setPhase('play'); bannerOff(); }
@@ -480,7 +570,7 @@ function updateFlow(dt) {
       if (alive <= 1 && endDelay < 0) endDelay = 1.3;
       if (endDelay >= 0) { endDelay -= dt; if (endDelay < 0) finishRound(); }
     } else {
-      if (Math.floor(score[0]) >= match.target || Math.floor(score[1]) >= match.target) finishMatch();
+      if (standing().top >= match.target) finishMatch();
       else if (match.time && clock <= 0) finishMatch('Time');
     }
   } else if (phase === 'outro') {
@@ -510,11 +600,11 @@ function tension() {
   }
   if (match.matchPoint || !match.target) return;
   const edge = match.mode === 'dom' ? Math.max(1, Math.round(match.target * 0.9)) : match.target - 1;
-  const t = Math.floor(score[0]) >= edge ? 0 : Math.floor(score[1]) >= edge ? 1 : -1;
-  if (t < 0) return;
+  const { s, top } = standing(), t = s.indexOf(top);
+  if (top < edge) return;
   match.matchPoint = true;
   const d = modeDef();
-  banner('Match point', `${TEAMS[t].name} needs ${Math.max(1, match.target - Math.floor(score[t]))} more ${d.unit}`, TEAMS[t].hex, 2);
+  banner('Match point', `${TEAMS[t].name} needs ${Math.max(1, match.target - top)} more ${d.unit}`, TEAMS[t].hex, 2);
   sfxTone(0.7, 420, 680, 0.14, 'triangle');
   for (const p of players) if (p.kind === 'pad' && p.connected) sendTo(p, { t: 'buzz', ms: p.team === t ? [40, 30, 40] : 200 });
 }

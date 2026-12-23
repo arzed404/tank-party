@@ -4,9 +4,9 @@
 
 const View = (() => {
   let myId = null, mode = null, room = '', conn = null, peer = null, ws = null;
-  let dialTimer = 0, retry = 0, haveWorld = false, wantSeat = false, seated = false;
-  const buf = [];                       // snapshot buffer, drawn ~110 ms behind
-  const DELAY = 0.11;
+  let dialTimer = 0, retry = 0, haveWorld = false, wantSeat = false, seated = false, stopped = false;
+  const buf = [];                       // snapshot buffer, drawn a little behind real time
+  const DELAY = ROLE === 'scope' ? 0.07 : 0.11;               // through a scope, every bit of lag is a miss
   let padUrl = '', pingMs = 0, lastPing = 0;
 
   try { myId = sessionStorage.getItem('tp_view'); } catch (e) {}
@@ -89,7 +89,7 @@ const View = (() => {
   function onOpen() {
     retry = 0;
     vstatus('');
-    vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen' }));
+    vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen', v: BUILD }));
     if (wantSeat) vsend(JSON.stringify({ t: 'seat', name: viewerName() }));
   }
   function viewerName() {
@@ -100,21 +100,38 @@ const View = (() => {
 
   // ---- incoming ----
   function onMsg(data) {
+    if (stopped) return;
     const c0 = data.charCodeAt(0);
     if (c0 === 123) {               // '{'
       let m; try { m = JSON.parse(data); } catch (e) { return; }
       if (m.t === 'p') { pingMs = Math.round(performance.now() - m.ts); return; }
       if (m.t === 'w') return applyWorld(m);
       if (m.t === 'f') return applyFrame(m);
-      if (m.t === 'welcome') { padUrl = m.pad || padUrl; room = m.room || room; showPair(); return; }
+      if (m.t === 'welcome') { if (m.v !== BUILD) { outdated(m.v || 0); return; } padUrl = m.pad || padUrl; room = m.room || room; showPair(); return; }
       if (m.t === 'nohost') { vstatus('The main screen is not open.'); return; }
       if (m.t === 'end') { vstatus('The main screen closed the session.'); seated = false; const c = conn; conn = null; try { if (c) c.close(); } catch (e) {} return; }
+      if (m.t === 'old') { outdated(m.v); return; }
       if (m.t === 'full') { vstatus('The game is full, so this screen is watching only.'); seated = false; return; }
       if (m.t === 'hello?') { onOpen(); return; }
     }
   }
 
+  // This page and the main screen are different versions of the game, so it does
+  // not join. An older main screen has already let it in: that seat goes back.
+  function outdated(v) {
+    if (stopped) return;
+    stopped = true; wantSeat = false;
+    leave();
+    const c = conn, w = ws;
+    conn = null; ws = null;
+    if (w) w.onclose = null;
+    setTimeout(() => { try { if (c) c.close(); if (w) w.close(); } catch (e) {} }, 300);      // once the goodbye is out
+    $('#seatBtn').hidden = $('#vPair').hidden = true;
+    vstatus(v > BUILD ? 'This page is out of date. Reload it to join.' : 'The main screen is running an older version. Reload it there, then join again.');
+  }
+
   function showPair() {
+    if (ROLE !== 'view') return;
     const base = padUrl || `${location.origin}/pad${room ? `?room=${room}` : ''}`;
     const url = base + (base.includes('?') ? '&' : '?') + 'via=' + myId;
     $('#vPadUrl').textContent = url.replace(/^https?:\/\//, '');
@@ -123,18 +140,21 @@ const View = (() => {
     $('#vPair').hidden = false;
   }
 
-  let ownIdx = [], lastRound = '', needs = [];
+  let ownIdx = [], lastRound = '', needs = [], lopsided = false;
   function applyWorld(m) {
     haveWorld = true;
     match.mode = m.mode; match.teams = !!m.teams; match.target = m.target; match.time = m.time;
     match.rounds = m.rounds; match.respawn = !!MODES[m.mode] && !!MODES[m.mode].respawn;
+    match.teamCount = m.tc || 2; lopsided = !!m.one;
     round = m.round; phase = m.phase;
     ownIdx = m.own || [];
     lastRound = m.last || '';
     seated = ownIdx.length > 0;
-    const prevMode = MAP && objMode;
+    // The bases, points and flags depend on the mode and on how many sides there are.
+    const rules = m.mode + match.teamCount;
+    if (MAP && MAP.key === m.map && rules !== objRules) buildObjectives();
+    objRules = rules;
     loadMap(m.map);
-    if (objMode !== m.mode) { objMode = m.mode; buildObjectives(); }
     // Rebuild the roster of avatars to match the host exactly.
     while (players.length > m.pl.length) removeAvatar(players[players.length - 1]);
     needs = [];
@@ -150,12 +170,14 @@ const View = (() => {
       p.mouse = p.own && !!seat;                             // this screen's own keyboard-and-mouse tank
     });
     tanksInRound = players.slice();
+    if (m.fin) m.fin.forEach(([best, shots, hits], i) => Object.assign(players[i], { best, shots, hits }));
+    if (ROLE !== 'view') return;
     $('#vhud').hidden = false;
     $('#seatBtn').hidden = seated;
     renderScorebar();
     showPair();
   }
-  let objMode = null;
+  let objRules = '';
 
   function makeAvatar(i) {
     const p = {
@@ -164,7 +186,7 @@ const View = (() => {
       kills: 0, deaths: 0, wins: 0, caps: 0, shots: 0, hits: 0, waiting: false, own: false,
       x: 0, y: 0, z: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true, charge: 0, charging: false,
       cool: 0, shieldT: 0, next: null, carrying: null, lockOn: null, cd: { h: 0, s: 0, o: 0 }, elev: 0, ready: false,
-      boostT: 0, boostFx: 0, strikeAim: null, strikeMark: null, mouse: false,
+      boostT: 0, boostFx: 0, strike: false, scope: null, hold: false, respawnT: 0, mouse: false,
       input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false }, ai: null, tone: null, lastSync: '',
     };
     attachAvatar(p);
@@ -175,7 +197,7 @@ const View = (() => {
     const i = players.indexOf(p); if (i < 0) return;
     players.splice(i, 1);
     scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide); scene.remove(p.beam); p.tag.remove();
-    scene.remove(p.loadRing); if (p.strikeMark) scene.remove(p.strikeMark);
+    scene.remove(p.loadRing);
   }
 
   function applyFrame(m) {
@@ -184,39 +206,45 @@ const View = (() => {
     buf.push({ t: performance.now() / 1000, m });
     if (buf.length > 24) buf.shift();
     phase = m.ph; round = m.rd; clock = m.cl;
-    if (m.sc) { score[0] = m.sc[0]; score[1] = m.sc[1]; }
+    if (m.sc) m.sc.forEach((v, i) => { score[i] = v; });
     if (m.st) m.st.forEach((s, i) => { const p = players[i]; if (p) { p.kills = s[0]; p.deaths = s[1]; p.caps = s[2]; p.wins = s[3]; } });
     if (m.z && zones.length) m.z.forEach((z, i) => {
       const o = zones[i]; if (!o) return;
       // A point changing hands gets a line in the feed here too - the host no
       // longer shouts about it, so this screen has to notice for itself.
-      if (z[0] >= 0 && z[0] !== o.owner) {
+      if (ROLE === 'view' && z[0] >= 0 && z[0] !== o.owner) {
         const w = o.worth[z[0]];
         feedText(`${TEAMS[z[0]].name} holds ${o.name}${w > 1 ? ` · ×${w} points` : ''}`, TEAMS[z[0]].hex);
       }
       o.owner = z[0]; o.cap = z[1]; o.capTeam = z[2]; o.contest = !!z[3];
     });
+    if (ROLE !== 'view') return;
     if (m.bn) banner(m.bn[0], m.bn[1], m.bn[2]); else bannerOff();
     $('#vhud').hidden = false;
+    // The score during a match and the table after it, as on the main screen.
+    $('#hud').hidden = phase === 'lobby' || phase === 'over';
+    if (phase !== 'over') $('#results').hidden = true;
+    else if ($('#results').hidden) showResults();
     renderScorebar();
   }
 
   function playEvent(ev) {
     if (ev.e === 'x') blastFx(ev.x, ev.y, ev.z, ev.s, !!ev.b);
     else if (ev.e === 'f') {
+      if (ROLE === 'scope' && Scope.own(ev)) return;
       emit(ev.x, ev.y, ev.z, { count: ev.n > 1 ? 10 : 6, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [ev.d[0], 0.3, ev.d[1]], spread: 0.6 });
       emit(ev.x, ev.y, ev.z, { count: 4, color: [0xd9dde0], size: 0.4, grow: 2.2, life: 0.7, speed: 1.6, up: 1, opacity: 0.5 });
       sfxFire(ev.w);
-    } else if (ev.e === 'd') {
-      const def = PICKUPS[ev.k] || PICKUPS[0];
-      feedText(`${def.name} drop inbound`, def.css);
-      sfxTone(0.5, 760, 540, 0.1, 'sine');
     } else if (ev.e === 'k') {
       const v = players[ev.i], k = ev.by >= 0 ? players[ev.by] : null;
-      if (v) { wreckFx(v.x, v.y, v.z, 0x2c2a28); feed(k, v, !!ev.ff); }
+      if (v) { wreckFx(v.x, v.y, v.z, 0x2c2a28); if (ROLE === 'view') feed(k, v, !!ev.ff); }
     } else if (ev.e === 's') {
       // Our own jets for the host's strike: same target, same course, no damage here.
       launchStrike({ x: ev.x, z: ev.z, dx: ev.dx, dz: ev.dz, color: ev.c });
+    } else if (ROLE !== 'view') {
+      // The rest is news for the screen's own feed. There is none in a scope.
+    } else if (ev.e === 'd') {
+      dropNews([].concat(ev.k).map(k => PICKUPS[k] || PICKUPS[0]));
     } else if (ev.e === 'g') {
       const p = players[ev.i], def = PICKUPS[ev.k] || PICKUPS[0];
       if (p) { popup(p, def); feedText(`${p.name} picked up ${def.name}`, def.css); }
@@ -277,17 +305,13 @@ const View = (() => {
       p.x = k[0]; p.y = k[1]; p.z = k[2]; p.h = k[3]; p.tr = k[4]; p.hp = k[5];
       const fl = k[6];
       p.alive = !!(fl & 1); p.shieldT = (fl & 2) ? 1 : 0; p.charging = !!(fl & 4);
-      p.carrying = (fl & 8) ? (p.team === 0 ? 1 : 0) : null;
+      p.carrying = (fl & 8) && s.g ? s.g.findIndex(g => g[4] === i) : null;
       p.waiting = !!(fl & 16); p.group.visible = !!(fl & 32); p.lockOn = (fl & 64) ? p : null;
       p.charge = k[7]; p.elev = k[8];
       p.cool = k[9]; p.boostT = (fl & 128) ? 1 : 0;
+      p.strike = !!(fl & 256); p.scope = (fl & 512) ? p : null;
+      p.respawnT = k[10]; p.hold = k[10] < 0;                  // 0 unless they are on their way back in
       p.dragAim = p.charging && p.weapon === 'artillery' && p.kind !== 'cpu';
-      const aim = k[10];
-      if (!aim) p.strikeAim = null;
-      else {
-        if (!p.strikeAim) p.strikeAim = { x: aim[0], z: aim[1], mouse: null, follow: false };
-        else if (!(p.mouse && p.strikeAim.follow)) { p.strikeAim.x = aim[0]; p.strikeAim.z = aim[1]; }
-      }
       poseTank(p);
       if (p.boostT && p.alive) boostTrail(p, dt);
       p.bubble.visible = p.alive && p.shieldT > 0;
@@ -295,7 +319,6 @@ const View = (() => {
       if (match.teams) p.teamRing.material.color.set(TEAMS[p.team || 0].hex);
       if (!p.alive) p.bodyMat.color.setHex(0x2c2a28); else if (p.bodyMat.color.getHexString() === '2c2a28') p.bodyMat.color.set(p.color);
       updateAimGuide(p, p.own && p.alive);
-      drawStrikeAim(p, p.own);
     });
     // Shells are pooled: the host's list order is good enough for a visual.
     while (viewShells.length < s.s.length) {
@@ -310,6 +333,7 @@ const View = (() => {
       const f = flagState[i]; if (!f) return;
       f.x = g[0]; f.y = g[1]; f.z = g[2]; f.state = g[3];
       f.carrier = g[4] >= 0 ? players[g[4]] : null;
+      f.grp.visible = f.state !== 'off';
       f.grp.position.set(f.x, f.y, f.z);
       f.grp.scale.setScalar(f.state === 'carried' ? 0.7 : 1);
     });
@@ -336,6 +360,7 @@ const View = (() => {
       c.beam.visible = !!d[3];
       if (d[3]) c.halo.material.opacity = 0.3 + Math.abs(Math.sin(performance.now() / 333)) * 0.35;
     });
+    if (ROLE !== 'view') return;
     streamCam.x = s.c[0]; streamCam.z = s.c[1]; streamCam.d = s.c[2];
     $('#vping').textContent = pingMs ? pingMs + ' ms' : '';
   }
@@ -353,8 +378,8 @@ const View = (() => {
   function leave() { vsend(JSON.stringify({ t: 'bye' })); }
 
   // What the ready panel needs to know about everyone in the room.
-  const roster = () => players.map((p, i) => ({ name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', needs: !!needs[i], ready: p.ready, own: p.own, kb: p.kind === 'kb' }));
+  const roster = () => players.map((p, i) => ({ name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', needs: !!needs[i], ready: p.ready, own: p.own, kb: p.kind === 'kb', team: p.team }));
 
   return { boot, join, apply, ownTanks, allTanks, streamCam, requestSeat, sendInput, leave, roster, id: () => myId, seated: () => seated,
-    crates: () => viewCrates, lastResult: () => lastRound };
+    crates: () => viewCrates, lastResult: () => lastRound, oneSided: () => lopsided, feed: onMsg, forget: () => { buf.length = 0; } };
 })();

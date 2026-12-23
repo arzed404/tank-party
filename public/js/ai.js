@@ -3,124 +3,6 @@
 // shoot with roughly the same information a player has.
 
 // ---------------- Finding the way ----------------
-// The maps have walls, water and one-way ledges, so bots plan on a grid of the
-// ground a tank can actually stand on.
-const NAV = { step: 1, n: 0, min: 0, open: null, h: null, edge: null };
-const NAV_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-// Would the driving rules let a tank go straight from one spot to the other?
-function canDrive(x0, z0, y0, x1, z1) {
-  const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.18);
-  let px = x0, pz = z0, y = y0;
-  for (let i = 1; i <= n; i++) {
-    const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
-    if (!canStep(px, pz, x, z, y)) return false;
-    px = x; pz = z; y = groundHeight(x, z);
-  }
-  return true;
-}
-function buildNav() {
-  NAV.min = -ARENA; NAV.n = Math.ceil(ARENA * 2 / NAV.step) + 1;
-  const n = NAV.n, open = NAV.open = new Uint8Array(n * n), h = NAV.h = new Float32Array(n * n);
-  const reach = ARENA - CFG.tankR;
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const x = NAV.min + i * NAV.step, z = NAV.min + j * NAV.step, k = j * n + i;
-    if (MAP.shape === 'circle' ? Math.hypot(x, z) > reach : Math.abs(x) > reach || Math.abs(z) > reach) continue;
-    const y = h[k] = groundHeight(x, z);
-    if (y < CFG.floor || wallPush(x, z, y) || voidPush(x, z)) continue;
-    let blocked = false;
-    for (const o of obstacles) {
-      if (o.top < y + 0.35 || o.base > y + 2) continue;
-      if (insideObstacle(o, x, z, CFG.tankR - 0.1)) { blocked = true; break; }
-    }
-    if (!blocked) open[k] = 1;
-  }
-  // Which neighbours each cell leads to. It is one-way: you can drop, not climb.
-  const edge = NAV.edge = new Uint8Array(n * n);
-  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-    const k = j * n + i;
-    if (!open[k]) continue;
-    NAV_DIRS.forEach(([di, dj], d) => {
-      const a = i + di, b = j + dj;
-      if (a < 0 || b < 0 || a >= n || b >= n || !open[b * n + a]) return;
-      if (di && dj && (!open[j * n + a] || !open[b * n + i])) return;
-      if (canDrive(NAV.min + i, NAV.min + j, h[k], NAV.min + a, NAV.min + b)) edge[k] |= 1 << d;
-    });
-  }
-}
-const navCell = v => clamp(Math.round((v - NAV.min) / NAV.step), 0, NAV.n - 1);
-// The nearest cell a tank can stand in, preferring one on the same level.
-function navNearest(x, z, y) {
-  const n = NAV.n, ci = navCell(x), cj = navCell(z);
-  let best = -1, bd = 1e9;
-  for (let r = 0; r <= 5 && best < 0; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-    const i = ci + di, j = cj + dj;
-    if (i < 0 || j < 0 || i >= n || j >= n || !NAV.open[j * n + i]) continue;
-    const d = Math.hypot(NAV.min + i - x, NAV.min + j - z) + Math.abs(NAV.h[j * n + i] - y) * 3;
-    if (d < bd) { bd = d; best = j * n + i; }
-  }
-  return best;
-}
-// Is the straight line between two spots clear, all the way, for a whole tank?
-// Both edges of the hull are checked as well as the middle, so a short cut never
-// clips the end of a wall.
-function navClear(x0, z0, y0, x1, z1) {
-  const L = Math.hypot(x1 - x0, z1 - z0), steps = Math.ceil(L / 0.5);
-  if (!steps) return true;
-  const ox = -(z1 - z0) / L * 0.45, oz = (x1 - x0) / L * 0.45;
-  for (let i = 1; i <= steps; i++) {
-    const x = x0 + (x1 - x0) * i / steps, z = z0 + (z1 - z0) * i / steps;
-    for (let side = -1; side <= 1; side++)
-      if (!NAV.open[navCell(z + oz * side) * NAV.n + navCell(x + ox * side)]) return false;
-  }
-  return canDrive(x0, z0, y0, x1, z1);
-}
-// A* across the grid. Returns waypoints from the start to the goal, or null.
-function navPath(from, to) {
-  const n = NAV.n, start = navNearest(from.x, from.z, from.y), goal = navNearest(to.x, to.z, to.y);
-  if (start < 0 || goal < 0) return null;
-  const g = new Float32Array(n * n).fill(Infinity), came = new Int32Array(n * n).fill(-1);
-  const gi = goal % n, gj = (goal / n) | 0;
-  const heur = k => { const di = Math.abs(k % n - gi), dj = Math.abs(((k / n) | 0) - gj); return Math.max(di, dj) + 0.41 * Math.min(di, dj); };
-  const heap = [];                                   // [priority, cell], smallest first
-  const push = (f, k) => {
-    let i = heap.push([f, k]) - 1;
-    while (i > 0) { const up = (i - 1) >> 1; if (heap[up][0] <= f) break; heap[i] = heap[up]; i = up; }
-    heap[i] = [f, k];
-  };
-  const pop = () => {
-    const top = heap[0], last = heap.pop();
-    if (heap.length) {
-      let i = 0;
-      for (;;) {
-        let c = i * 2 + 1;
-        if (c >= heap.length) break;
-        if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++;
-        if (heap[c][0] >= last[0]) break;
-        heap[i] = heap[c]; i = c;
-      }
-      heap[i] = last;
-    }
-    return top;
-  };
-  g[start] = 0; push(heur(start), start);
-  let found = false;
-  while (heap.length) {
-    const [f, k] = pop();
-    if (k === goal) { found = true; break; }
-    if (f - heur(k) > g[k] + 0.001) continue;
-    const ways = NAV.edge[k];
-    for (let d = 0; d < 8; d++) {
-      if (!(ways & (1 << d))) continue;
-      const m = k + NAV_DIRS[d][0] + NAV_DIRS[d][1] * n;
-      const cost = g[k] + (d > 3 ? 1.414 : 1);
-      if (cost < g[m]) { g[m] = cost; came[m] = k; push(cost + heur(m), m); }
-    }
-  }
-  if (!found) return null;
-  const out = [];
-  for (let k = goal; k >= 0 && k !== start; k = came[k]) out.push({ x: NAV.min + (k % n) * NAV.step, z: NAV.min + ((k / n) | 0) * NAV.step });
-  return out.reverse();
-}
 // Which way to drive to get to `dest`: straight there if nothing is in the way,
 // otherwise along a planned route, cutting every corner that can be cut.
 function navHeading(p, dest, dt) {
@@ -154,12 +36,24 @@ function aiGoal(p) {
     if (d < nearD) { nearD = d; near = c; }
   }
   if (near && Math.random() < (p.hp < 0.6 ? 0.85 : 0.4)) return (ai.goal = { x: near.x, z: near.z, y: near.y, hot: false });
-  if (match.mode === 'ctf' && MAP.zones) {
-    if (p.carrying != null) { const f = MAP.zones.flags[p.team]; return (ai.goal = { x: f.x, z: f.z, y: 0, hot: true }); }
-    const ef = flagState[1 - p.team];
-    if (Math.random() < 0.55) return (ai.goal = { x: ef.x, z: ef.z, y: ef.y, hot: true });
+  if (flagState.length) {
+    const ours = flagState[p.team];
+    if (p.carrying != null) {
+      // Home with it. It only counts with our own on its stand, so if that is
+      // lying loose nearby, or there is nobody else to fetch it, get it first.
+      const alone = !liveTanks().some(t => t !== p && t.alive && t.team === p.team);
+      const fetch = ours.state !== 'home' && (alone || (ours.state === 'dropped' && Math.hypot(ours.x - p.x, ours.z - p.z) < 35));
+      const at = fetch ? ours : ours.home;
+      return (ai.goal = { x: at.x, z: at.z, y: at.y, hot: true });
+    }
+    // Ours is out there somewhere: nobody scores until it is back.
+    if (ours.state !== 'home' && Math.random() < 0.4) return (ai.goal = { x: ours.x, z: ours.z, y: ours.y, hot: true });
+    // The nearest enemy flag that is not already on a teammate's back.
+    const far = f => Math.hypot(f.x - p.x, f.z - p.z);
+    const ef = flagState.filter(f => f !== ours && f.state !== 'off' && !(f.carrier && f.carrier.team === p.team)).sort((a, b) => far(a) - far(b))[0];
+    if (ef && Math.random() < 0.55) return (ai.goal = { x: ef.x, z: ef.z, y: ef.y, hot: true });
   }
-  if (match.mode === 'dom' && MAP.zones) {
+  if (zones.length) {
     // Go for the cheapest point to take first, the way a person would.
     const want = zones.filter(z => z.owner !== p.team).sort((a, b) => a.effort[p.team] - b.effort[p.team]);
     const pick = want.length
@@ -267,12 +161,12 @@ function aiControl(p, dt) {
   if (phase === 'play') {
     // A strike in hand goes on whoever they are fighting, roughly where that
     // tank will be by the time the shells land.
-    if (p.strikeAim && tg) {
+    if (p.strike && tg) {
       ai.strikeT -= dt;
-      if (ai.strikeT <= 0) { moveStrikeAim(p, tg.x + tg.vx * 1.2 + rand(-2.5, 2.5), tg.z + tg.vz * 1.2 + rand(-2.5, 2.5)); out.call = true; }
+      if (ai.strikeT <= 0) out.call = { x: tg.x + tg.vx * 1.2 + rand(-2.5, 2.5), z: tg.z + tg.vz * 1.2 + rand(-2.5, 2.5) };
     }
-    // Get out from under an air strike.
-    const danger = strikes.find(k => k.t < k.until && Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 1.5 && k.owner !== p && !(match.teams && k.team === p.team));
+    // Get out from under an air strike, once there is a shell in the air to see.
+    const danger = strikes.find(k => strikeSeen(k) && Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 1.5 && k.owner !== p && !(match.teams && k.team === p.team));
     if (danger) {
       const away = wrap(Math.atan2(p.x - danger.x, p.z - danger.z) - p.h);
       out.turn = clamp(away * 3, -1, 1); out.move = Math.abs(away) < 1.6 ? 1 : -1;

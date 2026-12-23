@@ -1,68 +1,29 @@
 'use strict';
-// The air strike. Whoever picks it up gets a ring on the ground to drive around
-// with their right stick; CALL sends two jets over it, one behind the other,
-// each dropping one heavy shell. The host decides where and when the shells
-// land, and every screen flies its own jets from the same few numbers.
+// The air strike. Whoever picks it up holds on to it and plays on; CALL turns
+// their phone into a map, and wherever they put the mark two jets come over, one
+// behind the other, each dropping one heavy shell. Nothing on the big screen
+// says where: the jets are the only warning. The host decides where and when the
+// shells land, and every screen flies its own jets from the same few numbers.
 
 const JET_SPEED = 92, JET_HEIGHT = 14;           // metres a second, and how far above the target
 const STRIKE_FIRST = 1.5, STRIKE_GAP = 0.45;     // from CALL to the first impact, and on to the second
 const STRIKE_FALL = 0.65, STRIKE_LEAD = 16;      // how long a shell falls, and how far short it is let go
-const STRIKE_SPREAD = 1.8;                       // the two land this far either side of the mark
-const AIM_SPEED = 34;                            // the target ring at full stick, metres a second
+// The two land just either side of the mark, close enough together that a tank
+// standing on it is hit square by both.
+const STRIKE_SPREAD = 1.1, STRIKE_SIDE = 0.4;
 
-// ---------------- The target you place ----------------
+// The nearest spot inside the arena wall.
 function clampSpot(x, z) {
   const lim = ARENA - CFG.tankR;
   if (MAP.shape === 'circle') { const d = Math.hypot(x, z); if (d > lim) { x *= lim / d; z *= lim / d; } return { x, z }; }
   return { x: clamp(x, -lim, lim), z: clamp(z, -lim, lim) };
 }
-// Picking one up puts the ring in the middle of the map. A second one in hand
-// changes nothing: you still have one ring, where you left it.
-function armStrike(p) { if (!p.strikeAim) p.strikeAim = { x: 0, z: 0, mouse: null, follow: false }; }
-function moveStrikeAim(p, x, z) {
-  const s = clampSpot(x, z);
-  p.strikeAim.x = s.x; p.strikeAim.z = s.z;
-}
-
-function flatMat(color, opacity, depthTest) {
-  return new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest, side: THREE.DoubleSide });
-}
-function lay(group, geo, mat) {
-  const m = new THREE.Mesh(geo, mat); m.rotation.x = -Math.PI / 2; m.renderOrder = 4; group.add(m); return m;
-}
-function makeAimMark(color) {
-  const g = new THREE.Group();
-  const ring = flatMat(0xc77dff, 0.95, false), fill = flatMat(0xc77dff, 0.14, false), own = flatMat(color, 0.95, false);
-  lay(g, new THREE.CircleGeometry(STRIKE_RADIUS, 56), fill);
-  lay(g, new THREE.RingGeometry(STRIKE_RADIUS - 0.35, STRIKE_RADIUS, 56), ring);
-  lay(g, new THREE.RingGeometry(0.75, 1.1, 32), own);          // your colour in the middle: whose ring it is
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2;
-    const bar = lay(g, new THREE.PlaneGeometry(0.32, 2), ring);
-    bar.rotation.z = a;
-    bar.position.set(Math.sin(a) * (STRIKE_RADIUS - 0.6), 0, Math.cos(a) * (STRIKE_RADIUS - 0.6));
-  }
-  g.userData = { ring, own };
-  return g;
-}
-// The ring follows its owner's strike while they hold one; `show` is whether
-// this is the screen they are looking at.
-function drawStrikeAim(p, show) {
-  const a = p.strikeAim;
-  if (!a || !show || !p.alive) { if (p.strikeMark) p.strikeMark.visible = false; return; }
-  if (!p.strikeMark) { p.strikeMark = makeAimMark(p.color); scene.add(p.strikeMark); }
-  const m = p.strikeMark;
-  m.visible = true;
-  m.position.set(a.x, Math.max(0, groundHeight(a.x, a.z)) + 0.16, a.z);
-  m.rotation.y = performance.now() / 900;
-  m.userData.own.color.set(p.color);
-}
 
 // ---------------- Calling it in ----------------
-function callAirStrike(p) {
-  if (!p.strikeAim || !p.alive || (phase !== 'play' && phase !== 'lobby')) return false;
-  const { x, z } = clampSpot(p.strikeAim.x, p.strikeAim.z);
-  p.strikeAim = null;
+function callAirStrike(p, tx, tz) {
+  if (!p.strike || !p.alive || phase !== 'play' || !Number.isFinite(tx) || !Number.isFinite(tz)) return false;
+  const { x, z } = clampSpot(tx, tz);
+  p.strike = false;
   // The jets cross the screen, coming from whichever side the caller is on.
   const side = p.x <= x ? 1 : -1, tilt = rand(-0.3, 0.3);
   const dx = +(Math.cos(tilt) * side).toFixed(3), dz = +(Math.sin(tilt) * side).toFixed(3);
@@ -75,7 +36,9 @@ function callAirStrike(p) {
 }
 
 // ---------------- Jets ----------------
-const strikes = [];                                // inbound: bots keep clear, the camera keeps them in frame
+const strikes = [];                                // everything in the air right now
+// The first moment anybody could tell where one is going: a shell is falling.
+const strikeSeen = k => k.t > STRIKE_FIRST - STRIKE_FALL && k.t < k.until;
 const jetSkin = new THREE.MeshStandardMaterial({ color: 0xaab6c2, roughness: 0.42, metalness: 0.35, flatShading: true, side: THREE.DoubleSide });
 const jetDark = new THREE.MeshStandardMaterial({ color: 0x47525e, roughness: 0.6, metalness: 0.3, flatShading: true, side: THREE.DoubleSide });
 const jetGlass = new THREE.MeshStandardMaterial({ color: 0x102a44, roughness: 0.12, metalness: 0.75 });
@@ -178,23 +141,6 @@ function makeBomb() {
   return g;
 }
 
-function makeInboundMark(x, z) {
-  const g = new THREE.Group();
-  const ring = flatMat(0xff3b6b, 0.85, true), fill = flatMat(0xff3b6b, 0.14, true);
-  lay(g, new THREE.CircleGeometry(STRIKE_RADIUS, 56), fill);
-  lay(g, new THREE.RingGeometry(STRIKE_RADIUS - 0.25, STRIKE_RADIUS + 0.15, 56), ring);
-  const inner = lay(g, new THREE.RingGeometry(0.86, 1, 56), ring);        // closes in as the jets do
-  for (let i = 0; i < 4; i++) {
-    const a = i * Math.PI / 2;
-    const bar = lay(g, new THREE.PlaneGeometry(0.32, 1.8), ring);
-    bar.rotation.z = a;
-    bar.position.set(Math.sin(a) * (STRIKE_RADIUS + 0.3), 0, Math.cos(a) * (STRIKE_RADIUS + 0.3));
-  }
-  g.position.set(x, Math.max(0, groundHeight(x, z)) + 0.13, z);
-  g.userData = { ring, inner };
-  return g;
-}
-
 // The highest solid thing under a point: where a falling shell stops.
 function surfaceAt(x, z) {
   let y = Math.max(0, groundHeight(x, z));
@@ -205,11 +151,10 @@ function surfaceAt(x, z) {
 // `owner` is only known on the host, which is the only screen that does damage.
 function launchStrike({ owner = null, team = null, x, z, dx, dz, color }) {
   const high = surfaceAt(x, z) + JET_HEIGHT;
-  const k = { owner, team, x, z, dx, dz, t: 0, until: STRIKE_FIRST + STRIKE_GAP, jets: [], mark: makeInboundMark(x, z) };
-  scene.add(k.mark);
+  const k = { owner, team, x, z, dx, dz, t: 0, until: STRIKE_FIRST + STRIKE_GAP, jets: [] };
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;                          // the leader drops short of the mark, the wingman past it
-    const tx = x + dx * STRIKE_SPREAD * s - dz * 0.5 * s, tz = z + dz * STRIKE_SPREAD * s + dx * 0.5 * s;
+    const tx = x + (dx * STRIKE_SPREAD - dz * STRIKE_SIDE) * s, tz = z + (dz * STRIKE_SPREAD + dx * STRIKE_SIDE) * s;
     const impact = STRIKE_FIRST + i * STRIKE_GAP;
     const jet = makeJet(color), bomb = makeBomb();
     jet.rotation.y = Math.atan2(dx, dz);
@@ -239,13 +184,6 @@ function updateStrikes(dt) {
   for (let i = strikes.length - 1; i >= 0; i--) {
     const k = strikes[i];
     k.t += dt;
-    if (k.mark) {
-      const m = k.mark.userData;
-      m.ring.opacity = 0.5 + Math.abs(Math.sin(k.t * 11)) * 0.45;
-      m.inner.scale.setScalar(Math.max(0.6, STRIKE_RADIUS * (1 - k.t / STRIKE_FIRST)));
-      k.mark.rotation.y += dt * 1.4;
-      if (k.t > k.until) { scene.remove(k.mark); k.mark = null; }
-    }
     for (const j of k.jets) {
       if (j.jet) {
         const along = (k.t - j.release) * JET_SPEED - STRIKE_LEAD;
@@ -316,7 +254,6 @@ function dropWave(w) { scene.remove(w.ring); scene.remove(w.ball); w.ring.materi
 
 transientClears.push(() => {
   for (const k of strikes) {
-    if (k.mark) scene.remove(k.mark);
     for (const j of k.jets) { if (j.jet) scene.remove(j.jet); scene.remove(j.bomb); }
   }
   strikes.length = 0;

@@ -62,6 +62,10 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex-wrap:wrap}
 .seg button{background:transparent;border:0;color:var(--fg);padding:10px 14px;font-weight:700;flex:1 1 auto;white-space:nowrap}
 .seg button[aria-pressed="true"]{background:var(--fg);color:var(--ink)}
+.seg button:disabled{opacity:.35;cursor:not-allowed}
+#teamRow{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#teamSeg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px}
+#teamSeg i:last-of-type{margin-right:8px}
 #startBtn{margin-top:auto}
 .note{font-size:13px;color:var(--dim);line-height:1.45}
 .warn{color:#ffb86b}
@@ -69,7 +73,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none}
-#scorebar{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:calc(100% - 300px)}
+#topMid{position:absolute;top:14px;left:240px;right:240px;display:flex;flex-direction:column;align-items:center;gap:8px}
+#scorebar,#objbar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center}
 .sc{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:800;font-size:15px}
 .sc .sw{width:16px;height:16px;border-radius:4px}
 .sc .k{font-variant-numeric:tabular-nums;color:var(--accent);min-width:1.2em;text-align:right}
@@ -78,8 +83,12 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .tsc .tn{font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
 .tsc .tv{font:900 26px/1 var(--display);font-variant-numeric:tabular-nums}
 .tsc .tg{font-size:12px;color:var(--dim)}
+/* Three or four sides sit a little tighter, to stay on one line. */
+.many .tsc{gap:6px;padding:7px 11px}
+.many .tn{font-size:12px;letter-spacing:.03em}
+.many .tv{font-size:22px}
+.many .tg{font-size:11px}
 .vs{font-size:12px;color:var(--dim);font-weight:800;letter-spacing:.1em}
-#objbar{position:absolute;top:74px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
 .zc{position:relative;min-width:72px;padding:5px 10px;border-radius:9px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--zc);font-weight:800;font-size:13px;overflow:hidden;display:flex;gap:8px;align-items:center}
 .zc b{color:var(--zc)}
 .zc span{color:var(--dim);font-weight:600;font-size:12px}
@@ -131,12 +140,36 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #readyPanel li .gun{font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
 #readyPanel li em{font-style:normal;font-weight:800;font-size:12px;color:var(--dim)}
 #readyPanel li.ok em{color:#7ee596}
-#readyPanel .guns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
-#readyPanel .guns button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:9px 10px;border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg)}
-#readyPanel .guns button b{color:var(--c);font-size:14px}
-#readyPanel .guns button span{font-size:11px;color:var(--dim);line-height:1.3}
-#readyPanel .guns button[aria-pressed="true"]{border-color:var(--c);background:rgba(255,255,255,.12)}
-#readyPanel .go{min-width:220px;background:#5fd37a}
+#readyPanel li[data-move]{cursor:pointer}
+#readyPanel li[data-move]:hover{border-color:var(--fg)}
+#readyPanel li.none{border-style:dashed;color:var(--dim)}
+#readyPanel .sides{display:flex;gap:10px;width:100%;justify-content:center}
+#readyPanel .side{flex:1 1 0;min-width:0;padding:8px;border-radius:12px;border:1px solid var(--line);border-top:3px solid var(--tc)}
+#readyPanel .side h3{margin:0 0 7px;font:900 14px/1 var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
+#readyPanel .side ul{flex-direction:column;gap:5px;align-items:stretch}
+#readyPanel .side li{padding:5px 8px;flex-wrap:wrap;gap:3px 7px}
+#readyPanel .side li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pickside{display:flex;gap:8px;width:100%}
+.pickside button{flex:1;padding:10px;border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--tc);font-weight:800;text-transform:uppercase;letter-spacing:.05em}
+.pickside button[aria-pressed="true"]{background:var(--tc);border-color:var(--tc);color:#0d1013}
+.guns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+.guns button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:9px 10px;border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg)}
+.guns button b{color:var(--c);font-size:14px}
+.guns button span{font-size:11px;color:var(--dim);line-height:1.3}
+.guns button[aria-pressed="true"]{border-color:var(--c);background:rgba(255,255,255,.12)}
+#readyPanel .go,#spawn .go{min-width:220px;background:#5fd37a}
+/* START stays in view however many people are in the lists above it. */
+#readyPanel .go{position:sticky;bottom:0;flex:none;box-shadow:0 0 0 7px var(--panel)}
+.viewer #readyPanel{max-height:82vh}
+
+/* Out, and choosing what to come back with */
+#spawn{position:fixed;left:0;right:0;bottom:16px;display:flex;justify-content:center;gap:12px;padding:0 16px;pointer-events:none;z-index:3}
+#spawn .panel{pointer-events:auto;width:min(620px,100%);padding:12px 14px;display:flex;flex-direction:column;align-items:center;gap:9px;border-top:3px solid var(--tc)}
+#spawn h3{margin:0;font:900 16px/1 var(--display);color:var(--tc)}
+#spawn h3 small{font:600 12px var(--body);color:var(--dim);margin-left:6px}
+#spawn .go{padding:10px 18px}
+#spawn .go small{font:700 11px var(--body);opacity:.65}
+#spawn .go b{display:inline-block;min-width:1em;font-family:var(--display)}
 
 /* Results */
 #results{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(8,10,12,.5)}
@@ -155,9 +188,23 @@ tr.first td{background:rgba(255,211,77,.08)}
 
 /* Setup */
 #setup{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(8,10,12,.55);z-index:5}
-#setup .panel{padding:clamp(16px,2.6vh,26px);width:min(1080px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:clamp(8px,1.6vh,14px)}
+#setup{--pad:clamp(16px,2.6vh,26px)}
+#setup .panel{padding:var(--pad);width:min(1080px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:clamp(8px,1.6vh,14px)}
 #setup h1{font-size:clamp(26px,4vh,38px)}
+/* A laptop's window is short: the dialog closes up so that all of it shows. */
+@media (max-height:800px){
+  #setup .panel{gap:7px}
+  #setup h1{font-size:22px}
+  #setup .card .sw{height:14px}
+  #setup .card{padding-bottom:7px}
+  #setup .chip{padding:3px 4px 3px 9px}
+  #setup .chip button{width:24px;height:24px}
+  #setup .chip.add{padding:0}
+  #setup .chip.add button{width:auto;height:auto;padding:6px 11px}
+  #setup .seg button{padding:8px 14px}
+}
 #setup .panel>*{flex:0 0 auto}
+#setup .foot{position:sticky;bottom:calc(var(--pad)*-1);justify-content:space-between;margin:0 calc(var(--pad)*-1) calc(var(--pad)*-1);padding:10px var(--pad) var(--pad);background:#14181c}
 #results .panel>*{flex:0 0 auto}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:8px}
 .card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:0 0 10px;border-radius:12px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);overflow:hidden}
@@ -194,12 +241,17 @@ tr.first td{background:rgba(255,211,77,.08)}
 #vping{font-size:12px;color:var(--dim);font-weight:700}
 #vmsg{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:9px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:700;z-index:8}
 body.viewer #lobby{display:none}
-body.readying #vPair{display:none}
+body.viewer #topMid{left:300px;right:300px}
+body.viewer #topRight,body.viewer #results .row{display:none}      /* the main screen's buttons */
+#hud:not([hidden])~#vmsg{top:auto;bottom:18px;left:18px;transform:none}
+body.readying #vPair,body.spawning #vPair,#results:not([hidden])~#vhud #vPair{display:none}
 
 @media (max-width:1000px){
   #lobby{grid-template-columns:1fr 1fr;grid-template-rows:auto;overflow:auto}
   #lobby .spacer{display:none}
 }
+/* Inside a phone's scope there is only the picture. */
+body.scope>:not(#c){display:none!important}
 @media (prefers-reduced-motion:reduce){ .kf{animation:none} .zc.con{animation:none} #roundTag .clk.hot{animation:none} }
 </style>
 </head>
@@ -238,13 +290,13 @@ body.readying #vPair{display:none}
 
 <section id="hud" hidden>
   <div id="roundTag"></div>
-  <div id="scorebar"></div>
-  <div id="objbar" hidden></div>
+  <div id="topMid"><div id="scorebar"></div><div id="objbar" hidden></div></div>
   <div id="topRight"><button class="btn ghost small" id="muteBtn" type="button">Sound on</button><button class="btn ghost small" id="endBtn" type="button">End session</button></div>
   <div id="feed"></div>
 </section>
 <div id="banner" hidden><h2 id="bannerT"></h2><p id="bannerS"></p></div>
 <section id="ready" hidden><div id="readyPanel" class="panel"></div></section>
+<section id="spawn" hidden></section>
 
 <section id="setup" hidden>
   <div class="panel" role="dialog" aria-labelledby="setupTitle">
@@ -253,11 +305,12 @@ body.readying #vPair{display:none}
     <div id="setupPlayers" class="chips"></div>
     <div class="eyebrow">Mode</div>
     <div id="modeCards" class="cards"></div>
+    <div id="teamRow" hidden><div class="seg" id="teamSeg" role="group" aria-label="How many teams"></div><span class="note" id="teamHint"></span></div>
     <div class="eyebrow">Arena</div>
     <div id="mapCards" class="cards"></div>
     <div class="eyebrow" id="lenLabel">Length</div>
     <div class="seg" id="lenSeg" role="group" aria-label="Match length"></div>
-    <div class="row" style="justify-content:space-between;align-items:center">
+    <div class="row foot">
       <span class="note" id="setupHint">Choose a mode.</span>
       <div class="row"><button class="btn ghost" id="setupBack" type="button">Back</button><button class="btn" id="goBtn" type="button" disabled>Start</button></div>
     </div>
@@ -314,6 +367,7 @@ body.readying #vPair{display:none}
 <script src="js/world.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/nav.js"></script>
 <script src="js/match.js"></script>
 <script src="js/tanks.js"></script>
 <script src="js/airstrike.js"></script>
@@ -321,6 +375,7 @@ body.readying #vPair{display:none}
 <script src="js/ui.js"></script>
 <script src="js/net.js"></script>
 <script src="js/view.js"></script>
+<script src="js/scope.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

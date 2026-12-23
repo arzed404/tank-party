@@ -2,6 +2,12 @@
 // Shared helpers, tuning tables and content definitions.
 // Loaded first: every other file reads from here.
 
+// Which version of the game this is. A phone and a big screen on different
+// versions cannot be trusted to understand each other, so whichever is behind is
+// turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
+// with every release that touches the phone page or the messages.
+const BUILD = 2;
+
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -116,7 +122,9 @@ const CFG = {
   kerb: 0.3,                 // a tank bumps straight over anything lower than this
   floor: -0.05,              // ground below this is water or a ravine: never driveable
   elevMax: 15 * Math.PI / 180,  // how far the sniper's barrel tilts, up or down
-  respawn: 3.2, spawnShield: 2.2,
+  scopeUp: 26 * Math.PI / 180, scopeDown: 32 * Math.PI / 180,   // and how far through the scope
+  respawn: 3, spawnShield: 2.2, // seconds until a destroyed tank goes back in by itself
+  firstSpawn: 12,               // the same for somebody who has only just joined
   maxPlayers: 8,
   flagDrag: 0.85, aimAssist: 0.08,           // radians of magnetism toward a target under the reticle
   lockCone: 0.6,             // half-angle the assist lock searches in
@@ -129,17 +137,22 @@ const COLORS = [
   { name: 'Purple', hex: '#9b5de5' }, { name: 'Cyan', hex: '#19b9cc' },
   { name: 'Orange', hex: '#f0783c' }, { name: 'Pink', hex: '#e2576f' },
 ];
+// Every palette stays inside its own hue: with four sides on the field, a yellow
+// tank on the red team is a tank everybody shoots at.
 const TEAMS = [
-  { name: 'Crimson', hex: '#e0483a', dim: '#7d2a22', pal: ['#e0483a', '#f0783c', '#f0b429', '#e2576f'] },
-  { name: 'Azure', hex: '#2f7de1', dim: '#1d4a85', pal: ['#2f7de1', '#19b9cc', '#36b37e', '#9b5de5'] },
+  { name: 'Crimson', hex: '#e8452f', pal: ['#e8452f', '#ff8a78', '#b52a1c', '#f0607c'] },
+  { name: 'Azure', hex: '#2f7de1', pal: ['#2f7de1', '#7ab8ff', '#2450ad', '#35a7dc'] },
+  { name: 'Jade', hex: '#27b36b', pal: ['#27b36b', '#7fe0a4', '#157a48', '#5cc9b0'] },
+  { name: 'Amber', hex: '#f2b01e', pal: ['#f2b01e', '#ffdc73', '#c07f0a', '#e6c45a'] },
 ];
+const MAX_TEAMS = TEAMS.length;
 
 // CPU tanks are named rather than coloured, because team modes repaint them.
 const BOT_NAMES = ['Rusty', 'Bolt', 'Mako', 'Pike', 'Vega', 'Crank', 'Nomad', 'Tusk', 'Ember', 'Flint', 'Scrap', 'Dozer'];
 
 const KB_SCHEMES = [
-  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, mouse: true, raise: 'KeyR', lower: 'KeyF' },
-  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, mouse: false, raise: 'Quote', lower: 'Semicolon' },
+  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, call: 'KeyE', mouse: true, raise: 'KeyR', lower: 'KeyF' },
+  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, call: 'KeyL', mouse: false, raise: 'Quote', lower: 'Semicolon' },
 ];
 
 // ---------------- Guns ----------------
@@ -175,7 +188,7 @@ const WEAPONS = {
   },
   sniper: {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
-    blurb: '60% a hit, any range. Tilt it up or down.', hint: 'Slider tilts the barrel. Push out to fire.',
+    blurb: '60% a hit, any range. Tilt it up or down.', hint: 'Tap Scope and look down the barrel.',
     flat: true, elev: true, charge: 0, v: 170, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
     dmg: 0.6, splash: 1.6, knock: 12, reload: 2, turret: 1.15, shellR: 0.85, trail: 0.008,
     life: 99,
@@ -225,16 +238,17 @@ const PICKUPS = [
   { key: 'shield', name: 'Shield', does: 'Blocks the next hit', tint: 0x5fd3f3, css: '#5fd3f3' },
   { key: 'triple', name: 'Triple Shot', does: 'Next shot fires three', tint: 0xff9f43, css: '#ff9f43' },
   { key: 'big', name: 'Heavy Shell', does: 'Next shot hits harder', tint: 0xff6a4d, css: '#ff6a4d' },
-  { key: 'strike', name: 'Air Strike', does: 'Place the target, then press CALL', tint: 0xc77dff, css: '#c77dff' },
+  { key: 'strike', name: 'Air Strike', does: 'Press CALL to open the target map', tint: 0xc77dff, css: '#c77dff' },
   { key: 'speed', name: 'Speed Boost', does: 'Twice as fast for 5 seconds', tint: 0xc6f53d, css: '#c6f53d' },
 ];
 const PICKUP_KEYS = PICKUPS.map(p => p.key);
-// The heavy shell each air strike jet drops. Not a gun anybody holds.
-const STRIKE = { key: 'strike', flat: false, grav: 1, dmg: 0.55, splash: 5, knock: 14, burst: true };
-const STRIKE_RADIUS = 6;                      // the ring on the ground: get out of it
+// The heavy shell each air strike jet drops. Not a gun anybody holds. Two of
+// them fall, so a tank caught square by both loses half its health.
+const STRIKE = { key: 'strike', flat: false, grav: 1, dmg: 0.25, splash: 5, knock: 14, burst: true };
+const STRIKE_RADIUS = 6;                      // how much ground the pair of them covers
 
 // ---------------- Game modes ----------------
-// teams   : two sides instead of a free-for-all
+// teams   : two, three or four sides instead of a free-for-all
 // respawn : destroyed tanks come back instead of sitting out the round
 // needs   : map features a mode cannot run without
 const MODES = {
@@ -246,19 +260,19 @@ const MODES = {
   },
   tdm: {
     key: 'tdm', name: 'Team Deathmatch', short: 'Team DM',
-    blurb: 'Two teams, endless respawns. First team to the kill target takes it.',
+    blurb: 'Endless respawns. First team to the kill target takes it.',
     teams: true, respawn: true, unit: 'kills', needs: 'bases',
     lengths: [['Short · 15', 15, 300], ['Normal · 25', 25, 480], ['Long · 40', 40, 720]],
   },
   dom: {
     key: 'dom', name: 'Domination', short: 'Domination',
-    blurb: 'Three points spread around the map. The one near your base falls fast, theirs takes real work - and pays double.',
+    blurb: 'Capture points spread around the map. The one near your base falls fast, theirs takes real work - and pays double.',
     teams: true, respawn: true, unit: 'points', needs: 'zones',
     lengths: [['Short · 150', 150, 360], ['Normal · 250', 250, 540], ['Long · 400', 400, 780]],
   },
   ctf: {
     key: 'ctf', name: 'Capture the Flag', short: 'Capture Flag',
-    blurb: 'Drive their flag back to your stand. Yours has to be home for it to count.',
+    blurb: 'Drive an enemy flag back to your stand. Yours has to be home for it to count.',
     teams: true, respawn: true, unit: 'captures', needs: 'flags',
     lengths: [['Short · 3', 3, 420], ['Normal · 5', 5, 600], ['Long · 7', 7, 900]],
   },
@@ -275,4 +289,5 @@ const ZONE_TIER = ['near', 'middle', 'deep'];
 const ZONE_SCORE_RATE = 1.5;              // base points a second for one zone
 
 // ---------------- Supply drops ----------------
-const DROP = { first: 9.3, every: 13.3, max: 3, fall: 9, high: 30, grab: 3.2, heal: 0.15 };
+// `count` crates come down together, never more than `max` on the field at once.
+const DROP = { first: 4.65, every: 6.65, count: 2, max: 6, fall: 9, high: 30, grab: 3.2, heal: 0.15 };

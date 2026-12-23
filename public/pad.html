@@ -64,14 +64,14 @@ input:focus{outline:none;border-color:var(--fg)}
 /* Top bar */
 #pad{gap:6px}
 .bar{display:flex;align-items:center;gap:10px;min-height:40px}
-.chip{display:flex;align-items:center;gap:7px;font-weight:800;font-size:16px;min-width:0;flex:none}
+.chip{display:flex;align-items:center;gap:7px;font-weight:800;font-size:16px;min-width:44px;flex:0 1 auto}
 .chip i{width:16px;height:16px;border-radius:5px;background:var(--me);flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
 .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:24vw}
-.hp{flex:1;height:11px;border-radius:6px;background:var(--panel);overflow:hidden;min-width:50px;border:1px solid var(--line)}
+.hp{flex:1 0 34px;height:11px;border-radius:6px;background:var(--panel);overflow:hidden;border:1px solid var(--line)}
 .hp b{display:block;height:100%;width:100%;background:var(--me);transition:width .15s}
 .stat{font-variant-numeric:tabular-nums;font-weight:700;font-size:14px;white-space:nowrap}
 .stat em{font-style:normal;color:var(--dim);font-weight:600;margin-left:3px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
-#teamTag{font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border-radius:7px;border:1px solid var(--line)}
+#teamTag{white-space:nowrap;font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border-radius:7px;border:1px solid var(--line)}
 #ping{font-size:11px;color:var(--dim);min-width:42px;text-align:right}
 #ping.bad{color:var(--danger)}
 #status{text-align:center;font-weight:700;font-size:14px;min-height:19px;color:var(--dim)}
@@ -106,10 +106,6 @@ input:focus{outline:none;border-color:var(--fg)}
 #aimZone.lob .base::before{display:none}
 #aimZone.lob.firing .knob.aim{border-color:#c6a2ff;box-shadow:0 4px 12px rgba(0,0,0,.5), 0 0 0 4px var(--hot)}
 #aimZone.lob.cool .knob.aim{border-width:2px;border-color:var(--dim);box-shadow:none}
-/* An air strike in hand: the stick drives its target ring instead of the gun. */
-#aimZone.place .base::before{display:none}
-#aimZone.place .knob.aim{border-color:#c77dff;box-shadow:0 4px 12px rgba(0,0,0,.5), 0 0 16px #c77dff}
-#aimZone.place .wname{color:#dcb2ff}
 .needle{position:absolute;left:50%;top:50%;width:84px;height:0;pointer-events:none;transform-origin:0 0;z-index:2}
 .needle::after{content:"";position:absolute;left:64px;top:-10px;border:10px solid transparent;border-left-color:var(--hot);filter:drop-shadow(0 0 4px rgba(0,0,0,.7))}
 .needle::before{content:"";position:absolute;left:12px;top:-2.5px;width:54px;height:5px;border-radius:3px;background:var(--hot);opacity:.95}
@@ -121,9 +117,9 @@ input:focus{outline:none;border-color:var(--fg)}
 .needle.want::before{display:none}
 .needle.on::after{border-left-color:var(--ok)}
 .needle.on::before{background:var(--ok)}
-.dead .controls{opacity:.35}
+.dead .zone,.dead #abil{opacity:.35}
 
-/* Repair button, what you are carrying, and the assist lock */
+/* Repair, calling the air strike, what you are carrying, and the assist lock */
 #abil{display:flex;flex-direction:column;gap:7px;justify-content:center;width:80px;flex:none}
 .ab{position:relative;flex:1;max-height:110px;min-height:54px;border:0;border-radius:16px;padding:0;color:var(--fg);
   background:conic-gradient(var(--c) calc(var(--p,0) * 1turn),rgba(255,255,255,.07) 0);touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;isolation:isolate}
@@ -149,6 +145,21 @@ input:focus{outline:none;border-color:var(--fg)}
 #buff b{white-space:nowrap;font-size:11px}
 #buff.on{border-style:solid;border-color:var(--bc);background:color-mix(in srgb,var(--bc) 18%,var(--panel));color:var(--bc)}
 #buff small{font-weight:600;font-size:9px;line-height:1.15;text-transform:none;letter-spacing:0;color:var(--fg);opacity:.8}
+/* On its side with the browser's own bars showing, a phone is short: the column
+   gives up its small print before it gives up a button. */
+@media (orientation:landscape) and (max-height:330px){
+  #abil{gap:5px}
+  .ab{min-height:40px}
+  .ab svg{width:18px;height:18px}
+  #buff{height:32px}
+  #buff small{display:none}
+  #lockBtn{height:38px}
+}
+@media (orientation:landscape) and (max-height:265px){
+  #buff{height:24px}
+  #lockBtn{height:30px}
+  #lockBtn small{display:none}
+}
 
 /* The sniper's tilt slider: its own strip on the outer edge of the aim side.
    It holds wherever you leave it; a tap near the middle levels the barrel. */
@@ -162,6 +173,71 @@ input:focus{outline:none;border-color:var(--fg)}
 #elev .cap.up{top:6px}
 #elev .cap.down{bottom:6px}
 #aimZone.tilt .hint{right:56px}
+/* And the way into its scope, in the corner across from it. */
+#scopeBtn{position:absolute;left:8px;top:8px;z-index:3;width:58px;height:52px;padding:0;border-radius:14px;border:2px solid rgba(142,234,255,.6);
+  background:rgba(0,0,0,.4);color:#8eeaff;font:800 10px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#scopeBtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#scopeBtn:active{transform:scale(.95);background:rgba(142,234,255,.25)}
+
+/* The air strike map. It takes the place of everything but the drive stick. */
+#mapZone{flex:2.4;display:flex;gap:8px;min-width:0;min-height:0}
+#mapCv{flex:1;min-width:0;min-height:0;width:0;height:100%;display:block;border-radius:16px;border:1px solid #7d4fa3;background:#0d1216;touch-action:none}
+#mapSide{flex:none;width:clamp(96px,17vw,136px);display:flex;flex-direction:column;gap:8px}
+#mapSide .mt{flex:1;min-height:0;overflow:hidden;font-size:12px;line-height:1.35;color:var(--dim)}
+#mapSide .mt b{display:block;font:900 15px/1.15 var(--display);color:#dcb2ff;margin-bottom:4px}
+#mapDrop{flex:none;height:min(34%,104px);min-height:62px;border:0;border-radius:18px;background:#c77dff;color:#1c0f28;font:900 22px var(--display);text-transform:uppercase;letter-spacing:.04em;touch-action:manipulation}
+#mapDrop:disabled{background:var(--panel);color:var(--dim);box-shadow:inset 0 0 0 2px var(--line)}
+#mapDrop:not(:disabled){animation:abpulse 1.2s ease-in-out infinite}
+#mapBack{flex:none;height:48px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--fg);font:800 13px var(--body);letter-spacing:.06em;text-transform:uppercase;touch-action:manipulation}
+#mapDrop:active,#mapBack:active{transform:scale(.97)}
+.mapping #abil,.mapping #aimZone,.mapping #status{display:none}
+@media (max-height:460px) and (orientation:landscape){ .mapping .bar{display:none} }
+
+/* Looking down the scope. The picture is the game itself, drawn from the end of
+   the barrel in a frame of its own (js/scope.js); the rest is laid over it. Put
+   away it keeps its size, so it is ready to look through. */
+#scope{position:fixed;inset:0;z-index:20;background:#04070a;overflow:hidden;color:#eaf6ff}
+#scope.off{visibility:hidden;pointer-events:none}
+#glass{position:absolute;inset:0;pointer-events:none}
+#glass iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
+#glass .rim{position:absolute;inset:0;background:radial-gradient(circle closest-side,transparent 93%,rgba(0,0,0,.55) 95.5%,rgba(2,5,8,.8) 99%,rgba(2,5,8,.88) 130%)}
+#glass svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#0b1014;stroke-width:1.1}
+#glass svg .in{stroke:#eaf6ff;stroke-width:.45}
+#glass svg .dot{stroke:none;fill:#ff5a4e}
+#scope.foe svg .in{stroke:#ff5a4e}
+#glass svg .mark{stroke:#fff;stroke-width:1.6;stroke-linecap:round;opacity:0}
+#scope.hit svg .mark{animation:hitmark .5s ease-out}
+#scope.down svg .mark{stroke:#ff5a4e;animation:hitmark .9s ease-out}
+@keyframes hitmark{0%{opacity:1;transform:scale(1.5)}25%{transform:scale(1)}100%{opacity:0}}
+#glass::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,transparent 40%,rgba(255,60,40,.75));opacity:0}
+#scope.hurt #glass::after{animation:hurt .5s ease-out}
+@keyframes hurt{0%{opacity:1}100%{opacity:0}}
+#scopeRead{position:absolute;left:50%;top:66%;transform:translateX(-50%);text-align:center;white-space:nowrap;font:800 15px var(--body);font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 8px #000}
+#scopeRead b{display:block;font-size:17px;min-height:1.2em}
+#scopeWait{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#04070a;font-weight:700;color:var(--dim)}
+#scope.wait #scopeWait{display:flex}
+#scopeHp{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:min(150px,26vw);height:12px;border-radius:7px;overflow:hidden;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25)}
+#scopeHp b{display:block;height:100%;width:100%;background:var(--me);transition:width .15s}
+#scopeExit{position:absolute;right:max(14px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));height:46px;padding:0 16px;border-radius:14px;border:2px solid rgba(255,255,255,.35);background:rgba(8,12,16,.7);color:#fff;font:800 13px var(--body);letter-spacing:.05em;text-transform:uppercase;touch-action:manipulation;z-index:2}
+#scopeExit:active{transform:scale(.96)}
+#scopeStick{position:absolute;left:0;top:64px;bottom:0;width:46%;border:0;border-radius:0;background:none;overflow:visible}
+#scopeStick .base{background:rgba(6,10,14,.45);border-color:rgba(255,255,255,.3)}
+#scopeStick .knob{opacity:.9}
+/* The trigger. The ring round it fills as the next shell goes in. */
+#scopeFire{position:absolute;right:max(30px,calc(env(safe-area-inset-right) + 18px));bottom:max(34px,calc(env(safe-area-inset-bottom) + 22px));width:122px;height:122px;padding:0;border:0;border-radius:50%;
+  background:radial-gradient(circle at 50% 38%,#ff7a5c,#d8351f 70%);background-clip:content-box;color:#fff;font:900 22px var(--display);letter-spacing:.05em;text-transform:uppercase;touch-action:none;z-index:2}
+#scopeFire{padding:13px}
+#scopeFire svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:7;transform:rotate(-90deg)}
+#scopeFire .track{stroke:rgba(255,255,255,.18)}
+#scopeFire .load{stroke:var(--ok);stroke-linecap:round;stroke-dasharray:1 1;stroke-dashoffset:calc(1 - var(--p,1))}
+#scopeFire.cool{color:rgba(255,255,255,.55);background-image:radial-gradient(circle at 50% 38%,#6b4a44,#43302c 70%)}
+#scopeFire.cool .load{stroke:var(--hot)}
+#scopeFire.held{transform:scale(.95)}
+@media (orientation:portrait){
+  #glass{bottom:36%}
+  #scopeStick{top:auto;height:36%;width:56%}
+}
 
 /* What you just drove over */
 #toast{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:4;pointer-events:none;display:flex;flex-direction:column;align-items:center;gap:1px;
@@ -169,16 +245,45 @@ input:focus{outline:none;border-color:var(--fg)}
 #toast b{font:900 18px var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--tc)}
 #toast span{font-weight:700;font-size:13px}
 
-/* The ready step before every round */
-.ready{display:flex;flex-direction:column;gap:7px;width:min(600px,100%);margin:auto 0}
-.ready h2{margin:0;font:900 20px var(--display)}
-.ready .last{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:700}
-.ready .pv{height:clamp(56px,18vh,140px)}
-.ready .go{background:var(--ok);color:#0d1410;font-size:22px;padding:15px 20px;position:sticky;bottom:0;box-shadow:0 0 0 4px rgba(16,19,23,.9)}
-.ready .go:disabled{opacity:1;background:var(--panel);color:var(--ok);border:2px solid var(--ok)}
-.ready .wait{font-size:13px;color:var(--dim);font-weight:700}
-@media (max-height:460px){ .ready .opt small{display:none} .ready{gap:5px} .ready h2{font-size:17px} .ready .go{font-size:19px;padding:12px 16px} }
-@media (max-height:360px){ #overlay{padding:6px 10px} .ready .lbl,.ready .wait,.ready .last{display:none} .ready .pv{height:52px} .ready .opt{padding:6px 5px} .ready .go{padding:9px 16px} }
+/* Getting ready: the gun, the side and the button. The same panel serves the
+   lobby, the start of a round and the way back in after being destroyed. */
+.prep{display:flex;flex-direction:column;gap:7px;width:min(600px,100%)}
+.prep h2{margin:0;font:900 20px/1.2 var(--display);overflow-wrap:anywhere}
+.prep .last{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.prep .btn{width:100%;position:sticky;bottom:0;box-shadow:0 0 0 4px rgba(16,19,23,.9)}
+.prep .btn.ghost{background:var(--panel)}
+.prep .go{background:var(--ok);color:#0d1410;font-size:22px;padding:15px 20px}
+.prep .go:disabled{opacity:1;background:var(--panel);color:var(--ok);border:2px solid var(--ok)}
+.prep .wait{font-size:13px;line-height:1.35;color:var(--dim);font-weight:700}
+/* On the way back in, the button empties as the clock runs down. */
+.prep .go.timed{background:linear-gradient(90deg,var(--ok) calc(var(--left,1) * 100%),#2b6e4c 0)}
+/* A phone on its side has no height to spare: the picture goes on the left and
+   everything there is to press goes beside it, all of it in view. */
+@media (orientation:landscape) and (max-height:520px){
+  .prep{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.75fr);grid-template-rows:repeat(6,auto);gap:6px 12px;width:min(880px,100%)}
+  .prep .loadout{display:contents}
+  .prep .lbl,.prep .opt small.b{display:none}
+  .prep header{grid-column:1/-1}
+  .prep>*,.prep .loadout>*{grid-column:2}
+  .prep .pvslot{grid-column:1;grid-row:2/span 5;position:relative;min-height:84px}
+  .prep .pv{position:absolute;inset:0;height:auto}
+  .covered #status{display:none}               /* the panel already says it */
+  .prep h2{font-size:18px}
+  .prep .last{font-size:11px}
+  .prep .opt{padding:9px 5px;justify-content:center;min-height:42px}
+  .prep .btn{font-size:16px;padding:11px 16px}
+  .prep .go{font-size:20px;padding:12px 16px}
+}
+@media (orientation:landscape) and (max-height:330px){
+  #overlay{padding:7px 10px}
+  .prep{gap:5px 10px}
+  .prep h2{font-size:16px}
+  .prep .last{display:none}
+  .prep .opt{padding:5px 4px;min-height:36px}
+  .prep .wait{font-size:12px}
+  .prep .btn,.prep .go{padding:8px 16px}
+}
+@media (orientation:landscape) and (max-height:265px){ .prep .wait{display:none} }
 
 /* Overlay panels */
 #overlay{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:10px;text-align:center;background:rgba(16,19,23,.975);backdrop-filter:blur(6px);border-radius:20px;padding:12px;overflow:auto}
@@ -190,36 +295,28 @@ input:focus{outline:none;border-color:var(--fg)}
 .loadout{display:flex;flex-direction:column;gap:5px;width:min(560px,100%)}
 .loadout .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
 .loadout .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
-.loadout .grid.g3{grid-template-columns:repeat(3,1fr)}
 .loadout .opt{font:700 12px var(--body);padding:8px 5px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation;display:flex;flex-direction:column;gap:2px;align-items:center}
 .loadout .opt small{font-weight:500;color:var(--dim);font-size:10px;line-height:1.2}
 .loadout .opt.on{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 20%,var(--panel))}
+/* Which team you are on. Each button has its side's colour and how many are on it. */
+.sides .grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:1fr}
+.loadout .side{flex-direction:row;flex-wrap:wrap;justify-content:center;align-content:center;gap:2px 6px;min-height:42px}
+.loadout .side i{width:12px;height:12px;border-radius:4px;background:var(--t);flex:none}
+.loadout .side small{font-size:12px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.loadout .side.on{border-color:var(--t);background:color-mix(in srgb,var(--t) 30%,var(--panel));box-shadow:0 0 0 1px var(--t)}
+.sides .warn{color:var(--hot);font-size:12.5px;font-weight:700}
 .pv{position:relative;flex:none;width:100%;height:clamp(84px,22vh,150px);border-radius:12px;overflow:hidden;background:#242c34;border:1px solid var(--line)}
 .pv canvas{display:block;width:100%;height:100%}
 .pvtag{position:absolute;left:9px;top:7px;font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase;color:#ffc98a;text-shadow:0 1px 4px rgba(0,0,0,.8)}
 .pvnote{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--dim)}
 .pv.live .pvnote{display:none}
-.pick{display:flex;flex-direction:column;gap:7px;width:min(640px,100%)}
-.pick .lbl{font-size:11px;letter-spacing:.12em;text-transform:uppercase;text-align:left}
-.pick .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
-.pick .grid.m{grid-template-columns:repeat(4,1fr)}
-.pick .grid.r{grid-template-columns:repeat(3,1fr)}
-.pick .opt{font:700 13px var(--body);padding:9px 6px;border-radius:10px;border:2px solid var(--line);background:var(--panel);color:var(--fg);touch-action:manipulation}
-.pick .opt.on{border-color:var(--me);background:color-mix(in srgb,var(--me) 25%,var(--panel))}
-.pchips{display:flex;flex-wrap:wrap;gap:5px}
-.pchip{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 8px;border-radius:9px;border:1px solid var(--line);background:var(--panel);font:700 12px var(--body);color:var(--fg)}
-.pchip i{width:11px;height:11px;border-radius:3px}
-.pchip button{border:0;border-radius:6px;width:28px;height:28px;background:rgba(255,255,255,.1);color:var(--fg);font-size:13px;touch-action:manipulation}
-.pchip.add{padding:7px 11px;border-style:dashed;font-weight:800}
-.pick .acts{display:flex;gap:8px;justify-content:flex-end}
-.pick .btn{padding:10px 16px;font-size:14px}
 #rankBig{font:900 46px/1 var(--display)}
 .resbox{display:flex;flex-direction:column;gap:8px;width:min(560px,100%)}
+.resbox .btn{position:sticky;bottom:0;background:var(--panel);box-shadow:0 0 0 6px rgba(16,19,23,.95)}
 .rtop{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left}
 .rsum{font-size:13px;line-height:1.5;text-align:right}
 .rsum b{font-size:17px}
-.tline{display:flex;align-items:center;justify-content:center;gap:8px;font:900 18px var(--display)}
-.tline i{color:var(--dim);font-style:normal}
+.tline{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 16px;font:900 18px var(--display)}
 .rtab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 .rtab th{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);text-align:right;padding:4px 6px;border-bottom:1px solid var(--line)}
 .rtab th:nth-child(2){text-align:left}
@@ -230,9 +327,21 @@ input:focus{outline:none;border-color:var(--fg)}
 .rtab .sw{width:12px;height:12px;border-radius:4px;flex:none}
 .rtab tr.me td{background:rgba(255,255,255,.08)}
 #fsBtn,#menuBtn{font-size:11px;padding:7px 9px}
+#fsBtn svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .sidebtns{display:flex;gap:6px}
+/* This page and the big screen are different versions of the game. */
+#stale{align-items:center;justify-content:center;gap:16px;text-align:center;z-index:30;background:var(--bg)}
+#stale p{margin:0;max-width:440px;line-height:1.5}
+#stale .btn{text-decoration:none}
 @media (orientation:portrait){
+  .bar{gap:8px}
+  #ping:not(.bad){display:none}
   .controls{flex-direction:column}
+  #mapZone{flex:3;flex-direction:column;order:-1}
+  #mapCv{width:100%;height:0}
+  #mapSide{width:auto;flex-direction:row;align-items:stretch}
+  #mapDrop{order:3;height:64px;width:34%}
+  #mapBack{order:2;height:64px;width:24%}
   #abil{flex-direction:row;width:auto;height:66px;flex:none;align-items:stretch}
   .ab{max-height:none;flex:1.4}
   #buff{flex:1;height:auto;min-width:92px}
@@ -264,7 +373,7 @@ input:focus{outline:none;border-color:var(--fg)}
     <div id="ping">-- ms</div>
     <div class="sidebtns">
       <button id="menuBtn" class="btn ghost" type="button" hidden>Menu</button>
-      <button id="fsBtn" class="btn ghost" type="button">Full screen</button>
+      <button id="fsBtn" class="btn ghost" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
   </div>
   <div id="status">Connecting...</div>
@@ -287,8 +396,18 @@ input:focus{outline:none;border-color:var(--fg)}
       <div class="knob aim"></div>
       <div class="wname" id="fireWeapon">Cannon</div>
       <div class="hint" id="aimHint">Aim &middot; push out to fire</div>
+      <button type="button" id="scopeBtn" hidden aria-label="Look down the scope">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>Scope</button>
       <div id="elev" hidden role="slider" aria-label="Barrel tilt" aria-valuemin="-15" aria-valuemax="15">
         <span class="cap up">Up</span><div class="track"></div><div class="mid"></div><div class="thumb">0&deg;</div><span class="cap down">Down</span>
+      </div>
+    </div>
+    <div id="mapZone" hidden>
+      <canvas id="mapCv"></canvas>
+      <div id="mapSide">
+        <div class="mt"><b>Air Strike</b><span id="mapHint"></span></div>
+        <button type="button" id="mapDrop" disabled>Drop</button>
+        <button type="button" id="mapBack">Back</button>
       </div>
     </div>
     <div id="toast" hidden><b></b><span></span></div>
@@ -296,10 +415,39 @@ input:focus{outline:none;border-color:var(--fg)}
   </div>
 </section>
 
+<section id="scope" class="off" aria-label="Sniper scope">
+  <div id="glass">
+    <div class="rim"></div>
+    <svg viewBox="-100 -100 200 200" aria-hidden="true">
+      <path d="M-93 0H-7M7 0H93M0-93V-7M0 7V93M-20-2.5V2.5M-40-2.5V2.5M-60-2.5V2.5M20-2.5V2.5M40-2.5V2.5M60-2.5V2.5M-2.5-20H2.5M-2.5-40H2.5M-2.5-60H2.5M-2.5 20H2.5M-2.5 40H2.5M-2.5 60H2.5"/>
+      <path class="in" d="M-93 0H-7M7 0H93M0-93V-7M0 7V93M-20-2.5V2.5M-40-2.5V2.5M-60-2.5V2.5M20-2.5V2.5M40-2.5V2.5M60-2.5V2.5M-2.5-20H2.5M-2.5-40H2.5M-2.5-60H2.5M-2.5 20H2.5M-2.5 40H2.5M-2.5 60H2.5"/>
+      <circle class="dot" r="1"/>
+      <path class="mark" d="M-14-14L-7-7M14-14L7-7M-14 14L-7 7M14 14L7 7"/>
+    </svg>
+    <div id="scopeRead"><b></b><span></span></div>
+  </div>
+  <div id="scopeWait">Opening the scope&hellip;</div>
+  <div id="scopeHp"><b></b></div>
+  <div id="scopeStick" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Turn the gun</div></div>
+  <button type="button" id="scopeFire" aria-label="Fire">
+    <svg viewBox="0 0 122 122" aria-hidden="true"><circle class="track" cx="61" cy="61" r="56"/><circle class="load" cx="61" cy="61" r="56" pathLength="1"/></svg>Fire</button>
+  <button type="button" id="scopeExit">Exit scope</button>
+</section>
+
+<section id="stale" class="screen" hidden>
+  <h1></h1>
+  <p></p>
+  <a class="btn" href="/pad"></a>
+  <p class="muted" style="font-size:13px">Still seeing this? Close this tab, then scan the code on the big screen again.</p>
+</section>
+
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/core.js"></script>
 <script>
 'use strict';
+// This page's own version. It only joins a game of the same version: BUILD in
+// js/core.js, which is bumped together with this one.
+const PAGE_BUILD = 2;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -320,7 +468,7 @@ function giveUpIfLost(){
   leaveRoom('Lost the game screen. Tap Join game to try again.');
   return true;
 }
-let state = { phase:'lobby', alive:false, ct:1.15, wp:'cannon' };
+let state = { phase:'lobby', alive:false, wp:'cannon' };
 const input = { x:0, y:0, ax:0, ay:0, f:0, lock:0, elev:0 };
 let lastSent = '', lastSendAt = 0, sendTimer = 0;
 // Live turret feedback from the big screen: where the gun points right now.
@@ -368,7 +516,8 @@ async function showDiag(){
   ].join('\n');
 }
 
-function onLinkOpen(){ retry = 0; lostAt = 0; setStatus('Connected. Waiting for the screen...'); raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined })); }
+function onLinkOpen(){ retry = 0; lostAt = 0; setStatus('Connected. Waiting for the screen...'); hello(); }
+function hello(){ if (!barred) raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined })); }
 function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
 
 function connectWs(){
@@ -473,9 +622,34 @@ function sayGoodbye(){
 // kept alive to come back to. Only a real unload gives up the seat.
 addEventListener('pagehide', e => { if (!e.persisted) sayGoodbye(); });
 addEventListener('beforeunload', sayGoodbye);
-addEventListener('pageshow', e => { if (e.persisted && myName) { wantOpen = true; retry = 0; connect(); } });
+addEventListener('pageshow', e => { if (e.persisted && inRoom()) { wantOpen = true; retry = 0; connect(); } });
+const inRoom = () => !!myName && !$('#pad').hidden;
+
+// This page and the big screen are different versions of the game: usually a tab
+// left open from before an update. A controller that half works is worse than one
+// that says why it will not, so nothing is joined until the two match.
+let barred = false;
+function outOfDate(theirs){
+  if (barred) return;
+  barred = true;
+  const mine = theirs > PAGE_BUILD, box = $('#stale');       // which of the two is behind
+  const q = new URLSearchParams({ t: Date.now().toString(36) });     // a new address is never served from a cache
+  if (room) q.set('room', room);
+  if (viaScreen) q.set('via', viaScreen);
+  box.querySelector('h1').textContent = mine ? 'This controller is out of date' : 'The big screen is out of date';
+  box.querySelector('p').textContent = mine ? 'The game has been updated since this tab was opened. Open the new version to join.'
+    : 'The game has been updated since the big screen was opened. Reload it there, then join again.';
+  const a = box.querySelector('a');
+  a.textContent = mine ? 'Open the new version' : 'Join again';
+  a.href = '/pad?' + q;
+  sayGoodbye();
+  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+  Sight.close(); StrikeMap.close();
+  $('#pad').hidden = true; $('#join').hidden = true; box.hidden = false;
+}
 
 function onMessage(data){
+  if (barred) return;
   const c0 = data.charCodeAt(0);
   if (c0 === 97) {                      // 'a' = live turret feedback
     const a = data.split(',');
@@ -486,6 +660,7 @@ function onMessage(data){
     live.cool = (+a[5] || 0) / 100; live.at = performance.now();
     return;
   }
+  if (/^\{"t":"[wf]"/.test(data)) { Sight.feed(data); return; }      // the match itself, for the scope's picture
   let m; try { m = JSON.parse(data); } catch(e){ return; }
   if (m.t === 'p') {
     const rtt = Math.round(performance.now() - m.ts);
@@ -500,10 +675,17 @@ function onMessage(data){
     else setStatus('Open the game on the big screen.', false);
   }
   else if (m.t === 'full') setStatus('The game is full.', false);
-  else if (m.t === 's') { everOpen = true; lostAt = 0; Object.assign(state, m); if (m.ab) abRecv = performance.now(); render(); }
+  else if (m.t === 'old') outOfDate(m.v);
+  else if (m.t === 's') {
+    if (m.v !== PAGE_BUILD) { outOfDate(m.v || 0); return; }
+    everOpen = true; lostAt = 0; abRecv = performance.now();
+    Object.assign(state, m); render();
+  }
+  else if (m.t === 'plan' || m.t === 'mp') StrikeMap.feed(m);
+  else if (m.t === 'hit') Sight.hit(!!m.k);
   else if (m.t === 'got') showPickup(PICKUPS[m.k]);
   else if (m.t === 'buzz') buzz(m.ms || 40);
-  else if (m.t === 'hello?') raw(JSON.stringify({ t:'hello', name: myName, as:'pad', via: viaScreen || undefined }));
+  else if (m.t === 'hello?') hello();
 }
 
 // ---------- UI ----------
@@ -518,19 +700,57 @@ function showPickup(def){
   clearTimeout(toastT);
   toastT = setTimeout(() => { t.hidden = true; }, 3200);
 }
-const SHORT = { cannon:'Cannon', shotgun:'Shotgun', sniper:'Sniper', artillery:'Artillery' };
+// The two things a phone decides: which gun, and which side.
+const GUNS = `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
+  `<button type="button" class="opt" data-wp="${k}">${WEAPONS[k].name}<small class="b">${WEAPONS[k].blurb}</small></button>`).join('')}</div></div>`;
+const SIDES = '<div class="loadout sides" hidden><div class="lbl">Your team</div><div class="grid"></div><div class="warn" hidden></div></div>';
 
-function weaponHtml(){
-  return `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
-    `<button type="button" class="opt${state.wp === k ? ' on' : ''}" data-wp="${k}">${WEAPONS[k].name}<small>${WEAPONS[k].blurb}</small></button>`).join('')}</div></div>`;
+const ready = (title, button, last) => `<div class="prep"><header>${last ? `<div class="last">${esc(last)}</div>` : ''}<h2>${title}</h2></header>
+  ${SIDES}${GUNS}<div class="wait"></div>${button}</div>`;
+
+// Everything that covers the controls is a panel. It is built once and then kept
+// up to date in place, so a button is never swapped out from under a thumb.
+let panelAt = 0;
+function panel(key, html){
+  const ov = $('#overlay');
+  if (ov.dataset.key === key) return ov;
+  ov.dataset.key = key; ov.innerHTML = html || ''; ov.hidden = !html; ov.scrollTop = 0;
+  $('#pad').classList.toggle('covered', !!html);
+  panelAt = performance.now();
+  const slot = ov.querySelector('.pvslot');
+  if (slot) PV.mount(slot, state.wp, state.color);
+  return ov;
 }
-function teamHtml(){
-  if (!state.teams) return '';
-  const w = state.want;
-  return `<div class="loadout"><div class="lbl">Side</div><div class="grid g3">
-    <button type="button" class="opt${w == null ? ' on' : ''}" data-team="auto">Auto</button>
-    <button type="button" class="opt${w === 0 ? ' on' : ''}" data-team="0">Crimson</button>
-    <button type="button" class="opt${w === 1 ? ' on' : ''}" data-team="1">Azure</button></div></div>`;
+function syncPanel(){
+  const ov = $('#overlay');
+  if (ov.hidden) return;
+  ov.querySelectorAll('[data-wp]').forEach(b => b.classList.toggle('on', b.dataset.wp === state.wp));
+  if (ov.querySelector('.pvslot')) PV.show(state.wp, state.color);
+  const box = ov.querySelector('.sides');
+  if (box) syncSides(box);
+}
+// Which side you are on, or while the match is still being set up, which one you
+// would like. Once a match is running it is settled, unless you have only just joined.
+function syncSides(box){
+  const s = state, made = !!s.teams;
+  box.hidden = !s.sides || (s.phase === 'play' && !s.fresh);
+  if (box.hidden) return;
+  const grid = box.querySelector('.grid'), kind = `${made ? 'made' : 'wish'}${s.sides.length}`;
+  if (grid.dataset.kind !== kind) {
+    grid.dataset.kind = kind;
+    grid.innerHTML = s.sides.map((n, t) => `<button type="button" class="opt side" data-side="${t}" style="--t:${TEAMS[t].hex}"><i></i>${TEAMS[t].name}<small></small></button>`).join('')
+      + (made ? '' : '<button type="button" class="opt side" data-side="" style="--t:#8d99a4">Any</button>');
+  }
+  const mine = (made ? s.team : s.want) ?? null;
+  grid.querySelectorAll('button').forEach(b => {
+    const t = b.dataset.side === '' ? null : +b.dataset.side;
+    b.classList.toggle('on', t === mine);
+    b.setAttribute('aria-pressed', t === mine);
+    if (t != null) b.querySelector('small').textContent = s.sides[t];
+  });
+  const warn = box.querySelector('.warn');
+  warn.hidden = !s.one;
+  if (s.one) warn.textContent = `Everyone is on ${TEAMS[s.team].name}. Somebody has to switch before it can start.`;
 }
 function setStatus(text, big){ const el = $('#status'); el.textContent = text; el.classList.toggle('big', !!big); }
 
@@ -544,7 +764,7 @@ function resultsHtml(s){
       <td class="kk">${kills}</td><td>${deaths}</td>${s.objcol ? `<td>${caps}</td>` : ''}</tr>`;
   }).join('');
   const teamLine = s.teams && s.sc
-    ? `<div class="tline"><span style="color:${TEAMS[0].hex}">${TEAMS[0].name} ${s.sc[0]}</span><i>-</i><span style="color:${TEAMS[1].hex}">${TEAMS[1].name} ${s.sc[1]}</span></div>` : '';
+    ? `<div class="tline">${s.sc.map((v, t) => [v, t]).sort((a, b) => b[0] - a[0]).map(([v, t]) => `<span style="color:${TEAMS[t].hex}">${TEAMS[t].name} ${v}</span>`).join('')}</div>` : '';
   return `<div class="resbox">
     <div class="rtop"><div><div class="muted lbl">Your rank</div><div id="rankBig" style="color:var(--me)">#${s.rank}</div></div>
       <div class="rsum"><b>${s.kills}</b> kills<br><b>${s.deaths}</b> deaths<br><span class="muted">of ${s.total} players</span></div></div>
@@ -557,14 +777,15 @@ function resultsHtml(s){
 // Hand the slot back and return to the code prompt, ready for a different room.
 function leaveRoom(why){
   sayGoodbye();
-  state = { phase:'lobby', alive:false, ct:1.15, wp:'cannon' };
+  Sight.close(); StrikeMap.close();
+  state = { phase:'lobby', alive:false, wp:'cannon' };
   input.x = input.y = input.ax = input.ay = input.f = input.lock = 0; setElev(0, true);
   lobbing = null;
   $('#toast').hidden = true;
   if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
   conn = null; ws = null;
   $('#pad').hidden = true; $('#join').hidden = false;
-  $('#overlay').hidden = true; $('#overlay').innerHTML = '';
+  panel('');
   if (mode === 'peer') {
     room = '';
     try { history.replaceState(null, '', location.pathname); } catch(e){}
@@ -583,85 +804,107 @@ function render(){
   $('#kills').textContent = s.kills ?? 0;
   $('#pad').classList.toggle('dead', s.phase === 'play' && !s.alive);
   const tt = $('#teamTag');
-  if (s.teams && s.team != null) {
-    tt.hidden = false;
-    tt.textContent = s.sc ? `${TEAMS[s.team].name} ${s.sc[s.team]}-${s.sc[1 - s.team]}` : TEAMS[s.team].name;
+  tt.hidden = !s.teams || s.team == null;
+  if (!tt.hidden) {
+    // Your side's score against the best of the others.
+    tt.textContent = TEAMS[s.team].name + (s.sc ? ` ${s.sc[s.team]}-${Math.max(...s.sc.filter((v, t) => t !== s.team))}` : '');
     tt.style.color = TEAMS[s.team].hex; tt.style.borderColor = TEAMS[s.team].hex;
-  } else tt.hidden = true;
-  $('#fireWeapon').textContent = SHORT[s.wp] || 'Cannon';
+  }
+  if (s.phase !== 'lobby' && s.phase !== 'over') lobbyHidden = false;
+  $('#menuBtn').hidden = !(lobbyHidden && s.phase === 'lobby' && !s.setup);
+  screenFor(s);
+  syncPanel();
+  StrikeMap.sync();
+  Sight.sync();
+}
 
-  const ov = $('#overlay');
-  // The ready screen is updated in place, so a button is never swapped out from under a thumb.
-  const keep = s.phase === 'ready' && ov.dataset.round === String(s.round);
-  if (!keep) { ov.hidden = true; ov.innerHTML = ''; delete ov.dataset.round; }
+// What this phone should be showing right now.
+function screenFor(s){
   // Mode, arena and length belong to the big screen. The phone picks a gun and
   // a side, and nothing else - so every player gets the picker, every time.
   if (s.setup && (s.phase === 'lobby' || s.phase === 'over')) {
     setStatus('Setting up on the big screen...', false);
-    showOverlay(`<p class="muted">The big screen is choosing the mode, arena and length.</p>
-      <p class="muted" style="margin:0">Get your gun ready.</p>${weaponHtml()}${teamHtml()}`);
-    return;
-  }
-  if (s.phase !== 'lobby' && s.phase !== 'over') lobbyHidden = false;
-  $('#menuBtn').hidden = !(lobbyHidden && s.phase === 'lobby');
-  if (s.phase === 'ready') {
+    const ov = panel('setup', ready('Get ready', ''));
+    ov.querySelector('h2').textContent = s.sides ? 'A team game: pick your side' : 'Get your gun ready';
+    ov.querySelector('.wait').textContent = 'The big screen is choosing the mode, arena and length.';
+  } else if (s.phase === 'ready') {
     setStatus(s.go ? `Ready. Waiting for ${s.left} more...` : 'Press START when you are ready', !s.go);
-    if (!keep) {
+    const round = `ready ${s.round} ${s.mode} ${s.map}`;
+    if ($('#overlay').dataset.key !== round) {
       setElev(0, true);                       // every round starts with a level barrel
       $('#toast').hidden = true;
-      const title = MODES[s.mode].rounds ? `Round ${s.round} of ${s.rounds}` : MODES[s.mode].name;
-      showOverlay(`<div class="ready">
-        ${s.last ? `<div class="last">${esc(s.last)}</div>` : ''}
-        <h2>${title} &middot; ${esc(s.map || '')}</h2>
-        ${weaponHtml()}
-        <div class="wait"></div>
-        <button type="button" class="btn go" data-act="ready">Start</button></div>`);
-      ov.dataset.round = String(s.round);
     }
-    ov.querySelectorAll('[data-wp]').forEach(b => b.classList.toggle('on', b.dataset.wp === s.wp));
-    const go = ov.querySelector('.go'), wait = ov.querySelector('.wait');
+    const title = MODES[s.mode].rounds ? `Round ${s.round} of ${s.rounds}` : MODES[s.mode].name;
+    const ov = panel(round, ready(`${title} &middot; ${esc(s.map || '')}`, '<button type="button" class="btn go" data-act="ready">Start</button>', s.last));
+    const go = ov.querySelector('.go');
     go.disabled = !!s.go;
     go.textContent = s.go ? '\u2713 Ready' : 'Start';
-    wait.textContent = s.go ? `Waiting for ${s.left} more player${s.left === 1 ? '' : 's'}` : 'Pick your gun, then press Start';
+    ov.querySelector('.wait').textContent = !s.go ? (s.sides ? 'Pick your team and your gun, then press Start' : 'Pick your gun, then press Start')
+      : s.left ? `Waiting for ${s.left} more player${s.left === 1 ? '' : 's'}` : '';
   } else if (s.phase === 'lobby' && lobbyHidden) {
     setStatus('Practice: drive, aim and push the dial out to fire', false);
+    panel('');
   } else if (s.phase === 'lobby') {
     setStatus(s.count > 1 ? `${s.count} players in. Waiting for start.` : 'Waiting for more players...', false);
-    showOverlay(`<p class="muted">You're in as <b style="color:var(--me)">${esc(s.name)}</b>. Find your colour on the big screen.</p>${weaponHtml()}${teamHtml()}
-      <p class="muted" style="margin:0">Shields and attack power-ups fall from the sky mid-match. Drive over a crate to take it.</p>
-      <button type="button" class="btn ghost" data-act="practice">Practice while you wait</button>`);
-  } else if (s.phase === 'intro') {
-    setStatus(s.teams ? `${MODES[s.mode].name}. Get ready!` : `Round ${s.round} of ${s.rounds}. Get ready!`, true);
-  } else if (s.phase === 'play') {
-    const hint = s.act && s.act.sk ? 'Move the target with the right side, then press Call.' : s.hint || '';
-    setStatus(s.alive ? hint : (s.teams ? 'Destroyed. Respawning...' : 'Destroyed. You are back next round.'), !s.alive);
-    if (!s.alive) showOverlay(`<p><b>Destroyed.</b> ${s.teams ? 'Back in a moment.' : "You're back next round."}</p>${weaponHtml()}`);
-  } else if (s.phase === 'outro') {
-    setStatus(s.msg || 'Round over', true);
+    const ov = panel('lobby', ready('', '<button type="button" class="btn ghost" data-act="practice">Practice while you wait</button>'));
+    ov.querySelector('h2').innerHTML = `You're in as <span style="color:var(--me)">${esc(s.name)}</span>`;
+    ov.querySelector('.wait').textContent = 'Find your colour on the big screen. Crates fall from the sky mid-match: drive over one to take what is in it.';
+  } else if (s.phase === 'play' && !s.alive && s.rsp) {
+    // On the way back in: change the gun, press Spawn, or do nothing and be sent.
+    setStatus(s.fresh ? 'You are in. Press SPAWN to start' : 'Destroyed', true);
+    panel(`out ${s.deaths} ${s.fresh}`, ready(s.fresh ? 'Get ready to drop in' : 'Destroyed', '<button type="button" class="btn go timed" data-act="spawn">Spawn</button>'));
+    tickSpawn();
+  } else if (s.phase === 'play' && !s.alive) {
+    setStatus('Destroyed. You are back next round.', true);
+    panel('dead', ready('Destroyed', '')).querySelector('.wait').textContent = 'You are back next round. You can change your gun now.';
   } else if (s.phase === 'over') {
     setStatus('Session over', true);
-    showOverlay(resultsHtml(s));
+    panel(`over ${JSON.stringify(s.board)}`, resultsHtml(s));
   } else if (s.phase === 'waiting') {
     setStatus('You join at the start of the next round.', false);
-    showOverlay(`<p>You join at the start of the next round.</p>${weaponHtml()}`);
+    panel('waiting', ready('You are in next round', '')).querySelector('.wait').textContent = 'Pick your gun while you wait.';
+  } else {
+    panel('');
+    if (s.phase === 'intro') setStatus(MODES[s.mode].rounds ? `Round ${s.round} of ${s.rounds}. Get ready!` : `${MODES[s.mode].name}. Get ready!`, true);
+    else if (s.phase === 'outro') setStatus(s.msg || 'Round over', true);
+    else setStatus(s.act && s.act.sk ? 'Air strike ready. Press CALL to open the map.' : s.hint || '', false);
   }
 }
-function showOverlay(html){
-  const ov = $('#overlay'); ov.hidden = false; ov.innerHTML = html;
-  const slot = ov.querySelector('.pvslot');
-  if (slot) PV.mount(slot, state.wp, state.color);
+// The clock on the Spawn button. Touching the gun picker stops it.
+function tickSpawn(){
+  const s = state, go = $('#overlay .go.timed');
+  if (!go) return;
+  const left = s.hold ? 0 : Math.max(0, s.rt - (performance.now() - abRecv) / 1000);
+  go.style.setProperty('--left', s.hold ? 1 : (left / (s.fresh ? CFG.firstSpawn : CFG.respawn)).toFixed(3));
+  const label = s.hold ? 'Spawn' : `Spawn \u00b7 ${Math.max(1, Math.ceil(left))}`;
+  if (go.textContent !== label) go.textContent = label;
+  const wait = $('#overlay .wait'), text = s.hold ? 'Take your time. Press Spawn when you are ready.'
+    : s.fresh ? (s.sides ? 'Pick your team and your gun, then press Spawn' : 'Pick your gun, then press Spawn') : 'Back in by itself, unless you change your gun';
+  if (wait.textContent !== text) wait.textContent = text;
 }
 function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
 
 $('#overlay').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
-  if (b.dataset.act === 'practice') { lobbyHidden = true; render(); return; }
-  if (b.dataset.act === 'leave') { buzz(20); leaveRoom(); return; }
-  if (b.dataset.wp) { raw(JSON.stringify({ t:'weapon', w: b.dataset.wp })); state.wp = b.dataset.wp; PV.show(state.wp); render(); }
-  else if (b.dataset.act === 'ready') { raw(JSON.stringify({ t:'ready' })); state.go = 1; render(); }
-  else if (b.dataset.team) { const v = b.dataset.team === 'auto' ? null : +b.dataset.team; raw(JSON.stringify({ t:'team', v })); state.want = v; render(); }
-  else if (b.dataset.act) raw(JSON.stringify({ t: b.dataset.act }));
-  else return;
+  // Thumbs are still flying when a tank blows up, and these buttons land right under them.
+  if (state.phase === 'play' && performance.now() - panelAt < 350) return;
+  const d = b.dataset;
+  if (d.act === 'practice') { lobbyHidden = true; render(); return; }
+  if (d.act === 'leave') { buzz(20); leaveRoom(); return; }
+  if (d.wp) {
+    raw(JSON.stringify({ t:'weapon', w: d.wp }));
+    state.wp = d.wp;
+    if (state.phase === 'play') state.hold = 1;               // choosing stops the clock
+  } else if (d.side !== undefined) {
+    const v = d.side === '' ? null : +d.side;
+    raw(JSON.stringify({ t:'team', v }));
+    if (state.teams) state.team = v; else state.want = v;
+    if (state.phase === 'play') state.hold = 1;
+  } else if (d.act) {
+    raw(JSON.stringify({ t: d.act }));
+    if (d.act === 'ready') state.go = 1;
+  } else return;
+  render();
   buzz(12);
 });
 
@@ -686,7 +929,7 @@ $('#joinForm').addEventListener('submit', async e => {
 let wakeLock = null;
 function keepAwake(){ try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {} }
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden || !myName) return;
+  if (document.hidden || !inRoom()) return;
   keepAwake();
   // A phone that was asleep comes back with a dead link and no event to say so.
   if (!wantOpen) { wantOpen = true; retry = 0; connect(); return; }
@@ -701,6 +944,7 @@ function goFullscreen(){
   } catch(e){}
 }
 $('#fsBtn').addEventListener('click', goFullscreen);
+$('#fsBtn').hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);      // iPhones have none
 
 // ---------- Power-ups ----------
 let abRecv = 0, lobbyHidden = false;
@@ -708,7 +952,8 @@ $('#menuBtn').addEventListener('click', () => { lobbyHidden = false; render(); }
 const abWasReady = {};
 document.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', e => {
   e.preventDefault();
-  raw(JSON.stringify({ t:'use', k: b.dataset.k }));
+  if (b.dataset.k === 'call') StrikeMap.open();
+  else raw(JSON.stringify({ t:'use', k: b.dataset.k }));
   buzz(b.classList.contains('ready') ? 20 : 8);
 }));
 
@@ -761,6 +1006,8 @@ function makeStick(zone, travel, onMove, onEnd, onExtra){
   const st = { id: null, cx: 0, cy: 0 };
   const place = (x, y) => { base.style.left = x + 'px'; base.style.top = y + 'px'; knob.style.left = x + 'px'; knob.style.top = y + 'px'; };
   st.reset = () => { const r = zone.getBoundingClientRect(); st.cx = r.width / 2; st.cy = r.height / 2; place(st.cx, st.cy); };
+  // Let go of whatever thumb is on it, for when the controls are about to be put away.
+  st.drop = () => { if (st.id !== null) end({ pointerId: st.id, type: 'pointercancel' }); };
   zone.addEventListener('pointerdown', e => {
     if (st.id !== null) { if (onExtra) { onExtra(true, e.pointerId); e.preventDefault(); } return; }
     st.id = e.pointerId; zone.setPointerCapture(e.pointerId);
@@ -793,9 +1040,8 @@ const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
   pushInput();
 }, () => { input.x = 0; input.y = 0; pushInput(); });
 
-// What the right side is doing: placing an air strike, dragging the artillery
-// ring, or aiming a gun.
-const aimMode = () => state.act && state.act.sk ? 'place' : state.wp === 'artillery' ? 'lob' : 'gun';
+// What the right side is doing: dragging the artillery ring, or aiming a gun.
+const aimMode = () => state.wp === 'artillery' ? 'lob' : 'gun';
 // Inside the dashed circle the dial only aims; past it, it also pulls the trigger.
 // How far out the knob is sets how fast the turret swings, not just which way:
 // the first half of the travel is the fine range, where a small movement is a
@@ -813,7 +1059,7 @@ const LOB_REACH = (() => {                    // the same sum the game does, in 
 let wantDeg = null, touchMode = null, lobbing = null;
 const aimStick = makeStick($('#aimZone'), () => aimMode() === 'lob' ? LOB_FULL : R, (dx, dy, d) => {
   const mode = aimMode();
-  // A crate picked up mid-touch changes what the stick does: start a fresh touch.
+  // A different gun mid-touch changes what the stick does: start a fresh touch.
   if (mode !== touchMode) { lobbing = null; clearAim(); return; }
   if (mode === 'lob') {
     if (d > LOB_DEAD) {
@@ -836,7 +1082,7 @@ const aimStick = makeStick($('#aimZone'), () => aimMode() === 'lob' ? LOB_FULL :
       input.ay = Math.round(-dy / d * push * 100);
       wantDeg = Math.atan2(dy, dx) * 180 / Math.PI;
     } else { input.ax = 0; input.ay = 0; wantDeg = null; }
-    setFire(mode === 'gun' && d > FIRE_AT);
+    setFire(d > FIRE_AT);
   }
   pushInput();
 }, e => {
@@ -864,8 +1110,13 @@ requestAnimationFrame(resetStick);
 // ---------- Live dials ----------
 const aimNeedle = $('#aimNeedle'), hullNeedle = $('#hullNeedle'), wantNeedle = $('#wantNeedle');
 const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rotation
-(function dials(){
+let dialsAt = performance.now();
+function dials(now){
   requestAnimationFrame(dials);
+  const dt = clamp((now - dialsAt) / 1000, 0, 0.1); dialsAt = now;
+  tickSpawn();
+  StrikeMap.tick(dt);
+  Sight.tick(dt);
   const s = state, playing = s.phase === 'play' || s.phase === 'lobby';
   aimNeedle.style.transform = `rotate(${degFor(live.tr).toFixed(1)}deg)`;
   wantNeedle.hidden = wantDeg == null;
@@ -875,7 +1126,6 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
   lockBtn.classList.toggle('on', !!live.locked);
   const mode = aimMode();
   aimZone.classList.toggle('lob', mode === 'lob');
-  aimZone.classList.toggle('place', mode === 'place');
   // Artillery is aimed freehand, so it has no lock. Only the sniper tilts.
   const lobber = s.wp === 'artillery', tilts = s.wp === 'sniper';
   if (lockBtn.hidden !== lobber) lockBtn.hidden = lobber;
@@ -885,21 +1135,19 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
   const w = WEAPONS[s.wp] || WEAPONS.cannon;
   let p = 0, cls = '';
   if (!playing || !s.alive) { p = 0; }
-  else if (mode === 'place') { p = 1; cls = 'ready'; }
   else if (live.charging && w.charge && mode !== 'lob') { p = live.charge; cls = 'charging'; }
   else if (live.cool > 0) { p = 1 - clamp(live.cool / w.reload, 0, 1); cls = 'cool'; }
   else { p = 1; cls = 'ready'; }
   const base = aimZone.querySelector('.base');
   base.style.setProperty('--fp', p.toFixed(3));
-  base.style.setProperty('--fc', cls === 'cool' ? '#5a6570' : mode === 'place' ? '#c77dff' : (w.tint || '#ffd34d'));
+  base.style.setProperty('--fc', cls === 'cool' ? '#5a6570' : (w.tint || '#ffd34d'));
   aimZone.classList.toggle('cool', cls === 'cool');
   aimZone.classList.toggle('charging', cls === 'charging');
-  const wn = mode === 'place' ? 'Air Strike' : cls === 'charging' ? `${w.name} ${Math.round(live.charge * 100)}%`
+  const wn = cls === 'charging' ? `${w.name} ${Math.round(live.charge * 100)}%`
     : cls === 'cool' ? `${w.name} · reloading` : lobbing ? `${w.name} · ${Math.round(lerp(LOB_REACH[0], LOB_REACH[1], lobbing.frac))} m` : w.name;
   if ($('#fireWeapon').textContent !== wn) $('#fireWeapon').textContent = wn;
-  const ht = mode === 'place' ? 'Move the target · press CALL'
-    : mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Reloading · hold on' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
-    : live.locked ? 'Locked on · push out to fire' : tilts ? 'Slide to tilt · push out to fire' : 'Aim · push out to fire';
+  const ht = mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Reloading · hold on' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
+      : live.locked ? 'Locked on · push out to fire' : tilts ? 'Slide to tilt · push out to fire' : 'Aim · push out to fire';
   if ($('#aimHint').textContent !== ht) $('#aimHint').textContent = ht;
 
   const ab = s.ab;
@@ -920,7 +1168,7 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
   if (act.sp > 0) held.push({ name: 'Speed', css: def('speed').css, does: `Double speed · ${act.sp}s` });
   if (act.nx) held.push(def(act.nx));
   if (act.sh) held.push(def('shield'));
-  if (act.sk) held.push({ name: 'Air Strike', css: def('strike').css, does: 'Place it, press CALL' });
+  if (act.sk) held.push({ name: 'Air Strike', css: def('strike').css, does: 'Press CALL to aim it' });
   const top = held[0];
   const bEl = $('#buff');
   bEl.classList.toggle('on', !!top);
@@ -935,7 +1183,7 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
   callBtn.classList.toggle('ready', armed);
   if (armed && !abWasReady.call) buzz([20, 40, 20]);
   abWasReady.call = armed;
-})();
+}
 
 // ---------- Looping 3D preview of your gun and power-up ----------
 // A tiny scene with your tank and a practice target, replaying the shot you have
@@ -1184,12 +1432,12 @@ const PV = (() => {
   return {
     mount(slot, w, color) {
       slot.appendChild(node());
-      if (color && color !== col) { col = color; if (hull) hull.color.set(col); }
-      this.show(w);
+      this.show(w, color);
       if (st === 'idle') start();
     },
-    show(w) {
+    show(w, color) {
       if (!WEAPONS[w]) w = 'cannon';
+      if (color && color !== col) { col = color; if (hull) hull.color.set(col); }
       if (tag) tag.textContent = `${WEAPONS[w].name} · ${WEAPONS[w].hint}`;
       if (w === wkey) return;
       wkey = w;
@@ -1201,6 +1449,14 @@ const PV = (() => {
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { lobbing = null; input.x = input.y = input.ax = input.ay = input.f = 0; pushInput(true); } });
+</script>
+<script src="js/pad-map.js"></script>
+<script src="js/pad-scope.js"></script>
+<script>
+// Everything is in place. If the files that arrived are not all from the same
+// release, say so now rather than halfway into a match.
+if (typeof BUILD === 'undefined' || BUILD !== PAGE_BUILD) outOfDate(Infinity);
+else requestAnimationFrame(dials);
 </script>
 </body>
 </html>

@@ -13,9 +13,9 @@ function banner(t, s, color, dur) {
 }
 function bannerOff() { clearTimeout(bannerTimer); bannerNow = null; $('#banner').hidden = true; }
 
-function feedText(html, color) {
+function feedText(text, color) {
   const el = document.createElement('div'); el.className = 'kf';
-  el.innerHTML = `<span style="color:${color || '#fff'}">${html}</span>`;
+  el.textContent = text; el.style.color = color || '#fff';
   $('#feed').prepend(el);
   setTimeout(() => el.remove(), 4500);
 }
@@ -34,11 +34,14 @@ function renderScorebar() {
   const d = modeDef();
   if (match.teams && phase !== 'lobby') {
     $('#roundTag').innerHTML = `<span class="mt">${d.short}</span>` + (match.time ? `<span class="clk" id="clk">${mmss(clock)}</span>` : '');
-    $('#scorebar').innerHTML = [0, 1].map(t =>
-      `<div class="tsc" style="--tc:${TEAMS[t].hex}"><span class="tn">${TEAMS[t].name}</span><span class="tv">${Math.floor(score[t])}</span><span class="tg">/ ${match.target}</span></div>`
-    ).join('<span class="vs">vs</span>');
+    const { s } = standing();
+    $('#scorebar').classList.toggle('many', s.length > 2);
+    $('#scorebar').innerHTML = s.map((v, t) =>
+      `<div class="tsc" style="--tc:${TEAMS[t].hex}"><span class="tn">${TEAMS[t].name}</span><span class="tv">${v}</span><span class="tg">/ ${match.target}</span></div>`
+    ).join(s.length === 2 ? '<span class="vs">vs</span>' : '');
   } else {
     $('#roundTag').innerHTML = `<span class="mt">Round ${round} / ${match.rounds}</span>`;
+    $('#scorebar').classList.remove('many');
     $('#scorebar').innerHTML = ranking().map(p => `<div class="sc ${p.alive || phase === 'intro' || phase === 'ready' ? '' : 'out'}"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}<span class="k">${p.kills}</span></div>`).join('');
   }
   renderObjectives();
@@ -62,7 +65,7 @@ function renderObjectives() {
   } else if (flagState.length) {
     box.hidden = false;
     box.innerHTML = flagState.map(f => {
-      const label = f.state === 'home' ? 'home' : f.state === 'dropped' ? 'dropped' : esc(f.carrier ? f.carrier.name : 'taken');
+      const label = f.state === 'home' ? 'home' : f.state === 'off' ? 'nobody' : f.state === 'dropped' ? 'dropped' : esc(f.carrier ? f.carrier.name : 'taken');
       return `<div class="zc fl ${f.state}" style="--zc:${TEAMS[f.team].hex}"><b>${TEAMS[f.team].name}</b><span>${label}</span></div>`;
     }).join('');
   } else box.hidden = true;
@@ -128,14 +131,14 @@ function updateLabels() {
     p.tagCh.style.opacity = p.charging && !p.dragAim ? 1 : 0;       // a dragged ring has no charge to show
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
-    const badge = phase === 'ready' && p.ready ? 'READY' : p.carrying != null ? 'FLAG' : p.strikeAim ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : p.next ? OFFENSIVE[p.next].badge : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
+    const badge = phase === 'ready' && p.ready ? 'READY' : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : p.next ? OFFENSIVE[p.next].badge : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
     if (p.tagBadge.textContent !== badge) p.tagBadge.textContent = badge;
   }
 }
 
 function ranking() {
   return players.slice().sort((a, b) =>
-    (match.teams ? 0 : 0) || b.kills - a.kills || b.caps - a.caps || a.deaths - b.deaths || b.wins - a.wins || (b.hits / (b.shots || 1)) - (a.hits / (a.shots || 1)));
+    b.kills - a.kills || b.caps - a.caps || a.deaths - b.deaths || b.wins - a.wins || (b.hits / (b.shots || 1)) - (a.hits / (a.shots || 1)));
 }
 
 function showResults() {
@@ -143,11 +146,10 @@ function showResults() {
   const top = ranked[0];
   const d = modeDef();
   if (match.teams) {
-    const a = Math.floor(score[0]), b = Math.floor(score[1]);
-    const win = a === b ? -1 : a > b ? 0 : 1;
+    const { win } = standing();
     $('#resTitle').textContent = win < 0 ? 'Dead heat' : `${TEAMS[win].name} wins`;
     $('#resTitle').style.color = win < 0 ? '' : TEAMS[win].hex;
-    $('#resSub').textContent = `${d.name} · ${a} - ${b} ${d.unit}`;
+    $('#resSub').textContent = `${d.name} · ${scoreLine()} ${d.unit}`;
   } else {
     $('#resTitle').textContent = top && top.kills > 0 ? `${top.name} takes it` : 'No kills this session';
     $('#resTitle').style.color = '';
@@ -169,8 +171,11 @@ function showResults() {
 }
 
 // ---------------- Ready ----------------
-// Between rounds: who has pressed START, and what they are bringing. On a second
-// screen the same panel carries its own player's gun picker and button.
+// Before a round: who has pressed START and what they are bringing, side by side
+// with their team in the team modes. On a second screen the same panel carries
+// its own player's side, gun and button.
+const gunButtons = (now, extra = '') => `<div class="guns">${WEAPON_KEYS.map(k => `<button type="button" data-gun="${k}" ${extra} aria-pressed="${now === k}" style="--c:${WEAPONS[k].tint}">
+    <b>${WEAPONS[k].name}</b><span>${WEAPONS[k].blurb}</span></button>`).join('')}</div>`;
 let readyHtml = '';
 function renderReady() {
   const box = $('#ready');
@@ -178,34 +183,73 @@ function renderReady() {
   if (phase !== 'ready') { box.hidden = true; readyHtml = ''; return; }
   const view = ROLE === 'view';
   const rows = view ? View.roster() : players.map(p => ({
-    name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu',
+    name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', team: p.team,
     needs: needsReady(p) && !p.waiting, ready: p.ready, own: false, kb: p.kind === 'kb',
   }));
   const d = modeDef(), waiting = rows.filter(r => r.needs && !r.ready).length;
-  const mine = rows.find(r => r.own);
+  const mine = rows.find(r => r.own), stuck = view ? View.oneSided() : oneSided();
   const title = d.rounds ? `Round ${round} of ${match.rounds}` : d.name;
   const last = view ? View.lastResult() : round > 1 ? outroMsg : '';
-  const hint = view ? (mine ? 'Pick your gun, then press START.' : 'Waiting for the players to press START.')
-    : 'Pick a gun on your phone, then press START.' + (rows.some(r => r.kb) ? ' Keyboard: 1-4 for the gun, fire to start.' : '');
-  const list = rows.map(r => `<li class="${r.ready && r.needs ? 'ok' : ''}"><span class="sw" style="background:${r.color}"></span><b>${esc(r.name)}</b>
+  const what = match.teams ? 'your side and your gun' : 'your gun';
+  const hint = stuck ? `Everyone is on ${TEAMS[rows[0].team].name}. Somebody has to switch sides.`
+    : view ? (mine ? `Pick ${what}, then press START.` : 'Waiting for the players to press START.')
+      : `Pick ${what} on your phone, then press START.`
+        + (rows.some(r => r.kb) ? ` Keyboard: ${match.teams ? 'left and right for the side, ' : ''}1-4 for the gun, fire to start.` : '');
+  // Clicking somebody on the main screen moves them over, for a phone left on a table.
+  const row = (r, i) => `<li class="${r.ready && r.needs ? 'ok' : ''}" ${match.teams && !view && !r.cpu ? `data-move="${i}" title="Click to move ${esc(r.name)} to the next side"` : ''}>
+    <span class="sw" style="background:${r.color}"></span><b>${esc(r.name)}</b>
     <span class="gun" style="color:${WEAPONS[r.weapon].tint}">${WEAPONS[r.weapon].name}</span>
-    <em>${r.cpu ? 'CPU' : !r.needs ? 'away' : r.ready ? '✓ ready' : 'choosing…'}</em></li>`).join('');
-  const guns = mine ? `<div class="guns">${WEAPON_KEYS.map(k => `<button type="button" data-gun="${k}" aria-pressed="${mine.weapon === k}" style="--c:${WEAPONS[k].tint}">
-    <b>${WEAPONS[k].name}</b><span>${WEAPONS[k].blurb}</span></button>`).join('')}</div>
-    <button class="btn go" type="button" data-go="1" ${mine.ready ? 'disabled' : ''}>${mine.ready ? '✓ Ready' : 'Start'}</button>` : '';
+    <em>${r.cpu ? 'CPU' : !r.needs ? 'away' : r.ready ? '✓ ready' : 'choosing…'}</em></li>`;
+  const list = !match.teams ? `<ul>${rows.map(row).join('')}</ul>`
+    : `<div class="sides">${TEAMS.slice(0, match.teamCount).map((t, n) => `<div class="side" style="--tc:${t.hex}"><h3>${t.name}</h3>
+      <ul>${rows.map((r, i) => (r.team === n ? row(r, i) : '')).join('') || '<li class="none">nobody yet</li>'}</ul></div>`).join('')}</div>`;
+  const pickers = !mine ? '' : `${match.teams ? `<div class="pickside">${TEAMS.slice(0, match.teamCount).map((t, n) =>
+    `<button type="button" data-side="${n}" aria-pressed="${mine.team === n}" style="--tc:${t.hex}">${t.name}</button>`).join('')}</div>` : ''}${gunButtons(mine.weapon)}
+    <button class="btn go" type="button" data-go="1" ${mine.ready ? 'disabled' : ''}>${mine.ready ? '✓ Ready' : 'Start'}</button>`;
   const html = `${last ? `<div class="eyebrow">${esc(last)}</div>` : ''}<h2>${title} <small>${MAP.name}</small></h2>
-    <p class="note">${hint}</p><ul>${list}</ul>${guns}
-    ${view ? '' : `<button class="btn ghost small" type="button" data-force="1">Start now${waiting ? ` without ${waiting}` : ''}</button>`}`;
+    <p class="note ${stuck ? 'warn' : ''}">${hint}</p>${list}${pickers}
+    ${view ? '' : `<button class="btn ghost small" type="button" data-force="1" ${stuck ? 'disabled' : ''}>Start now${waiting ? ` without ${waiting}` : ''}</button>`}`;
   if (html !== readyHtml) { readyHtml = html; $('#readyPanel').innerHTML = html; }
   box.hidden = false;
 }
 $('#readyPanel').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
+  const b = e.target.closest('button,[data-move]'); if (!b) return;
   initAudio();
   if (b.dataset.force) forceStart();
+  else if (b.dataset.move) { const p = players[+b.dataset.move]; if (p && p.team != null) pickSide(p, (p.team + 1) % match.teamCount); }
   else if (b.dataset.gun) View.sendInput(JSON.stringify({ t: 'weapon', w: b.dataset.gun }));
+  else if (b.dataset.side) View.sendInput(JSON.stringify({ t: 'team', v: +b.dataset.side }));
   else if (b.dataset.go) View.sendInput(JSON.stringify({ t: 'ready' }));
   b.blur();
+});
+
+// ---------------- Back in ----------------
+// Somebody playing on this screen's own keyboard is out: their guns, the SPAWN
+// button and the clock that presses it for them. Phones have the same thing.
+let spawnHtml = '';
+function renderSpawn() {
+  const box = $('#spawn'), view = ROLE === 'view';
+  const out = phase !== 'play' ? [] : players.filter(p => (view ? p.mouse && !p.alive && p.respawnT : p.kind === 'kb' && canSpawn(p)));
+  const html = out.map(p => {
+    const i = players.indexOf(p), keys = KB_SCHEMES[p.kbScheme || 0];
+    return `<div class="panel" style="--tc:${p.color}"><h3>${esc(p.name)} <small>1-4 or a click changes the gun</small></h3>${gunButtons(p.weapon, `data-i="${i}"`)}
+      <button class="btn go" type="button" data-i="${i}" data-spawn="1">Spawn <small>${keys.mouse ? 'Space' : 'Enter'}</small> <b data-left="${i}"></b></button></div>`;
+  }).join('');
+  if (html !== spawnHtml) { spawnHtml = html; box.innerHTML = html; }
+  box.hidden = !out.length;
+  document.body.classList.toggle('spawning', !!out.length);
+  for (const p of out) {
+    const el = box.querySelector(`[data-left="${players.indexOf(p)}"]`), left = p.hold ? '' : String(Math.max(1, Math.ceil(p.respawnT)));
+    if (el && el.textContent !== left) el.textContent = left;
+  }
+}
+// On the press, not the click: the panel may be redrawn before the button comes up.
+$('#spawn').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button'), p = b && players[+b.dataset.i]; if (!p) return;
+  e.preventDefault();
+  if (ROLE === 'view') View.sendInput(JSON.stringify(b.dataset.gun ? { t: 'weapon', w: b.dataset.gun } : { t: 'spawn' }));
+  else if (b.dataset.gun) pickGun(p, b.dataset.gun);
+  else spawnNow(p);
 });
 
 // ---------------- Lobby ----------------
@@ -242,7 +286,7 @@ $('#addKb').addEventListener('click', () => {
 // ---------------- Session setup ----------------
 // Nothing is preselected: mode, arena and length are always a deliberate choice.
 let setupOpen = false;
-const pick = { mode: null, map: null, len: null };
+const pick = { mode: null, map: null, len: null, teams: 2 };
 
 function openSetup() {
   if (!canStart()) return;
@@ -263,6 +307,8 @@ function choose(what, value) {
       pick.map = value;
       if (value !== 'mix') { loadMap(value); if (phase === 'lobby') players.forEach((p, i) => { placeAtSpawn(p, i, CFG.maxPlayers); resetTank(p); }); }
     }
+  } else if (what === 'teams') {
+    if (+value >= 2 && +value <= Math.min(MAX_TEAMS, players.length)) pick.teams = +value;
   } else if (what === 'len') {
     const n = +value;
     if (pick.mode && n >= 0 && n < MODES[pick.mode].lengths.length) pick.len = n;
@@ -278,13 +324,23 @@ function renderSetup() {
   $('#modeCards').innerHTML = MODE_KEYS.map(k => {
     const m = MODES[k];
     return `<button class="card mode" type="button" data-mode="${k}" aria-pressed="${pick.mode === k}">
-      <b>${m.name}</b><span>${m.blurb}</span><em>${m.teams ? '2 teams · respawns' : 'free-for-all · one life'}</em></button>`;
+      <b>${m.name}</b><span>${m.blurb}</span><em>${m.teams ? `2 to ${MAX_TEAMS} teams · respawns` : 'free-for-all · one life'}</em></button>`;
   }).join('');
 
   const pool = pick.mode ? mapsFor(pick.mode) : MAPS;
   const mapList = pick.mode ? [...pool, MIX] : pool;
   $('#mapCards').innerHTML = mapList.map(m => `<button class="card" type="button" data-map="${m.key}" aria-pressed="${pick.map === m.key}" ${pick.mode ? '' : 'disabled'}>
     <i class="sw" style="background:linear-gradient(160deg,${m.card[0]} 0 38%,${m.card[1]} 38% 55%,${m.card[2]} 55%)"></i><b>${m.name}</b><span>${m.blurb}</span>${m.big ? '<em>big arena</em>' : ''}</button>`).join('');
+
+  // Sides: as many as there are tanks to put on them.
+  const sided = !!(pick.mode && MODES[pick.mode].teams), most = Math.min(MAX_TEAMS, players.length);
+  if (pick.teams > Math.max(2, most)) pick.teams = 2;
+  $('#teamRow').hidden = !sided;
+  if (sided) {
+    $('#teamSeg').innerHTML = [2, 3, 4].map(n => `<button type="button" data-teams="${n}" aria-pressed="${pick.teams === n}" ${n > most ? 'disabled' : ''}>
+      ${TEAMS.slice(0, n).map(t => `<i style="background:${t.hex}"></i>`).join('')}${n} teams</button>`).join('');
+    $('#teamHint').textContent = most < MAX_TEAMS ? `Add players or CPU tanks for ${most < 3 ? '3 or 4' : 'a 4th'}.` : 'Everyone can pick a side on their phone.';
+  }
 
   const lens = pick.mode ? MODES[pick.mode].lengths : [];
   $('#lenSeg').innerHTML = lens.map((l, i) => `<button type="button" data-len="${i}" aria-pressed="${pick.len === i}">${l[0]}</button>`).join('')
@@ -295,14 +351,14 @@ function renderSetup() {
   $('#goBtn').disabled = !ready || !canStart();
   $('#setupHint').textContent = !canStart() ? 'You need at least 2 players.'
     : !pick.mode ? 'Choose a mode.' : !pick.map ? 'Choose an arena.' : pick.len == null ? 'Choose how long it runs.'
-      : `${MODES[pick.mode].name} · ${pick.map === 'mix' ? 'Mixed arenas' : mapByKey(pick.map).name} · ${MODES[pick.mode].lengths[pick.len][0]}`;
+      : `${MODES[pick.mode].name}${sided ? ` · ${pick.teams} teams` : ''} · ${pick.map === 'mix' ? 'Mixed arenas' : mapByKey(pick.map).name} · ${MODES[pick.mode].lengths[pick.len][0]}`;
 }
 
 function goSetup() {
   if (!(pick.mode && pick.map && pick.len != null) || !canStart()) return;
   const m = MODES[pick.mode], l = m.lengths[pick.len];
   closeSetup();
-  startSession({ mode: pick.mode, map: pick.map, rounds: m.rounds ? l[1] : 1, target: m.rounds ? 0 : l[1], time: m.rounds ? 0 : l[2] });
+  startSession({ mode: pick.mode, map: pick.map, teams: pick.teams, rounds: m.rounds ? l[1] : 1, target: m.rounds ? 0 : l[1], time: m.rounds ? 0 : l[2] });
 }
 function removeByColor(c) { const q = players.find(x => x.colorIdx === +c && x.kind !== 'pad'); if (q) removePlayer(q); }
 
@@ -313,6 +369,7 @@ $('#setupPlayers').addEventListener('click', e => {
 });
 $('#modeCards').addEventListener('click', e => { const c = e.target.closest('[data-mode]'); if (c) choose('mode', c.dataset.mode); });
 $('#mapCards').addEventListener('click', e => { const c = e.target.closest('[data-map]'); if (c && !c.disabled) choose('map', c.dataset.map); });
+$('#teamSeg').addEventListener('click', e => { const b = e.target.closest('[data-teams]'); if (b && !b.disabled) choose('teams', b.dataset.teams); });
 $('#lenSeg').addEventListener('click', e => { const b = e.target.closest('[data-len]'); if (b) choose('len', b.dataset.len); });
 $('#goBtn').addEventListener('click', goSetup);
 $('#setupBack').addEventListener('click', closeSetup);
