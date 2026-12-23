@@ -90,7 +90,7 @@ const View = (() => {
     retry = 0;
     vstatus('');
     vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen', v: BUILD }));
-    if (wantSeat) vsend(JSON.stringify({ t: 'seat', name: viewerName() }));
+    if (wantSeat) vsend(JSON.stringify({ t: 'seat', name: viewerName(), back: seated ? 1 : 0 }));
   }
   function viewerName() {
     let n = null; try { n = localStorage.getItem('tp_name'); } catch (e) {}
@@ -112,6 +112,7 @@ const View = (() => {
       if (m.t === 'end') { vstatus('The main screen closed the session.'); seated = false; const c = conn; conn = null; try { if (c) c.close(); } catch (e) {} return; }
       if (m.t === 'old') { outdated(m.v); return; }
       if (m.t === 'full') { vstatus('The game is full, so this screen is watching only.'); seated = false; return; }
+      if (m.t === 'kick') { wantSeat = seated = false; vstatus('The main screen removed your tank. You can still watch from here.'); return; }
       if (m.t === 'hello?') { onOpen(); return; }
     }
   }
@@ -371,6 +372,7 @@ const View = (() => {
 
   function requestSeat() {
     wantSeat = true;
+    vstatus('');
     vsend(JSON.stringify({ t: 'seat', name: viewerName() }));
     $('#seatBtn').hidden = true;
   }

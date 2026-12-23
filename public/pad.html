@@ -60,6 +60,15 @@ input:focus{outline:none;border-color:var(--fg)}
   font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;text-align:left;color:var(--dim);
   background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;
   -webkit-user-select:text;user-select:text}
+/* A phone on its side has no height to spare: the two boxes go side by side. */
+@media (orientation:landscape) and (max-height:480px){
+  #join{gap:10px}
+  #join form{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(560px,100%)}
+  #join form .btn,#join #room[hidden]+#name{grid-column:1/-1}
+  #join input#room,#join input#name{padding:10px 14px;min-width:0}
+  #join form .btn{padding:13px 20px}
+}
+@media (orientation:landscape) and (max-height:265px){ #join>p{display:none} }
 
 /* Top bar */
 #pad{gap:6px}
@@ -119,7 +128,7 @@ input:focus{outline:none;border-color:var(--fg)}
 .needle.on::before{background:var(--ok)}
 .dead .zone,.dead #abil{opacity:.35}
 
-/* Repair, calling the air strike, what you are carrying, and the assist lock */
+/* Repair, calling the air strike, what you are carrying, the scope and the assist lock */
 #abil{display:flex;flex-direction:column;gap:7px;justify-content:center;width:80px;flex:none}
 .ab{position:relative;flex:1;max-height:110px;min-height:54px;border:0;border-radius:16px;padding:0;color:var(--fg);
   background:conic-gradient(var(--c) calc(var(--p,0) * 1turn),rgba(255,255,255,.07) 0);touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;isolation:isolate}
@@ -138,13 +147,20 @@ input:focus{outline:none;border-color:var(--fg)}
 #lockBtn{flex:none;height:50px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--dim);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #lockBtn small{font-weight:600;font-size:10px;opacity:.7}
 #lockBtn.on{border-color:var(--hot);color:#10161b;background:var(--hot)}
+/* The way into the sniper's scope. Only the sniper has one, and it stays clear
+   of the aim dial, where a thumb would keep landing on it. */
+#scopeBtn{flex:1;max-height:84px;min-height:46px;padding:0;border-radius:16px;border:2px solid rgba(142,234,255,.65);background:rgba(142,234,255,.13);color:#8eeaff;
+  font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
+#scopeBtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#scopeBtn:active{transform:scale(.95);background:rgba(142,234,255,.3)}
 /* Whatever the last supply crate gave you. Empty most of the time, on purpose. */
-#buff{flex:none;height:46px;padding:0 6px;border-radius:14px;border:2px dashed var(--line);display:flex;flex-direction:column;
+#buff{flex:none;height:46px;padding:0 3px;border-radius:14px;border:2px dashed var(--line);display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:1px;color:var(--dim);font:800 10px var(--body);letter-spacing:.06em;
   text-transform:uppercase;text-align:center;overflow:hidden}
-#buff b{white-space:nowrap;font-size:11px}
+#buff b{white-space:nowrap;font-size:10px;letter-spacing:0}
 #buff.on{border-style:solid;border-color:var(--bc);background:color-mix(in srgb,var(--bc) 18%,var(--panel));color:var(--bc)}
-#buff small{font-weight:600;font-size:9px;line-height:1.15;text-transform:none;letter-spacing:0;color:var(--fg);opacity:.8}
+#buff small{font-weight:600;font-size:9px;line-height:1.15;text-transform:none;letter-spacing:0;color:var(--fg);opacity:.8;
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 /* On its side with the browser's own bars showing, a phone is short: the column
    gives up its small print before it gives up a button. */
 @media (orientation:landscape) and (max-height:330px){
@@ -160,25 +176,30 @@ input:focus{outline:none;border-color:var(--fg)}
   #lockBtn{height:30px}
   #lockBtn small{display:none}
 }
+/* With no room round the dials, their labels would only be printed across them. */
+@media (orientation:landscape) and (max-height:265px),(orientation:portrait) and (max-height:540px){
+  .zone .hint,#aimZone .wname{display:none}
+}
+/* Five of them, with the scope: the same idea, only sooner. */
+@media (orientation:landscape) and (max-height:430px){
+  #abil.scoped{gap:5px}
+  #abil.scoped .ab,#abil.scoped #scopeBtn{min-height:40px}
+  #abil.scoped svg{width:19px;height:19px}
+  #abil.scoped #buff{height:40px}
+  #abil.scoped #lockBtn{height:38px}
+}
+@media (orientation:landscape) and (max-height:330px){
+  #abil.scoped #buff{height:24px}
+  #abil.scoped #buff small,#abil.scoped #lockBtn small{display:none}
+  #abil.scoped #lockBtn{height:30px}
+}
+@media (orientation:landscape) and (max-height:265px){
+  #abil.scoped{gap:4px}
+  #abil.scoped .ab,#abil.scoped #scopeBtn{min-height:0;border-radius:12px}
+  #abil.scoped .ab svg,#abil.scoped #scopeBtn svg{display:none}
+  #abil.scoped #buff:not(.on){display:none}
+}
 
-/* The sniper's tilt slider: its own strip on the outer edge of the aim side.
-   It holds wherever you leave it; a tap near the middle levels the barrel. */
-#elev{position:absolute;right:6px;top:34px;bottom:26px;width:52px;z-index:3;touch-action:none;
-  border-radius:14px;background:rgba(0,0,0,.35);border:1px solid rgba(142,234,255,.45)}
-#elev .track{position:absolute;left:50%;top:22px;bottom:22px;width:4px;margin-left:-2px;border-radius:2px;background:rgba(255,255,255,.18)}
-#elev .mid{position:absolute;left:8px;right:8px;top:50%;height:2px;margin-top:-1px;background:rgba(255,255,255,.55)}
-#elev .thumb{position:absolute;left:5px;right:5px;height:30px;margin-top:-15px;top:50%;border-radius:9px;background:#8eeaff;color:#0d1418;
-  font:900 12px/30px var(--body);text-align:center;font-variant-numeric:tabular-nums;box-shadow:0 4px 10px rgba(0,0,0,.45)}
-#elev .cap{position:absolute;left:0;right:0;text-align:center;font:800 9px var(--body);letter-spacing:.08em;text-transform:uppercase;color:#8eeaff;pointer-events:none}
-#elev .cap.up{top:6px}
-#elev .cap.down{bottom:6px}
-#aimZone.tilt .hint{right:56px}
-/* And the way into its scope, in the corner across from it. */
-#scopeBtn{position:absolute;left:8px;top:8px;z-index:3;width:58px;height:52px;padding:0;border-radius:14px;border:2px solid rgba(142,234,255,.6);
-  background:rgba(0,0,0,.4);color:#8eeaff;font:800 10px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-#scopeBtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
-#scopeBtn:active{transform:scale(.95);background:rgba(142,234,255,.25)}
 
 /* The air strike map. It takes the place of everything but the drive stick. */
 #mapZone{flex:2.4;display:flex;gap:8px;min-width:0;min-height:0}
@@ -215,6 +236,9 @@ input:focus{outline:none;border-color:var(--fg)}
 @keyframes hurt{0%{opacity:1}100%{opacity:0}}
 #scopeRead{position:absolute;left:50%;top:66%;transform:translateX(-50%);text-align:center;white-space:nowrap;font:800 15px var(--body);font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 8px #000}
 #scopeRead b{display:block;font-size:17px;min-height:1.2em}
+/* Until somebody has done it once. */
+#scopeTip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;padding:7px 14px;border-radius:999px;background:rgba(6,10,14,.72);border:1px solid rgba(142,234,255,.5);color:#c9f4ff;font:800 13px var(--body);white-space:nowrap}
+#scope.tip #scopeTip{display:block}
 #scopeWait{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:#04070a;font-weight:700;color:var(--dim)}
 #scope.wait #scopeWait{display:flex}
 #scopeHp{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));width:min(150px,26vw);height:12px;border-radius:7px;overflow:hidden;background:rgba(0,0,0,.6);border:1px solid rgba(255,255,255,.25)}
@@ -346,6 +370,10 @@ input:focus{outline:none;border-color:var(--fg)}
   .ab{max-height:none;flex:1.4}
   #buff{flex:1;height:auto;min-width:92px}
   #lockBtn{width:96px;height:auto;flex:none}
+  #scopeBtn{flex:1.4;max-height:none;min-height:0}
+  #abil.scoped{gap:6px}
+  #abil.scoped #buff{min-width:74px;padding:0 3px}
+  #abil.scoped #lockBtn{width:64px}
 }
 </style>
 </head>
@@ -385,6 +413,8 @@ input:focus{outline:none;border-color:var(--fg)}
       <button type="button" class="ab" data-k="call" id="callBtn" style="--c:#c77dff" aria-label="Call the air strike">
         <svg viewBox="0 0 24 24"><path d="M12 1.5l1.5 3v4.7l8 4.8v2l-8-2.3v4.8l2.7 2v1.7L12 21.3l-4.2.9v-1.7l2.7-2v-4.8l-8 2.3v-2l8-4.8V4.5z"/></svg><span>Call</span></button>
       <div id="buff"><b>&mdash;</b><small>no pickup</small></div>
+      <button type="button" id="scopeBtn" hidden aria-label="Look down the scope">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg><span>Scope</span></button>
       <button type="button" id="lockBtn">Lock<small>assist</small></button>
     </div>
     <div id="aimZone" class="zone">
@@ -396,11 +426,6 @@ input:focus{outline:none;border-color:var(--fg)}
       <div class="knob aim"></div>
       <div class="wname" id="fireWeapon">Cannon</div>
       <div class="hint" id="aimHint">Aim &middot; push out to fire</div>
-      <button type="button" id="scopeBtn" hidden aria-label="Look down the scope">
-        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg>Scope</button>
-      <div id="elev" hidden role="slider" aria-label="Barrel tilt" aria-valuemin="-15" aria-valuemax="15">
-        <span class="cap up">Up</span><div class="track"></div><div class="mid"></div><div class="thumb">0&deg;</div><span class="cap down">Down</span>
-      </div>
     </div>
     <div id="mapZone" hidden>
       <canvas id="mapCv"></canvas>
@@ -425,6 +450,7 @@ input:focus{outline:none;border-color:var(--fg)}
       <path class="mark" d="M-14-14L-7-7M14-14L7-7M-14 14L-7 7M14 14L7 7"/>
     </svg>
     <div id="scopeRead"><b></b><span></span></div>
+    <div id="scopeTip">Pinch to zoom in</div>
   </div>
   <div id="scopeWait">Opening the scope&hellip;</div>
   <div id="scopeHp"><b></b></div>
@@ -447,7 +473,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 2;
+const PAGE_BUILD = 3;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -461,6 +487,7 @@ let ws = null, wantOpen = false, retry = 0, myName = '';
 // A phone that joined before the big screen opened is in a different position
 // from one whose game vanished mid-round.
 let everOpen = false, lostAt = 0;
+let seated = false;                    // in the game right now, as far as this phone has heard
 const LOST_LIMIT = 25000;
 function linkLost(){ if (!lostAt) lostAt = performance.now(); }
 function giveUpIfLost(){
@@ -469,10 +496,10 @@ function giveUpIfLost(){
   return true;
 }
 let state = { phase:'lobby', alive:false, wp:'cannon' };
-const input = { x:0, y:0, ax:0, ay:0, f:0, lock:0, elev:0 };
+const input = { x:0, y:0, ax:0, ay:0, f:0, lock:0 };
 let lastSent = '', lastSendAt = 0, sendTimer = 0;
 // Live turret feedback from the big screen: where the gun points right now.
-const live = { tr:0, hull:0, charge:0, ready:1, locked:0, aligned:0, cool:0, at:0 };
+const live = { tr:0, hull:0, charge:0, ready:1, locked:0, aligned:0, cool:0, tilt:0, at:0 };
 
 // ---------- Networking ----------
 const params = new URLSearchParams(location.search);
@@ -517,7 +544,7 @@ async function showDiag(){
 }
 
 function onLinkOpen(){ retry = 0; lostAt = 0; setStatus('Connected. Waiting for the screen...'); hello(); }
-function hello(){ if (!barred) raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined })); }
+function hello(){ if (!barred) raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined })); }
 function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
 
 function connectWs(){
@@ -600,7 +627,7 @@ function raw(s){
 }
 
 function pushInput(force){
-  const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f},${input.lock},${input.elev}`;
+  const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f},${input.lock}`;
   const now = performance.now();
   if (!force && s === lastSent) return;
   if (!force && now - lastSendAt < 8) { clearTimeout(sendTimer); sendTimer = setTimeout(() => pushInput(true), 8); return; }
@@ -657,7 +684,7 @@ function onMessage(data){
     live.charge = (+a[3] || 0) / 100;
     const fl = +a[4] || 0;
     live.ready = fl & 1; live.locked = fl & 2; live.aligned = fl & 4; live.charging = fl & 8;
-    live.cool = (+a[5] || 0) / 100; live.at = performance.now();
+    live.cool = (+a[5] || 0) / 100; live.tilt = (+a[6] || 0) / 1000; live.at = performance.now();
     return;
   }
   if (/^\{"t":"[wf]"/.test(data)) { Sight.feed(data); return; }      // the match itself, for the scope's picture
@@ -670,6 +697,13 @@ function onMessage(data){
     leaveRoom(mode === 'peer'
       ? 'The game screen closed. Enter the code of the next room.'
       : 'The game screen closed. Tap Join game when it is back.');
+  } else if (m.t === 'kick') {
+    // Taken off the list on the big screen. Back to the start, name and all: the
+    // room code gets them in again, but this phone does not go knocking by itself.
+    if (!wantOpen) return;
+    buzz([60, 40, 60]);
+    leaveRoom(mode === 'peer' ? 'The big screen removed you from the game. Enter a room code to join again.'
+      : 'The big screen removed you from the game. Tap Join game to come back.');
   } else if (m.t === 'nohost') {
     if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
     else setStatus('Open the game on the big screen.', false);
@@ -678,7 +712,7 @@ function onMessage(data){
   else if (m.t === 'old') outOfDate(m.v);
   else if (m.t === 's') {
     if (m.v !== PAGE_BUILD) { outOfDate(m.v || 0); return; }
-    everOpen = true; lostAt = 0; abRecv = performance.now();
+    everOpen = seated = true; lostAt = 0; abRecv = performance.now();
     Object.assign(state, m); render();
   }
   else if (m.t === 'plan' || m.t === 'mp') StrikeMap.feed(m);
@@ -700,7 +734,7 @@ function showPickup(def){
   clearTimeout(toastT);
   toastT = setTimeout(() => { t.hidden = true; }, 3200);
 }
-// The two things a phone decides: which gun, and which side.
+// The two things a phone decides: which gun, and before a team match, which side.
 const GUNS = `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
   `<button type="button" class="opt" data-wp="${k}">${WEAPONS[k].name}<small class="b">${WEAPONS[k].blurb}</small></button>`).join('')}</div></div>`;
 const SIDES = '<div class="loadout sides" hidden><div class="lbl">Your team</div><div class="grid"></div><div class="warn" hidden></div></div>';
@@ -729,24 +763,20 @@ function syncPanel(){
   const box = ov.querySelector('.sides');
   if (box) syncSides(box);
 }
-// Which side you are on, or while the match is still being set up, which one you
-// would like. Once a match is running it is settled, unless you have only just joined.
+// Which side you are on. It is picked once, here, while the match waits for START.
+// From then on it is settled: being destroyed only offers another gun.
 function syncSides(box){
-  const s = state, made = !!s.teams;
-  box.hidden = !s.sides || (s.phase === 'play' && !s.fresh);
+  const s = state;
+  box.hidden = !s.sides || s.phase !== 'ready';
   if (box.hidden) return;
-  const grid = box.querySelector('.grid'), kind = `${made ? 'made' : 'wish'}${s.sides.length}`;
-  if (grid.dataset.kind !== kind) {
-    grid.dataset.kind = kind;
-    grid.innerHTML = s.sides.map((n, t) => `<button type="button" class="opt side" data-side="${t}" style="--t:${TEAMS[t].hex}"><i></i>${TEAMS[t].name}<small></small></button>`).join('')
-      + (made ? '' : '<button type="button" class="opt side" data-side="" style="--t:#8d99a4">Any</button>');
-  }
-  const mine = (made ? s.team : s.want) ?? null;
+  const grid = box.querySelector('.grid');
+  if (grid.childElementCount !== s.sides.length)
+    grid.innerHTML = s.sides.map((n, t) => `<button type="button" class="opt side" data-side="${t}" style="--t:${TEAMS[t].hex}"><i></i>${TEAMS[t].name}<small></small></button>`).join('');
   grid.querySelectorAll('button').forEach(b => {
-    const t = b.dataset.side === '' ? null : +b.dataset.side;
-    b.classList.toggle('on', t === mine);
-    b.setAttribute('aria-pressed', t === mine);
-    if (t != null) b.querySelector('small').textContent = s.sides[t];
+    const t = +b.dataset.side;
+    b.classList.toggle('on', t === s.team);
+    b.setAttribute('aria-pressed', t === s.team);
+    b.querySelector('small').textContent = s.sides[t];
   });
   const warn = box.querySelector('.warn');
   warn.hidden = !s.one;
@@ -779,7 +809,8 @@ function leaveRoom(why){
   sayGoodbye();
   Sight.close(); StrikeMap.close();
   state = { phase:'lobby', alive:false, wp:'cannon' };
-  input.x = input.y = input.ax = input.ay = input.f = input.lock = 0; setElev(0, true);
+  seated = lobbyHidden = false;
+  input.x = input.y = input.ax = input.ay = input.f = input.lock = 0;
   lobbing = null;
   $('#toast').hidden = true;
   if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
@@ -820,20 +851,15 @@ function render(){
 
 // What this phone should be showing right now.
 function screenFor(s){
-  // Mode, arena and length belong to the big screen. The phone picks a gun and
-  // a side, and nothing else - so every player gets the picker, every time.
+  // Mode, arena and length belong to the big screen. The phone picks a gun, and
+  // before a team match a side, and nothing else.
   if (s.setup && (s.phase === 'lobby' || s.phase === 'over')) {
     setStatus('Setting up on the big screen...', false);
-    const ov = panel('setup', ready('Get ready', ''));
-    ov.querySelector('h2').textContent = s.sides ? 'A team game: pick your side' : 'Get your gun ready';
-    ov.querySelector('.wait').textContent = 'The big screen is choosing the mode, arena and length.';
+    panel('setup', ready('Get your gun ready', '')).querySelector('.wait').textContent = 'The big screen is choosing the mode, arena and length.';
   } else if (s.phase === 'ready') {
     setStatus(s.go ? `Ready. Waiting for ${s.left} more...` : 'Press START when you are ready', !s.go);
     const round = `ready ${s.round} ${s.mode} ${s.map}`;
-    if ($('#overlay').dataset.key !== round) {
-      setElev(0, true);                       // every round starts with a level barrel
-      $('#toast').hidden = true;
-    }
+    if ($('#overlay').dataset.key !== round) $('#toast').hidden = true;
     const title = MODES[s.mode].rounds ? `Round ${s.round} of ${s.rounds}` : MODES[s.mode].name;
     const ov = panel(round, ready(`${title} &middot; ${esc(s.map || '')}`, '<button type="button" class="btn go" data-act="ready">Start</button>', s.last));
     const go = ov.querySelector('.go');
@@ -879,7 +905,7 @@ function tickSpawn(){
   const label = s.hold ? 'Spawn' : `Spawn \u00b7 ${Math.max(1, Math.ceil(left))}`;
   if (go.textContent !== label) go.textContent = label;
   const wait = $('#overlay .wait'), text = s.hold ? 'Take your time. Press Spawn when you are ready.'
-    : s.fresh ? (s.sides ? 'Pick your team and your gun, then press Spawn' : 'Pick your gun, then press Spawn') : 'Back in by itself, unless you change your gun';
+    : s.fresh ? `${s.teams ? `You are on ${TEAMS[s.team].name}. ` : ''}Pick your gun, then press Spawn` : 'Back in by itself, unless you change your gun';
   if (wait.textContent !== text) wait.textContent = text;
 }
 function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
@@ -896,10 +922,8 @@ $('#overlay').addEventListener('click', e => {
     state.wp = d.wp;
     if (state.phase === 'play') state.hold = 1;               // choosing stops the clock
   } else if (d.side !== undefined) {
-    const v = d.side === '' ? null : +d.side;
-    raw(JSON.stringify({ t:'team', v }));
-    if (state.teams) state.team = v; else state.want = v;
-    if (state.phase === 'play') state.hold = 1;
+    state.team = +d.side;
+    raw(JSON.stringify({ t:'team', v: state.team }));
   } else if (d.act) {
     raw(JSON.stringify({ t: d.act }));
     if (d.act === 'ready') state.go = 1;
@@ -975,30 +999,6 @@ lockBtn.addEventListener('pointerdown', e => {
   setTimeout(() => { input.lock = 0; pushInput(true); }, 90);
 });
 
-// ---------- Sniper tilt ----------
-const ELEV_MAX = 15;                       // degrees, the same as the game's limit
-const elevEl = $('#elev'), elevThumb = elevEl.querySelector('.thumb');
-let elevDeg = 0, elevPtr = null;
-function setElev(deg, quiet) {
-  elevDeg = clamp(Math.round(deg * 2) / 2, -ELEV_MAX, ELEV_MAX);
-  if (Math.abs(elevDeg) < 0.75) elevDeg = 0;                 // easy to find level again
-  input.elev = Math.round(elevDeg * 10);
-  elevThumb.style.top = `calc(22px + (100% - 44px) * ${(0.5 - elevDeg / ELEV_MAX / 2).toFixed(4)})`;
-  elevThumb.textContent = `${elevDeg > 0 ? '+' : ''}${elevDeg}\u00b0`;
-  elevEl.setAttribute('aria-valuenow', elevDeg);
-  if (!quiet) pushInput();
-}
-function elevAt(e) {
-  const r = elevEl.getBoundingClientRect();
-  setElev((0.5 - clamp((e.clientY - r.top - 22) / Math.max(1, r.height - 44), 0, 1)) * 2 * ELEV_MAX);
-}
-elevEl.addEventListener('pointerdown', e => {
-  e.preventDefault(); e.stopPropagation();          // not a touch on the aim dial
-  elevPtr = e.pointerId; elevEl.setPointerCapture(e.pointerId); elevAt(e); buzz(8);
-});
-elevEl.addEventListener('pointermove', e => { e.stopPropagation(); if (e.pointerId === elevPtr) { e.preventDefault(); elevAt(e); } });
-for (const type of ['pointerup', 'pointercancel']) elevEl.addEventListener(type, e => { e.stopPropagation(); if (e.pointerId === elevPtr) { elevPtr = null; pushInput(true); } });
-
 // ---------- Sticks ----------
 const R = 62;
 function makeStick(zone, travel, onMove, onEnd, onExtra){
@@ -1008,11 +1008,15 @@ function makeStick(zone, travel, onMove, onEnd, onExtra){
   st.reset = () => { const r = zone.getBoundingClientRect(); st.cx = r.width / 2; st.cy = r.height / 2; place(st.cx, st.cy); };
   // Let go of whatever thumb is on it, for when the controls are about to be put away.
   st.drop = () => { if (st.id !== null) end({ pointerId: st.id, type: 'pointercancel' }); };
+  // The middle of the stick is wherever the finger is when it takes hold.
+  st.take = e => {
+    zone.setPointerCapture(e.pointerId); st.id = e.pointerId;
+    const r = zone.getBoundingClientRect(); st.cx = e.clientX - r.left; st.cy = e.clientY - r.top;
+    place(st.cx, st.cy); zone.classList.add('active');
+  };
   zone.addEventListener('pointerdown', e => {
     if (st.id !== null) { if (onExtra) { onExtra(true, e.pointerId); e.preventDefault(); } return; }
-    st.id = e.pointerId; zone.setPointerCapture(e.pointerId);
-    const r = zone.getBoundingClientRect(); st.cx = e.clientX - r.left; st.cy = e.clientY - r.top;
-    place(st.cx, st.cy); zone.classList.add('active'); e.preventDefault();
+    st.take(e); e.preventDefault();
   });
   zone.addEventListener('pointermove', e => {
     if (e.pointerId !== st.id) return;
@@ -1126,10 +1130,9 @@ function dials(now){
   lockBtn.classList.toggle('on', !!live.locked);
   const mode = aimMode();
   aimZone.classList.toggle('lob', mode === 'lob');
-  // Artillery is aimed freehand, so it has no lock. Only the sniper tilts.
-  const lobber = s.wp === 'artillery', tilts = s.wp === 'sniper';
+  // Artillery is aimed freehand, so it has no lock.
+  const lobber = s.wp === 'artillery';
   if (lockBtn.hidden !== lobber) lockBtn.hidden = lobber;
-  if (elevEl.hidden === tilts) { elevEl.hidden = !tilts; aimZone.classList.toggle('tilt', tilts); if (tilts) setElev(elevDeg, true); }
 
   // The ring around the aim dial: charge while you hold it out, reload while cooling.
   const w = WEAPONS[s.wp] || WEAPONS.cannon;
@@ -1147,7 +1150,7 @@ function dials(now){
     : cls === 'cool' ? `${w.name} · reloading` : lobbing ? `${w.name} · ${Math.round(lerp(LOB_REACH[0], LOB_REACH[1], lobbing.frac))} m` : w.name;
   if ($('#fireWeapon').textContent !== wn) $('#fireWeapon').textContent = wn;
   const ht = mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Reloading · hold on' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
-      : live.locked ? 'Locked on · push out to fire' : tilts ? 'Slide to tilt · push out to fire' : 'Aim · push out to fire';
+      : live.locked ? 'Locked on · push out to fire' : 'Aim · push out to fire';
   if ($('#aimHint').textContent !== ht) $('#aimHint').textContent = ht;
 
   const ab = s.ab;

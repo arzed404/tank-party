@@ -161,7 +161,10 @@ function recolor(p, hex) {
 function removePlayer(p) {
   const i = players.indexOf(p); if (i < 0) return;
   players.splice(i, 1);
-  if (p.id) byId.delete(p.id);
+  if (p.id) {
+    byId.delete(p.id);
+    if (match.teams && p.team != null) match.sideOf.set(p.id, p.team);     // theirs again if they come back
+  }
   scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide); scene.remove(p.beam);
   scene.remove(p.loadRing);
   p.tag.remove(); stopTone(p);
@@ -199,7 +202,7 @@ function resetTank(p) {
 function shotPitch(p, ang, w) {
   const tilt = w.tilt == null ? 0.6 : w.tilt;
   let pitch = w.pitch + (tilt ? Math.atan(slopeAlong(p.x, p.z, ang)) * tilt : 0);
-  if (w.elev) pitch += p.elev || 0;                       // the sniper's barrel is tilted by hand
+  if (w.elev) pitch += p.elev || 0;                       // the sniper's barrel, through its scope
   else if (w.flat) pitch += liftToward(p, ang, w);
   return pitch;
 }
@@ -370,6 +373,38 @@ function fire(p) {
   netEvent({ e: 'f', x: +mx.toFixed(2), y: +my.toFixed(2), z: +mz.toFixed(2), d: [+fx.toFixed(2), +fz.toFixed(2)], w: w.key, n });
 }
 
+// One tank caught by something of `owner`'s. It is shoved away from (x, z), and
+// then a shield takes the hit or its health does. Says how an enemy came out of
+// it: 'hit', 'down', or nothing if there was no harm done.
+function hurt(t, owner, team, dmg, push, ms) {
+  const friendly = match.teams && t.team === team && t !== owner;
+  const shielded = t.shieldT > 0 || t.shieldHold;
+  const dx = t.x - push.x, dz = t.z - push.z, by = push.by * (shielded ? 0.35 : 1) / (Math.hypot(dx, dz) || 1);
+  t.vx += dx * by; t.vz += dz * by;
+  if (shielded) {
+    // A picked-up shield holds for as long as it takes: no clock on it. The
+    // first thing that lands breaks it, a direct hit and a blast at the rim
+    // alike. Breaking it leaves a moment's grace, so one shotgun volley takes
+    // the shield rather than the shield and the tank behind it.
+    const breaks = t.shieldHold && phase === 'play' && !friendly;
+    if (breaks) {
+      t.shieldHold = false;
+      t.shieldT = Math.max(t.shieldT, SHIELD_BREAK);
+      sendTo(t, { t: 'buzz', ms: 150 });
+      sfxTone(0.3, 700, 180, 0.16, 'sawtooth');
+    }
+    emit(t.x, t.y + 1.4, t.z, { count: breaks ? 22 : 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: breaks ? 0.5 : 0.35, speed: breaks ? 9 : 6, up: 2 });
+    sfxTone(0.15, 900, 1400, 0.12, 'triangle');
+    return '';
+  }
+  if (phase !== 'play' || friendly) return '';      // lobby practice and teammates: knockback only
+  t.hp -= dmg;
+  sendTo(t, { t: 'buzz', ms: Math.round(ms) });
+  const down = t.hp <= 0;
+  if (down) killTank(t, owner);
+  return t === owner ? '' : down ? 'down' : 'hit';
+}
+
 function explode(s, x, y, z, spare) {
   const owner = s.owner;
   let hitEnemy = false, downed = false;
@@ -382,7 +417,7 @@ function explode(s, x, y, z, spare) {
   const reach = Math.max(s.splash, CFG.tankR + 0.6);
   // Blasts do not go through walls: it is measured from where the shell was a
   // moment before it struck, which is on the shooter's side of whatever it hit.
-  const from = s.w === STRIKE ? { x, y: y + 0.6, z } : { x: s.px, y: Math.max(s.py, y) + 0.05, z: s.pz };
+  const from = { x: s.px, y: Math.max(s.py, y) + 0.05, z: s.pz };
   for (const t of liveTanks()) {
     if (!t.alive || t === spare) continue;
     const dx = t.x - x, dz = t.z - z, dy = Math.max(0, y - (t.y + 1));
@@ -390,34 +425,13 @@ function explode(s, x, y, z, spare) {
     if (d > reach) continue;
     if (d > CFG.tankR + 0.35 && lineBlocked(from.x, from.y, from.z, t.x, t.y + 1.2, t.z)) continue;
     const f = Math.max(0, 1 - d / reach);
-    const dl = Math.hypot(dx, dz) || 1;
-    const friendly = match.teams && t.team === s.team && t !== owner;
-    const shielded = t.shieldT > 0 || t.shieldHold;
-    t.vx += dx / dl * s.knock * f * (shielded ? 0.35 : 1); t.vz += dz / dl * s.knock * f * (shielded ? 0.35 : 1);
-    if (shielded) {
-      // A picked-up shield holds for as long as it takes: no clock on it. The
-      // first thing that lands breaks it, a direct hit and a blast at the rim
-      // alike. Breaking it leaves a moment's grace, so one shotgun volley takes
-      // the shield rather than the shield and the tank behind it.
-      const breaks = t.shieldHold && phase === 'play' && !friendly;
-      if (breaks) {
-        t.shieldHold = false;
-        t.shieldT = Math.max(t.shieldT, SHIELD_BREAK);
-        sendTo(t, { t: 'buzz', ms: 150 });
-        sfxTone(0.3, 700, 180, 0.16, 'sawtooth');
-      }
-      emit(t.x, t.y + 1.4, t.z, { count: breaks ? 22 : 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: breaks ? 0.5 : 0.35, speed: breaks ? 9 : 6, up: 2 });
-      sfxTone(0.15, 900, 1400, 0.12, 'triangle'); continue;
-    }
-    if (phase !== 'play' || friendly) continue;     // lobby practice and teammates: knockback only
     // `dmg` is what a direct hit takes off. Anything caught by the blast rather
     // than the shell itself gets a share of that, down to a fifth at the rim.
     const direct = d <= CFG.tankR + 0.6;
     const dmg = clamp(s.dmg * (direct ? 1 : 0.2 + 0.8 * f), 0, 1) * fall;
-    t.hp -= dmg;
-    if (t !== owner) hitEnemy = true;
-    sendTo(t, { t: 'buzz', ms: Math.round(40 + 120 * f) });
-    if (t.hp <= 0) { killTank(t, owner); if (t !== owner) downed = true; }
+    const got = hurt(t, owner, s.team, dmg, { x, z, by: s.knock * f }, 40 + 120 * f);
+    if (got) hitEnemy = true;
+    if (got === 'down') downed = true;
   }
   if (hitEnemy) {
     if (s.volley && !s.volley.hit) { s.volley.hit = true; owner.hits++; }
@@ -609,7 +623,8 @@ function updateTank(p, dt, ctl, enabled) {
     if (p.lockOn && (!w.flat || !p.lockOn.alive || !liveTanks().includes(p.lockOn) || Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z) > 90)) p.lockOn = null;
     if (p.scope) p.elev = p.scope.pitch;
     else if (w.elev) {
-      // A locked sniper tilts itself; otherwise the barrel goes where the slider says.
+      // A locked sniper tilts itself, and a keyboard can tilt it. A phone does that
+      // through the scope and nowhere else: out of it, the barrel is level.
       const q = p.lockOn;
       const want = q ? Math.atan2(q.y - p.y, Math.max(1, Math.hypot(q.x - p.x, q.z - p.z) - CFG.muzzleFwd)) : ctl.elev;
       if (want != null) p.elev = clamp(want, -CFG.elevMax, CFG.elevMax);

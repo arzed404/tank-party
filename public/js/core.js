@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 2;
+const BUILD = 3;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -121,8 +121,8 @@ const CFG = {
   stepUp: 0.55,              // a lip taller than this is a wall: the only way up is a ramp
   kerb: 0.3,                 // a tank bumps straight over anything lower than this
   floor: -0.05,              // ground below this is water or a ravine: never driveable
-  elevMax: 15 * Math.PI / 180,  // how far the sniper's barrel tilts, up or down
-  scopeUp: 26 * Math.PI / 180, scopeDown: 32 * Math.PI / 180,   // and how far through the scope
+  scopeUp: 26 * Math.PI / 180, scopeDown: 32 * Math.PI / 180,   // how far the sniper's barrel tilts through the scope
+  elevMax: 15 * Math.PI / 180,  // and without it: on the assist lock, or by hand from a keyboard
   respawn: 3, spawnShield: 2.2, // seconds until a destroyed tank goes back in by itself
   firstSpawn: 12,               // the same for somebody who has only just joined
   maxPlayers: 8,
@@ -188,7 +188,7 @@ const WEAPONS = {
   },
   sniper: {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
-    blurb: '60% a hit, any range. Tilt it up or down.', hint: 'Tap Scope and look down the barrel.',
+    blurb: '60% a hit, any range. Comes with a scope.', hint: 'Tap Scope and look down the barrel.',
     flat: true, elev: true, charge: 0, v: 170, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
     dmg: 0.6, splash: 1.6, knock: 12, reload: 2, turret: 1.15, shellR: 0.85, trail: 0.008,
     life: 99,
@@ -242,10 +242,14 @@ const PICKUPS = [
   { key: 'speed', name: 'Speed Boost', does: 'Twice as fast for 5 seconds', tint: 0xc6f53d, css: '#c6f53d' },
 ];
 const PICKUP_KEYS = PICKUPS.map(p => p.key);
-// The heavy shell each air strike jet drops. Not a gun anybody holds. Two of
-// them fall, so a tank caught square by both loses half its health.
-const STRIKE = { key: 'strike', flat: false, grav: 1, dmg: 0.25, splash: 5, knock: 14, burst: true };
-const STRIKE_RADIUS = 6;                      // how much ground the pair of them covers
+// The air strike: a circle on the map, and a heavy shell from each of two jets.
+// What it takes off depends only on how much of the hull is inside the circle
+// when they land, never on where in it they came down: all of it is a clean hit,
+// half of it or more is splash, and less than half is a clip. Out of the whole
+// health, for the two shells together.
+const STRIKE_RADIUS = 6;
+const STRIKE_HARM = { clean: 0.5, splash: 0.25, clip: 0.15 };
+const STRIKE_KNOCK = { speed: 14, reach: 5 };  // and how hard, and how far out, each shell shoves
 
 // ---------------- Game modes ----------------
 // teams   : two, three or four sides instead of a free-for-all

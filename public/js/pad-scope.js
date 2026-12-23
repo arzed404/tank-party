@@ -2,12 +2,14 @@
 // Looking down the sniper's scope, on the phone. The picture is the game itself,
 // drawn in a frame laid under this (js/scope.js) from the same stream a second
 // screen gets. The left stick turns and tilts the gun while the hull stays put,
-// FIRE is on the right with the reload running round its rim, and the way out is
-// in the top corner. On the big screen the aim line is gone for as long as it is open.
+// two fingers pinch the picture closer, FIRE is on the right with the reload
+// running round its rim, and the way out is in the top corner. On the big screen
+// the aim line is gone for as long as it is open.
 
 const Sight = (() => {
   const DEG = Math.PI / 180;
-  const TURN = 72 * DEG, TILT = 30 * DEG;       // radians a second with the stick right over
+  const TURN = 150 * DEG, TILT = 62 * DEG;      // radians a second with the stick right over, zoomed out
+  const EASE = 0.85;                            // and how much slower that gets the closer the picture is
   const FINE = 2.2;                             // how gently it starts: half way over is a fifth of the speed
   const DEAD = 0.07, STICKY = 0.55;             // it slows down with somebody under the crosshair
   const box = $('#scope'), btn = $('#scopeBtn'), fireBtn = $('#scopeFire');
@@ -16,6 +18,9 @@ const Sight = (() => {
   let on = false, sure = false, waited = 0, hp = 1;
   let yaw = 0, pitch = 0, vx = 0, vy = 0, sent = '', sentAt = 0;
   let seen = null;
+  const CLOSEST = 6, TWITCH = 14, TOGETHER = 250;     // the most zoom; how far a finger has to move to mean it; and two fingers down at once, in ms
+  let zoom = 1, pinch = null, pinched = store.get('tp_pinched') === '1';
+  const fingers = new Map();                    // every finger on the picture, buttons aside
 
   // ---- the picture ----
   // It takes a moment to load, so it is fetched as soon as the sniper is picked,
@@ -33,11 +38,13 @@ const Sight = (() => {
     });
     $('#glass').prepend(frame);
   }
+  // One more button in the column, which then has to budget its height.
+  function offer(yes) { btn.hidden = !yes; btn.parentElement.classList.toggle('scoped', yes); }
   function broken() {
     failed = true; eye = null;
     if (frame) { frame.remove(); frame = null; }
     if (on) { close(); showPickup({ name: 'No scope', does: 'This phone cannot draw it', css: '#ff8a5c' }); }
-    btn.hidden = true;
+    offer(false);
   }
   function askWorld() {
     if (!eye || !state.map || state.map === asked) return;
@@ -57,8 +64,9 @@ const Sight = (() => {
     moveStick.drop(); aimStick.drop(); clearAim();
     load();
     on = true; sure = false; waited = 0; seen = null; hp = state.hp ?? 1;
-    yaw = live.tr; pitch = elevDeg * DEG;        // starts where the gun already points
+    yaw = live.tr; pitch = live.tilt;            // starts where the gun already points
     vx = vy = 0; sent = '';
+    fingers.clear(); pinch = null; setZoom(1);   // and zoomed right out
     box.classList.add('wait'); box.classList.remove('off', 'foe', 'hit', 'down', 'hurt');
     raw('{"t":"scope","on":1}');
     if (eye) eye.wake(true);
@@ -69,13 +77,14 @@ const Sight = (() => {
     on = false;
     box.classList.add('off'); box.classList.remove('wait');
     stick.drop(); vx = vy = 0; trigger(false);
+    fingers.clear(); pinch = null;
     if (eye) eye.wake(false);
     raw('{"t":"scope","on":0}');
   }
   // Called whenever the big screen says how things stand.
   function sync() {
     const s = state, sniper = s.wp === 'sniper' && !failed;
-    btn.hidden = !sniper;
+    offer(sniper);
     clearTimeout(loadT);
     if (sniper && (allowed(s) || s.phase === 'ready' || s.phase === 'intro' || s.rsp)) loadT = setTimeout(() => { load(); askWorld(); }, 250);
     if (!on) return;
@@ -97,6 +106,48 @@ const Sight = (() => {
     const m = clamp((Math.min(1, d / R) - DEAD) / (1 - DEAD), 0, 1) ** FINE;
     vx = d ? dx / d * m : 0; vy = d ? -dy / d * m : 0;
   }, () => { vx = vy = 0; });
+
+  // ---- pinch to zoom ----
+  // Two fingers anywhere but on a button. The one on the stick counts as well, but
+  // it goes on steering until the other has clearly moved: a second thumb coming
+  // to rest on the glass must not take the gun out of the first one's hands.
+  // When one of the two lifts, a thumb left on the stick has it back at once.
+  const apart = () => { const [a, b] = fingers.values(); return Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); };
+  const strayed = f => Math.hypot(f.x - f.x0, f.y - f.y0);
+  function startPinch() { stick.drop(); pinch = { d: apart(), z: zoom }; }
+  function setZoom(z) {
+    zoom = clamp(z, 1, CLOSEST);
+    // Pinching on past either end is not saved up: turning back works at once.
+    if (pinch && zoom !== z) pinch = { d: apart(), z: zoom };
+    box.classList.toggle('tip', !pinched);
+    if (zoom > 1.15 && !pinched) { pinched = true; store.set('tp_pinched', '1'); box.classList.remove('tip'); }
+  }
+  // All of this listens on the way down, so it hears about a finger before the stick does.
+  box.addEventListener('pointerdown', e => {
+    if (!on || e.target.closest('button')) return;
+    e.preventDefault();
+    if (fingers.size > 1) { e.stopPropagation(); return; }
+    const first = [...fingers.values()][0], now = performance.now();
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: now, steers: !!e.target.closest('#scopeStick') });
+    if (!first) return;
+    e.stopPropagation();                        // the second finger never takes the stick
+    if (stick.id === null || (now - first.at < TOGETHER && strayed(first) < TWITCH)) startPinch();
+  }, true);
+  box.addEventListener('pointermove', e => {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    f.x = e.clientX; f.y = e.clientY;
+    if (fingers.size < 2) return;
+    if (!pinch) { if (e.pointerId === stick.id || strayed(f) < TWITCH) return; startPinch(); }
+    setZoom(pinch.z * apart() / pinch.d);
+  }, true);
+  for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, e => {
+    if (!fingers.delete(e.pointerId) || !pinch) return;
+    pinch = null;
+    for (const [id, f] of fingers) if (f.steers && stick.id === null) try { stick.take({ pointerId: id, clientX: f.x, clientY: f.y }); } catch (err) {}
+  }, true);
+  box.addEventListener('wheel', e => { e.preventDefault(); if (on) setZoom(zoom * Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); }, { passive: false });
+
   let held = null;
   function trigger(down) {
     if (!down) held = null;
@@ -117,11 +168,11 @@ const Sight = (() => {
 
   function tick(dt) {
     if (!on) return;
-    const calm = seen && seen.foe ? STICKY : 1;
-    yaw = wrap(yaw - vx * TURN * calm * dt);     // to the right on the screen is anticlockwise from above
-    pitch = clamp(pitch + vy * TILT * calm * dt, -CFG.scopeDown, CFG.scopeUp);
+    const pace = (seen && seen.foe ? STICKY : 1) / zoom ** EASE;
+    yaw = wrap(yaw - vx * TURN * pace * dt);     // to the right on the screen is anticlockwise from above
+    pitch = clamp(pitch + vy * TILT * pace * dt, -CFG.scopeDown, CFG.scopeUp);
     aim(false);
-    if (eye) seen = eye.look(yaw, pitch);
+    if (eye) seen = eye.look(yaw, pitch, zoom);
     const ready = !!seen && seen.live;
     box.classList.toggle('wait', !ready);
     waited = ready ? 0 : waited + dt;
@@ -132,10 +183,10 @@ const Sight = (() => {
     fireBtn.classList.toggle('cool', cool > 0);
     if (!ready) return;
     box.classList.toggle('foe', seen.foe);
-    const deg = Math.round(pitch / DEG), at = `${Math.round(seen.range)} m \u00b7 ${deg > 0 ? '+' : ''}${deg}\u00b0`;
+    const deg = Math.round(pitch / DEG), at = `${Math.round(seen.range)} m \u00b7 ${deg > 0 ? '+' : ''}${deg}\u00b0 \u00b7 ${zoom.toFixed(1)}\u00d7`;
     if (read.at.textContent !== at) read.at.textContent = at;
     if (read.who.textContent !== seen.who) { read.who.textContent = seen.who; read.who.style.color = seen.color; }
   }
 
-  return { load, open, close, sync, feed, hit, tick, isOpen: () => on, at: () => ({ yaw, pitch }) };
+  return { load, open, close, sync, feed, hit, tick, isOpen: () => on, at: () => ({ yaw, pitch, zoom }) };
 })();

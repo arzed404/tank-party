@@ -166,7 +166,7 @@ function aiControl(p, dt) {
       if (ai.strikeT <= 0) out.call = { x: tg.x + tg.vx * 1.2 + rand(-2.5, 2.5), z: tg.z + tg.vz * 1.2 + rand(-2.5, 2.5) };
     }
     // Get out from under an air strike, once there is a shell in the air to see.
-    const danger = strikes.find(k => strikeSeen(k) && Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 1.5 && k.owner !== p && !(match.teams && k.team === p.team));
+    const danger = strikes.find(k => strikeSeen(k) && Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 2 && k.owner !== p && !(match.teams && k.team === p.team));
     if (danger) {
       const away = wrap(Math.atan2(p.x - danger.x, p.z - danger.z) - p.h);
       out.turn = clamp(away * 3, -1, 1); out.move = Math.abs(away) < 1.6 ? 1 : -1;

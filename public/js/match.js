@@ -4,6 +4,7 @@
 const match = {
   mode: 'lastman', mapKey: 'quarry', rounds: 5, target: 0, time: 0,
   teams: false, teamCount: 2, respawn: false,
+  sideOf: new Map(),                 // phone id -> side, for anybody who drops out and comes back
 };
 let phase = 'lobby', phaseT = 0, round = 0, endDelay = -1, clock = 0, outroMsg = '';
 const score = Array(MAX_TEAMS).fill(0);
@@ -323,8 +324,8 @@ function smallestSide() {
 const wantedSide = p => (p.teamWanted != null && p.teamWanted < match.teamCount ? p.teamWanted : null);
 const sidePaint = (t, i) => TEAMS[t].pal[i % TEAMS[t].pal.length];
 
-// Everybody onto a side: people where they asked to be, then the people who did
-// not mind, and last the CPU tanks, wherever a side is short.
+// Everybody onto a side: people where they last chose to be, then the people who
+// have not chosen yet, and last the CPU tanks, wherever a side is short.
 function settleSides() {
   const people = players.filter(p => p.kind !== 'cpu'), bots = players.filter(p => p.kind === 'cpu');
   for (const p of bots) p.team = null;
@@ -346,18 +347,13 @@ function lineUp() {
 // A team game needs somebody on the other side.
 const oneSided = () => match.teams && players.length > 1 && players.every(p => p.team === players[0].team);
 
-// Somebody picked a side (null: does not mind). Before a match that is a wish,
-// kept until the match is made. While the match waits for START they cross over
-// there and then and the CPU tanks even things up, and somebody who has joined a
-// match already running can still switch until they first drive in.
+// Somebody picked a side. That is open for as long as the match waits for START:
+// they cross over there and then, and the CPU tanks even things up. Once it is
+// under way the sides are settled, and being destroyed only offers another gun.
 function pickSide(p, v) {
-  p.teamWanted = Number.isInteger(v) && v >= 0 && v < MAX_TEAMS ? v : null;
-  const t = match.teams ? wantedSide(p) : null;
-  if (t != null && t !== p.team) {
-    if (phase === 'ready') { p.team = t; settleSides(); lineUp(); }
-    else if (p.fresh) { recolor(p, sidePaint(t, sideCount(t))); p.team = t; }
-  }
-  if (p.fresh) p.hold = true;
+  if (phase !== 'ready' || !match.teams || !Number.isInteger(v) || v < 0 || v >= match.teamCount) return;
+  p.teamWanted = v;                               // and where they start out next time
+  if (v !== p.team) { p.team = v; settleSides(); lineUp(); }
   syncPads(true); netWorld(); renderScorebar(); renderReady();
 }
 
@@ -377,6 +373,7 @@ function startSession(cfg) {
   match.hadPads = players.filter(p => p.kind === 'pad').length;
   for (const p of players) { p.kills = p.deaths = p.wins = p.shots = p.hits = p.caps = p.streak = p.best = 0; p.waiting = false; p.carrying = null; }
   match.lowClock = false; match.matchPoint = false;
+  match.sideOf = new Map();
   assignTeams();
   round = 0; match.mixStart = (Math.random() * MAPS.length) | 0;
   $('#lobby').hidden = true; $('#results').hidden = true; $('#hud').hidden = false;
@@ -436,10 +433,12 @@ function joinBeforeStart(p) {
   resetTank(p);
 }
 // Someone who turns up in the middle of a match with respawns gets a moment to
-// pick a gun and a side, and drives in when they press SPAWN or it runs out.
+// pick a gun, and drives in when they press SPAWN or it runs out. The sides are
+// settled by then, so they go where there are fewest, unless it is somebody who
+// dropped out and is back: they go to the side they were on.
 function joinLate(p) {
   if (match.teams) {
-    const t = wantedSide(p) ?? smallestSide();
+    const t = match.sideOf.get(p.id) ?? smallestSide();
     recolor(p, sidePaint(t, sideCount(t)));
     p.team = t;
   }

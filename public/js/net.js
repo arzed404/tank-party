@@ -117,6 +117,22 @@ function startPeer() {
 }
 
 // ---------------- Incoming ----------------
+// Somebody taken off the list on the big screen. Their controller is told, and
+// goes back to the page where you type a room code. It may be out of touch just
+// then (a locked phone), so whoever was removed is remembered and told when it
+// calls in again. Joining afresh, on purpose, is always allowed.
+const removed = new Set();
+function kick(p) {
+  if (p.kind === 'pad') { removed.add(p.id); sendTo(p, { t: 'kick' }); }
+  removePlayer(p);
+  netWorld();
+}
+// `back` is a controller picking up where it left off, not a person joining.
+function turnedOut(id, back) {
+  if (back && removed.has(id)) { rawTo(id, '{"t":"kick"}'); return true; }
+  removed.delete(id);
+  return false;
+}
 function seatFor(id, name, screenId) {
   if (players.length >= CFG.maxPlayers) {
     const bot = players.slice().reverse().find(q => q.kind === 'cpu' || q.kind === 'kb');
@@ -137,7 +153,7 @@ function seatFor(id, name, screenId) {
 
 function onClientMsg(id, body) {
   const c0 = body.charCodeAt(0);
-  if (c0 === 105) {               // 'i' = input: i,x,y,ax,ay,f,lock[,sniper tilt in tenths of a degree]
+  if (c0 === 105) {               // 'i' = input: i,x,y,ax,ay,f,lock[,sniper tilt in tenths of a degree, from a keyboard]
     const p = byId.get(id); if (!p) return;
     const a = body.split(',');
     p.input.x = clamp(+a[1] / 100, -1, 1) || 0; p.input.y = clamp(+a[2] / 100, -1, 1) || 0;
@@ -179,12 +195,13 @@ function onClientMsg(id, body) {
       return;
     }
     const via = String(m.via || '').replace(/[^a-z0-9]/gi, '').slice(0, 16) || null;
+    if (!p && turnedOut(id, m.back)) return;
     if (p) { p.connected = true; p.goneAt = 0; p.byeAt = 0; p.freeAt = 0; if (name) { p.name = name; p.tagName.textContent = name; } if (via) p.screen = via; p.lastSync = ''; refreshLobby(); netWorld(); return; }
     if (!seatFor(id, name || null, via)) rawTo(id, '{"t":"full"}');
     return;
   }
   if (m.t === 'seat') {           // a guest screen wants to play, not just watch
-    if (p || !cl) return;
+    if (p || !cl || turnedOut(id, m.back)) return;
     if (!seatFor(id, String(m.name || '').trim().slice(0, 12) || null, id)) rawTo(id, '{"t":"full"}');
     return;
   }
@@ -234,11 +251,8 @@ function syncPads(force) {
   const board = ranked ? ranked.map(q => [q.name, q.color, q.kills, q.deaths, q.caps, q.team == null ? -1 : q.team]) : null;
   const d = modeDef();
   const left = phase === 'ready' ? readyLeft() : 0;
-  // The sides there are to pick from and how many are on each: for real once the
-  // match is made, and by who has asked for what while it is still being set up.
-  const offered = !match.teams && setupOpen && pick.mode && MODES[pick.mode].teams ? pick.teams : 0;
-  const sides = match.teams ? TEAMS.slice(0, match.teamCount).map((_, i) => sideCount(i))
-    : offered ? TEAMS.slice(0, offered).map((_, i) => players.filter(q => q.teamWanted === i).length) : null;
+  // The sides to pick from and how many are on each, while there is a choice.
+  const sides = match.teams && phase === 'ready' ? TEAMS.slice(0, match.teamCount).map((_, i) => sideCount(i)) : null;
   for (const p of players) {
     if (p.kind !== 'pad' || !p.connected) continue;
     const w = weaponOf(p);
@@ -249,7 +263,7 @@ function syncPads(force) {
       msg: phase === 'outro' ? outroMsg : '',
       rank: ranked ? ranked.indexOf(p) + 1 : 0, total: players.length, board,
       objcol: match.mode === 'ctf' ? 'caps' : match.mode === 'dom' ? 'zones' : '',
-      mode: match.mode, teams: match.teams ? 1 : 0, team: p.team, want: p.teamWanted ?? null, sides, one: oneSided() ? 1 : 0,
+      mode: match.mode, teams: match.teams ? 1 : 0, team: p.team, sides, one: sides && oneSided() ? 1 : 0,
       sc: match.teams ? standing().s : null, target: match.target,
       wp: p.weapon, ct: w.charge, hint: w.hint,
       setup: setupOpen ? 1 : 0,
@@ -285,7 +299,7 @@ function syncAim(dt) {
     const tr = Math.round(wrap(p.h + p.tr) * 100), hull = Math.round(p.h * 100);
     const ch = Math.round(p.charge * 100);
     const fl = (p.cool <= 0 ? 1 : 0) | (p.lockOn ? 2 : 0) | (p.aligned ? 4 : 0) | (p.charging ? 8 : 0);
-    rawTo(p.id, `a,${tr},${hull},${ch},${fl},${Math.round(p.cool * 100)}`);
+    rawTo(p.id, `a,${tr},${hull},${ch},${fl},${Math.round(p.cool * 100)},${Math.round(p.elev * 1000)}`);
   }
 }
 
@@ -333,9 +347,9 @@ function syncMaps(dt) {
 
 // ---------------- Outgoing: guest screens and scopes ----------------
 // Looking down the scope: the gun follows the phone's crosshair, starting from
-// wherever it was already pointing.
+// wherever it was already pointing. Coming out of it levels the barrel again.
 function openScope(p, on) {
-  if (!on) p.scope = null;
+  if (!on) { p.scope = null; p.elev = 0; }
   else if (p.alive && weaponOf(p).elev && (phase === 'play' || phase === 'lobby')) {
     p.scope = { yaw: wrap(p.h + p.tr), pitch: p.elev };
     p.lockOn = null;

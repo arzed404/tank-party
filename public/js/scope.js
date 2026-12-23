@@ -6,8 +6,8 @@
 // The rim, the crosshair and the buttons are the phone page's (pad-scope.js).
 
 const Scope = (() => {
-  const SHORT = 20 * Math.PI / 180;            // how much the shorter side of the picture takes in
-  let awake = false, current = false, yaw = 0, pitch = 0, kick = 0, baked = null;
+  const WIDE = 46 * Math.PI / 180;             // how much the shorter side of the picture takes in, zoomed right out
+  let awake = false, current = false, yaw = 0, pitch = 0, zoom = 1, kick = 0, baked = null;
   let seen = { live: false, range: 0, who: '', color: '', foe: false };
   const me = () => players.find(p => p.own);
 
@@ -15,7 +15,11 @@ const Scope = (() => {
     if (!innerWidth || !innerHeight) return;   // tucked away: it has no size yet
     resize();
     camera.near = 0.1;
-    camera.fov = 2 * Math.atan(Math.tan(SHORT / 2) / Math.min(1, camera.aspect)) * 180 / Math.PI;
+    lens();
+  }
+  // Twice the zoom is everything twice the size.
+  function lens() {
+    camera.fov = 2 * Math.atan(Math.tan(WIDE / 2) / zoom / Math.min(1, camera.aspect)) * 180 / Math.PI;
     camera.updateProjectionMatrix();
   }
 
@@ -71,8 +75,12 @@ const Scope = (() => {
   return {
     feed, own, draw,
     map: () => MAP && MAP.name,
-    // The phone holds the crosshair. Gives back what is under it.
-    look(y, p) { yaw = y; pitch = p; return seen; },
+    // The phone holds the crosshair and the zoom. Gives back what is under it.
+    look(y, p, z) {
+      yaw = y; pitch = p;
+      if (z !== zoom) { zoom = z; lens(); }
+      return seen;
+    },
     // Opened or put away. What it last saw is out of date by the next time.
     wake(on) { awake = on; current = false; kick = 0; seen.live = false; View.forget(); if (on) fit(); },
   };

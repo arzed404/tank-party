@@ -151,7 +151,7 @@ function surfaceAt(x, z) {
 // `owner` is only known on the host, which is the only screen that does damage.
 function launchStrike({ owner = null, team = null, x, z, dx, dz, color }) {
   const high = surfaceAt(x, z) + JET_HEIGHT;
-  const k = { owner, team, x, z, dx, dz, t: 0, until: STRIKE_FIRST + STRIKE_GAP, jets: [] };
+  const k = { owner, team, x, z, dx, dz, t: 0, until: STRIKE_FIRST + STRIKE_GAP, jets: [], taken: new Map() };
   for (let i = 0; i < 2; i++) {
     const s = i ? 1 : -1;                          // the leader drops short of the mark, the wingman past it
     const tx = x + (dx * STRIKE_SPREAD - dz * STRIKE_SIDE) * s, tz = z + (dz * STRIKE_SPREAD + dx * STRIKE_SIDE) * s;
@@ -206,30 +206,63 @@ function updateStrikes(dt) {
       if (k.t < j.impact) continue;
       j.done = true;
       scene.remove(j.bomb);
-      if (k.owner) strikeHit(k, j);
-      else blastFx(j.tx, j.ty, j.tz, STRIKE.splash / 4 + 0.45);
-      heavyImpact(j.tx, j.ty, j.tz);
+      if (k.owner) strikeHit(k, j, j === k.jets[1]);
+      blastFx(j.tx, j.ty, j.tz, 1.7);
+      heavyImpact(j.tx, j.ty, j.tz, k.x, k.z);
     }
     if (k.t > k.until + 1 && !k.jets.some(j => j.jet)) strikes.splice(i, 1);
   }
   updateWaves(dt);
 }
 
-function strikeHit(k, j) {
-  explode({
-    owner: k.owner, team: k.team, w: STRIKE, splash: STRIKE.splash, dmg: STRIKE.dmg, knock: STRIKE.knock,
-    big: false, travel: 0, px: j.tx, py: j.ty, pz: j.tz,
-  }, j.tx, j.ty, j.tz);
+// How much of a tank's hull is inside a circle on the ground, 0 to 1: exactly 0
+// with none of it in there, exactly 1 with every corner in. The gun is not hull.
+const HULL = { w: 1.33, l: 1.6 };                  // half its width, half its length
+function hullInside(p, x, z, r) {
+  const s = Math.sin(p.h), c = Math.cos(p.h), dx = x - p.x, dz = z - p.z;
+  // Where the middle of the circle is, as seen from the tank. Both are the same
+  // on either side of the middle, so one quarter of the hull stands for them all.
+  const u = Math.abs(dx * c - dz * s), v = Math.abs(dx * s + dz * c);
+  if (Math.hypot(u + HULL.w, v + HULL.l) <= r) return 1;
+  if (Math.hypot(Math.max(0, u - HULL.w), Math.max(0, v - HULL.l)) >= r) return 0;
+  const N = 16;
+  let n = 0;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++)
+    if (Math.hypot(u - HULL.w * ((2 * i + 1) / N - 1), v - HULL.l * ((2 * j + 1) / N - 1)) < r) n++;
+  return clamp(n / (N * N), 0.001, 0.999);
+}
+// The first shell takes half of what the strike is worth to a tank, and the second
+// makes up the rest, so driving around in between never adds up to anything but
+// the deepest it was in the circle. Only somebody right out of it by then has
+// escaped the second one.
+function strikeHit(k, j, last) {
+  let downed = false, struck = false;
+  for (const t of liveTanks()) {
+    if (!t.alive) continue;
+    const inside = hullInside(t, k.x, k.z, STRIKE_RADIUS);
+    if (!inside) continue;
+    const worth = inside === 1 ? STRIKE_HARM.clean : inside >= 0.5 ? STRIKE_HARM.splash : STRIKE_HARM.clip;
+    const was = k.taken.get(t) || { most: 0, sofar: 0 };
+    was.most = Math.max(was.most, worth);
+    const dmg = last ? was.most - was.sofar : was.most / 2;
+    was.sofar += dmg; k.taken.set(t, was);
+    const d = Math.hypot(t.x - j.tx, t.z - j.tz);
+    const got = hurt(t, k.owner, k.team, dmg, { x: j.tx, z: j.tz, by: STRIKE_KNOCK.speed * Math.max(0, 1 - d / STRIKE_KNOCK.reach) }, 160 * (0.4 + dmg));
+    if (got) struck = true;
+    if (got === 'down') downed = true;
+  }
+  if (struck && k.owner.scope) sendTo(k.owner, { t: 'hit', k: downed ? 1 : 0 });
 }
 
 // ---------------- The big bang ----------------
-// On top of the ordinary blast: a shockwave racing over the ground, a fireball,
-// a column of smoke and a proper kick of the screen.
+// On top of the ordinary blast: a fireball, a column of smoke, a proper kick of
+// the screen, and a shockwave racing over the ground. That one spreads from the
+// middle of the circle and stops at its rim, so it shows who was in it.
 const waveGeo = new THREE.RingGeometry(0.72, 1, 48), ballGeo = new THREE.IcosahedronGeometry(1, 2);
 const waves = [];
-function heavyImpact(x, y, z) {
+function heavyImpact(x, y, z, cx, cz) {
   const glow = (geo, color) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
-  const ring = glow(waveGeo, 0xffd9a0); ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + 0.35, z);
+  const ring = glow(waveGeo, 0xffd9a0); ring.rotation.x = -Math.PI / 2; ring.position.set(cx, y + 0.35, cz);
   const ball = glow(ballGeo, 0xff8a2a); ball.position.set(x, y + 1.2, z);
   scene.add(ring); scene.add(ball);
   waves.push({ ring, ball, t: 0 });
@@ -242,9 +275,9 @@ function updateWaves(dt) {
   for (let i = waves.length - 1; i >= 0; i--) {
     const w = waves[i];
     w.t += dt;
-    const a = w.t / 0.55, b = w.t / 0.32;
-    w.ring.scale.setScalar(1 + Math.sqrt(Math.min(1, a)) * (STRIKE.splash + 2.5));
-    w.ring.material.opacity = 0.85 * Math.max(0, 1 - a);
+    const a = w.t / 0.7, b = w.t / 0.32;
+    w.ring.scale.setScalar(STRIKE_RADIUS * (0.15 + 0.85 * Math.sqrt(Math.min(1, a * 2))));     // there by half time, and then it fades
+    w.ring.material.opacity = 0.85 * Math.min(1, 2 * Math.max(0, 1 - a));
     w.ball.scale.setScalar(0.8 + Math.sqrt(Math.min(1, b)) * 3);
     w.ball.material.opacity = 0.8 * Math.max(0, 1 - b);
     if (a >= 1) { dropWave(w); waves.splice(i, 1); }

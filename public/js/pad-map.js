@@ -153,7 +153,7 @@ const StrikeMap = (() => {
   function tick(dt) {
     if (!on || !fit()) return;
     dropBtn.disabled = !mark;
-    const say = !plan ? 'Getting the map...' : !mark ? 'Tap where the jets should drop' : 'Drag to move it. They land about two seconds after you press Drop.';
+    const say = !plan ? 'Getting the map...' : !mark ? 'Tap where the jets should drop' : 'Drag to move it. Anyone fully inside loses half their health.';
     if (hint.textContent !== say) hint.textContent = say;
     g.fillStyle = '#0d1216'; g.fillRect(0, 0, cv.width, cv.height);
     if (!plan) return;

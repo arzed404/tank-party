@@ -260,7 +260,7 @@ function refreshLobby() {
     const p = players[i];
     if (!p) { html += `<div class="slot empty">Open: scan to join</div>`; continue; }
     const kind = p.kind === 'pad' ? (p.connected ? (p.screen ? 'Remote screen' : 'Phone') : 'Phone (offline)') : p.kind === 'cpu' ? 'CPU' : KB_SCHEMES[p.kbScheme].label;
-    html += `<div class="slot"><span class="sw" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${kind}</span>${p.kind !== 'pad' ? `<button class="x" data-rm="${i}" type="button" aria-label="Remove ${esc(p.name)}">✕</button>` : ''}</div>`;
+    html += `<div class="slot"><span class="sw" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${kind}</span><button class="x" data-rm="${p.colorIdx}" type="button" aria-label="Remove ${esc(p.name)}">✕</button></div>`;
   }
   $('#slots').innerHTML = html;
   if (setupOpen) renderSetup();
@@ -273,7 +273,10 @@ function refreshLobby() {
   syncPads(true);
 }
 
-$('#slots').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) removePlayer(players[+b.dataset.rm]); });
+// The cross next to a name takes anybody off the list: a CPU tank, a keyboard,
+// or a person, whose phone goes back to its join page.
+function removeByColor(c) { const q = players.find(x => x.colorIdx === +c); if (q) kick(q); }
+$('#slots').addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b) removeByColor(b.dataset.rm); });
 $('#addCpu').addEventListener('click', () => { initAudio(); if (players.length < CFG.maxPlayers) { makePlayer('cpu', null, null); refreshLobby(); } });
 $('#addKb').addEventListener('click', () => {
   initAudio();
@@ -318,7 +321,7 @@ function choose(what, value) {
 
 function renderSetup() {
   $('#setupPlayers').innerHTML = players.map(p => `<span class="chip"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}
-    <span class="kind">${p.kind === 'pad' ? (p.screen ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span>${p.kind === 'pad' ? '' : `<button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button>`}</span>`).join('')
+    <span class="kind">${p.kind === 'pad' ? (p.screen ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
     + (players.length < CFG.maxPlayers ? '<span class="chip add"><button type="button" data-addcpu="1">+ CPU tank</button></span>' : '');
 
   $('#modeCards').innerHTML = MODE_KEYS.map(k => {
@@ -339,7 +342,7 @@ function renderSetup() {
   if (sided) {
     $('#teamSeg').innerHTML = [2, 3, 4].map(n => `<button type="button" data-teams="${n}" aria-pressed="${pick.teams === n}" ${n > most ? 'disabled' : ''}>
       ${TEAMS.slice(0, n).map(t => `<i style="background:${t.hex}"></i>`).join('')}${n} teams</button>`).join('');
-    $('#teamHint').textContent = most < MAX_TEAMS ? `Add players or CPU tanks for ${most < 3 ? '3 or 4' : 'a 4th'}.` : 'Everyone can pick a side on their phone.';
+    $('#teamHint').textContent = most < MAX_TEAMS ? `Add players or CPU tanks for ${most < 3 ? '3 or 4' : 'a 4th'}.` : 'Everyone picks a side on their phone before it starts.';
   }
 
   const lens = pick.mode ? MODES[pick.mode].lengths : [];
@@ -360,7 +363,6 @@ function goSetup() {
   closeSetup();
   startSession({ mode: pick.mode, map: pick.map, teams: pick.teams, rounds: m.rounds ? l[1] : 1, target: m.rounds ? 0 : l[1], time: m.rounds ? 0 : l[2] });
 }
-function removeByColor(c) { const q = players.find(x => x.colorIdx === +c && x.kind !== 'pad'); if (q) removePlayer(q); }
 
 $('#setupPlayers').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
