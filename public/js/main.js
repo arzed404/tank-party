@@ -6,7 +6,7 @@ const ROLE = /[?&](room|join)(=|&|$)/.test(location.search) ? 'view' : 'host';
 // ---------------- Local input ----------------
 const keys = {};
 addEventListener('keydown', e => {
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && document.activeElement?.tagName !== 'INPUT') e.preventDefault();
+  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Quote', 'Slash'].includes(e.code) && document.activeElement?.tagName !== 'INPUT') e.preventDefault();
   keys[e.code] = true;
 });
 addEventListener('keyup', e => { keys[e.code] = false; });
@@ -17,6 +17,10 @@ addEventListener('pointermove', e => { mouse.px = e.clientX; mouse.py = e.client
 canvas.addEventListener('pointerdown', e => { if (e.button === 0) { mouse.down = true; initAudio(); } });
 addEventListener('pointerup', e => { if (e.button === 0) mouse.down = false; });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+// The mouse wheel tilts a sniper's barrel, same as the raise and lower keys.
+let wheel = 0;
+canvas.addEventListener('wheel', e => { wheel -= Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
+const TILT_RATE = 12 * Math.PI / 180, TILT_NOTCH = Math.PI / 180;
 
 // Where the mouse is pointing on the battlefield, as a world angle from a tank.
 const _ray = new THREE.Raycaster(), _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3(), _ndc = new THREE.Vector2();
@@ -39,6 +43,14 @@ function controlFor(p, dt) {
     for (let i = 0; i < WEAPON_KEYS.length; i++) {
       if (keys['Digit' + (i + 1)] && !(phase === 'play' && p.alive)) p.weapon = WEAPON_KEYS[i];
     }
+    // Fire doubles as START: a fresh press while the round is waiting.
+    const fire = s.fire.some(k => keys[k]) || !!(s.mouse && mouse.down);
+    if (phase === 'ready' && fire && !p.firePrev) setReady(p);
+    p.firePrev = fire;
+    const tilt = (keys[s.raise] ? 1 : 0) - (keys[s.lower] ? 1 : 0), notches = s.mouse ? wheel : 0;
+    if (s.mouse) wheel = 0;
+    let elev;
+    if (tilt || notches) elev = clamp(p.elev + tilt * TILT_RATE * dt + notches * TILT_NOTCH, -CFG.elevMax, CFG.elevMax);
     let aim;
     if (s.mouse) aim = mouseAngleFrom(p);
     else {
@@ -48,10 +60,9 @@ function controlFor(p, dt) {
       aim = p.aimAbs;
     }
     return {
-      use, aim,
+      use, aim, fire, elev,
       move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0),
       turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0),
-      fire: s.fire.some(k => keys[k]) || (s.mouse && mouse.down),
       lock: !!keys[s.lock],
     };
   }
@@ -69,18 +80,19 @@ function controlFor(p, dt) {
   const aim = push > 0.12 ? Math.atan2(ax, -ay) : null;
   const rate = 0.26 + 0.74 * push;
   const mag = Math.min(1, Math.hypot(x, y));
-  if (mag < 0.1) return { move: 0, turn: 0, fire, aim, rate, lock };
+  const elev = p.input.elev;
+  if (mag < 0.1) return { move: 0, turn: 0, fire, aim, rate, lock, elev };
   const want = Math.atan2(x, -y);
   let diff = wrap(want - p.h);
   if (p.rev ? Math.abs(diff) > 1.35 : Math.abs(diff) > 2.15) p.rev = true; else p.rev = false;
   if (p.rev) diff = wrap(want + Math.PI - p.h);
   const align = Math.max(0, Math.cos(diff));
-  return { move: (p.rev ? -1 : 1) * mag * align * align, turn: clamp(diff * 4, -1, 1), fire, aim, rate, lock };
+  return { move: (p.rev ? -1 : 1) * mag * align * align, turn: clamp(diff * 4, -1, 1), fire, aim, rate, lock, elev };
 }
 
 // On a guest screen the local player is simulated by the host, so the keyboard
 // and mouse are packed into exactly the same message a phone sends.
-let viewInputT = 0, lastViewInput = '';
+let viewInputT = 0, lastViewInput = '', viewElev = 0;
 function sendViewInput(dt) {
   viewInputT -= dt;
   if (viewInputT > 0) return;
@@ -101,7 +113,10 @@ function sendViewInput(dt) {
   }
   const fire = (mouse.down || keys.Space) ? 1 : 0;
   const lock = keys.ShiftLeft || keys.ShiftRight ? 1 : 0;
-  const s = `i,${ix},${iy},${ax},${ay},${fire},${lock}`;
+  if (phase === 'ready') viewElev = 0;
+  viewElev = clamp(viewElev + ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 12 / 30 + wheel, -15, 15);
+  wheel = 0;
+  const s = `i,${ix},${iy},${ax},${ay},${fire},${lock},${Math.round(viewElev * 10)}`;
   if (s !== lastViewInput) { lastViewInput = s; View.sendInput(s); }
   for (const k in KB_SCHEMES[0].ab) {
     const down = !!keys[KB_SCHEMES[0].ab[k]];
@@ -175,6 +190,10 @@ function updateCamera(dt) {
   const sx = (Math.random() - 0.5) * shakeAmt, sz = (Math.random() - 0.5) * shakeAmt;
   camera.position.set(cam.x + sx, cam.y + Math.sin(PITCH) * cam.d, cam.z + Math.cos(PITCH) * cam.d + sz);
   camera.lookAt(cam.x + sx * 0.5, cam.y, cam.z + sz * 0.5);
+  // Haze starts beyond the far side of the arena wherever the camera has got to,
+  // so zooming out never washes the battlefield out.
+  scene.fog.near = cam.d + ARENA * 0.9;
+  scene.fog.far = cam.d + ARENA * 3.6 + 60;
 }
 
 // ---------------- Frame loop ----------------
@@ -189,6 +208,7 @@ function frame(now) {
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
     updateCamera(dt); updateLabels(); updateClock();
+    renderReady();
     renderer.render(scene, camera);
     return;
   }
@@ -199,6 +219,7 @@ function frame(now) {
   for (const p of active) updateTank(p, dt, controlFor(p, dt), enabled);
   collide();
   updateShells(dt);
+  updateStrikes(dt);
   respawnTick(dt);
   updateObjectives(dt);
   updateDrops(dt);
@@ -230,6 +251,7 @@ function frame(now) {
   updateClock();
   scoreT -= dt;
   if (phase === 'play' && scoreT <= 0) { scoreT = 0.25; renderScorebar(); }
+  if (phase === 'ready') renderReady();
   syncPads(false);
   syncAim(dt);
   netFrame(dt);

@@ -109,9 +109,13 @@ const CFG = {
   arena: 30,                 // default half-size; each map can override
   tankR: 1.35, maxSpeed: 6.3, turnRate: 3.4, accelK: 7,
   g: 22, muzzleY: 1.32, muzzleFwd: 2.0,
-  maxClimb: 0.95,            // tan of the steepest slope a tank can drive up (~44 deg)
-  rampGrade: 0.7,            // how fast the ground falls away beside a ramp - under maxClimb, so you can drive off one
+  maxClimb: 0.95,            // tan of the steepest ground a tank can drive up (~44 deg). Ramps are ~0.4; rock faces are 6+
   climbDrag: 0.75,           // how much an uphill slope slows you down
+  wallR: 1.15,               // how close the middle of a tank can get to a rock face or the water
+  stepUp: 0.55,              // a lip taller than this is a wall: the only way up is a ramp
+  kerb: 0.3,                 // a tank bumps straight over anything lower than this
+  floor: -0.05,              // ground below this is water or a ravine: never driveable
+  elevMax: 15 * Math.PI / 180,  // how far the sniper's barrel tilts, up or down
   respawn: 3.2, spawnShield: 2.2,
   maxPlayers: 8,
   flagDrag: 0.85, aimAssist: 0.08,           // radians of magnetism toward a target under the reticle
@@ -134,8 +138,8 @@ const TEAMS = [
 const BOT_NAMES = ['Rusty', 'Bolt', 'Mako', 'Pike', 'Vega', 'Crank', 'Nomad', 'Tusk', 'Ember', 'Flint', 'Scrap', 'Dozer'];
 
 const KB_SCHEMES = [
-  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, mouse: true },
-  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, mouse: false },
+  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, mouse: true, raise: 'KeyR', lower: 'KeyF' },
+  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, mouse: false, raise: 'Quote', lower: 'Semicolon' },
 ];
 
 // ---------------- Guns ----------------
@@ -171,8 +175,8 @@ const WEAPONS = {
   },
   sniper: {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
-    blurb: '60% a hit. The line runs until something stops it.', hint: 'Line it up, then push out.',
-    flat: true, charge: 0, v: 170, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
+    blurb: '60% a hit, any range. Tilt it up or down.', hint: 'Slider tilts the barrel. Push out to fire.',
+    flat: true, elev: true, charge: 0, v: 170, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
     dmg: 0.6, splash: 1.6, knock: 12, reload: 2, turret: 1.15, shellR: 0.85, trail: 0.008,
     life: 99,
   },
@@ -209,21 +213,24 @@ function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1
 // sky in a supply crate, so nobody has to choose a loadout - you just pick a gun
 // and grab whatever lands.
 const AB = { h: { total: 15 } };
-const HEAL_AMOUNT = 0.5, SHIELD_BREAK = 0.3, RAPID_TIME = 6;
+const HEAL_AMOUNT = 0.5, SHIELD_BREAK = 0.3;
 const OFFENSIVE = {
   triple: { name: 'Triple Shot', badge: 'x3' },
   big: { name: 'Heavy Shell', badge: 'HEAVY' },
-  rapid: { name: 'Rapid Fire', badge: 'RAPID' },
+  strike: { name: 'Air Strike', badge: 'STRIKE' },
 };
-// What a crate can hold, and the colour it is painted so you can see from across
-// the map whether the detour is worth it.
+// What a crate can hold. `does` is written on the crate, on the phone and on the
+// screen the moment it is grabbed - nobody should have to learn a colour code.
 const PICKUPS = [
-  { key: 'shield', name: 'Shield', tint: 0x5fd3f3, css: '#5fd3f3' },
-  { key: 'triple', name: 'Triple Shot', tint: 0xff9f43, css: '#ff9f43' },
-  { key: 'big', name: 'Heavy Shell', tint: 0xff6a4d, css: '#ff6a4d' },
-  { key: 'rapid', name: 'Rapid Fire', tint: 0xffd34d, css: '#ffd34d' },
+  { key: 'shield', name: 'Shield', does: 'Blocks the next hit', tint: 0x5fd3f3, css: '#5fd3f3' },
+  { key: 'triple', name: 'Triple Shot', does: 'Next shot fires three', tint: 0xff9f43, css: '#ff9f43' },
+  { key: 'big', name: 'Heavy Shell', does: 'Next shot hits harder', tint: 0xff6a4d, css: '#ff6a4d' },
+  { key: 'strike', name: 'Air Strike', does: 'Bombs fall where your next shot lands', tint: 0xc77dff, css: '#c77dff' },
 ];
 const PICKUP_KEYS = PICKUPS.map(p => p.key);
+// The bombs an Air Strike drops. Not a gun anybody holds.
+const STRIKE = { key: 'strike', flat: false, grav: 1, dmg: 0.25, splash: 3.2, knock: 8, shellR: 1.3, trail: 0.02, life: 6, burst: true };
+const STRIKE_BOMBS = 5, STRIKE_WARNING = 1.1, STRIKE_RADIUS = 3.6;
 
 // ---------------- Game modes ----------------
 // teams   : two sides instead of a free-for-all

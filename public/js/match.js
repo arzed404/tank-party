@@ -178,24 +178,32 @@ let crates = [], dropT = 0, dropN = 0;
 
 function resetDrops() {
   for (const c of crates) { scene.remove(c.grp); c.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  clearPopups();
   crates = []; dropT = DROP.first; dropN = 0;
 }
 transientClears.push(() => resetDrops());
 
-function spawnDrop() {
-  const r = ARENA * (0.25 + Math.random() * 0.45), a = Math.random() * TAU;
-  let x = Math.sin(a) * r, z = Math.cos(a) * r;
+// A spot a tank can actually drive to: not in the water, not inside a wall.
+function dropSpot() {
   const bases = MAP.zones && MAP.zones.bases;
-  if (bases) for (const b of bases) {                       // never right on top of a spawn
-    const d = Math.hypot(x - b.x, z - b.z);
-    if (d < 14) { x += (x - b.x) / (d || 1) * (14 - d); z += (z - b.z) / (d || 1) * (14 - d); }
+  for (let tries = 0; tries < 60; tries++) {
+    const r = ARENA * (0.15 + Math.random() * 0.6), a = Math.random() * TAU, x = Math.sin(a) * r, z = Math.cos(a) * r;
+    if (bases && bases.some(b => Math.hypot(x - b.x, z - b.z) < 14)) continue;     // never right on top of a spawn
+    const y = groundHeight(x, z);
+    if (y < CFG.floor || wallPush(x, z, y) || voidPush(x, z)) continue;
+    if (obstacles.some(o => o.top > y + 0.3 && o.base < y + 2 && insideObstacle(o, x, z, 1.4))) continue;
+    return { x, y, z };
   }
-  const y = groundHeight(x, z);
+  return { x: 0, y: Math.max(0, groundHeight(0, 0)), z: 0 };
+}
+
+function spawnDrop() {
+  const { x, y, z } = dropSpot();
   const pick = PICKUPS[(Math.random() * PICKUPS.length) | 0];
-  const { grp, box, chute, halo, beam } = makeCrate(pick.tint);
+  const { grp, box, chute, halo, beam, icon } = makeCrate(pick.key);
   grp.position.set(x, y + DROP.high, z);
   scene.add(grp);
-  crates.push({ x, z, y, h: y + DROP.high, landed: false, kind: pick.key, grp, chute, halo, box, beam });
+  crates.push({ x, z, y, h: y + DROP.high, landed: false, kind: pick.key, grp, chute, halo, box, beam, icon });
   feedText(`${pick.name} drop inbound`, pick.css);
   sfxTone(0.5, 760, 540, 0.1, 'sine');
   netEvent({ e: 'd', k: PICKUP_KEYS.indexOf(pick.key) });
@@ -209,11 +217,8 @@ function applyPickup(p, kind) {
     p.shieldHold = true;
     emit(p.x, p.y + 1.2, p.z, { count: 16, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
     sfxTone(0.35, 300, 900, 0.16, 'sine');
-  } else if (kind === 'rapid') {
-    p.rapidT = RAPID_TIME;
-    sfxTone(0.2, 400, 1000, 0.16, 'square');
   } else {
-    p.next = kind;                                   // triple or big: arms the next shot
+    p.next = kind;                                   // arms the next shot
     sfxTone(0.2, 420, 940, 0.16, 'square');
   }
   emit(p.x, p.y + 1.4, p.z, { count: 14, color: [def.tint, 0xffffff], size: 0.26, grow: 1.5, life: 0.6, speed: 4.5, up: 2.4 });
@@ -229,7 +234,11 @@ function grabDrop(c, p) {
   flash(c.x, c.y + 1.2, c.z, 2.2);
   sfxTone(0.3, 520, 1040, 0.16, 'triangle');
   feedText(`${p.name} picked up ${def.name}`, def.css);
+  // Say what it was: over the tank, on their phone, and on any other screen.
+  popup(p, def);
   sendTo(p, { t: 'buzz', ms: [40, 30, 40] });
+  sendTo(p, { t: 'got', k: PICKUP_KEYS.indexOf(def.key) });
+  netEvent({ e: 'g', i: players.indexOf(p), k: PICKUP_KEYS.indexOf(def.key) });
   syncPads(true);
 }
 
@@ -243,6 +252,7 @@ function updateDrops(dt) {
       c.h = Math.max(c.y, c.h - DROP.fall * dt);
       c.grp.position.y = c.h;
       c.grp.rotation.y += dt * 0.6;
+      c.icon.rotation.y += dt * 1.2;
       if (c.h <= c.y + 0.001) {
         c.landed = true; c.chute.visible = false; c.halo.visible = true; c.beam.visible = true;
         emit(c.x, c.y + 0.2, c.z, { count: 10, color: [0xc9cdc8, 0xffd34d], size: 0.35, grow: 2.4, life: 0.6, speed: 4, up: 1.2 });
@@ -251,6 +261,7 @@ function updateDrops(dt) {
     } else {
       c.halo.material.opacity = 0.3 + Math.abs(Math.sin(clock * 3)) * 0.35;
       c.box.position.y = 0.65 + Math.sin(clock * 2.2) * 0.07;
+      c.icon.position.y = 2.3 + Math.sin(clock * 3) * 0.18;
       c.grp.rotation.y += dt * 0.35;
     }
     if (phase !== 'play') continue;
@@ -322,17 +333,67 @@ function nextRound() {
     const idx = [0, 0];
     tanksInRound.forEach(p => { placeAtSpawn(p, idx[p.team]++, 0); resetTank(p); });
   } else {
-    const offset = (Math.random() * tanksInRound.length) | 0;
-    tanksInRound.forEach((p, i) => { placeAtSpawn(p, i + offset, tanksInRound.length); resetTank(p); });
+    // Spawns are listed in opposite pairs, so whichever pair a duel gets, the two
+    // start facing each other across the map.
+    const rot = 2 * ((Math.random() * 4) | 0), flip = (Math.random() * 2) | 0;
+    tanksInRound.forEach((p, i) => { p.slot = ((i ^ flip) + rot) % MAP.spawns.length; placeAtSpawn(p, p.slot, 0); resetTank(p); });
   }
   for (const p of tanksInRound) for (const k in AB) p.cd[k] = AB[k].total;
   endDelay = -1;
   clock = 0;
   if (match.time) clock = match.time;
+  // Nothing moves until everyone has pressed START. That is also the moment to
+  // change gun, the winners of the last round included.
+  for (const p of players) p.ready = false;
+  bannerOff();
+  setPhase('ready');
+  renderScorebar();
+  renderReady();
+  if (!readyLeft()) startRound();          // nobody to wait for
+}
+
+// ---------------- Ready ----------------
+// Every person in the round presses START: phones, screens and keyboards. Bots
+// are always ready, and a phone that has dropped off is not waited for.
+const needsReady = p => (p.kind === 'pad' && p.connected) || p.kind === 'kb';
+const readyLeft = () => players.filter(p => needsReady(p) && !p.ready && !p.waiting).length;
+// Someone who turns up while the round is still waiting to start is simply in it.
+function joinBeforeStart(p) {
+  if (match.teams) {
+    const a = tanksInRound.filter(q => q.team === 0).length, b = tanksInRound.filter(q => q.team === 1).length;
+    p.team = a <= b ? 0 : 1;
+    recolor(p, TEAMS[p.team].pal[Math.min(a, b) % 4]);
+    placeAtSpawn(p, Math.min(a, b), 0);
+  } else {
+    let slot = 0;
+    while (slot < 7 && tanksInRound.some(q => q.slot === slot)) slot++;
+    p.slot = slot;
+    placeAtSpawn(p, slot, 0);
+  }
+  resetTank(p);
+  p.ready = false;
+  tanksInRound.push(p);
+}
+// The button on the big screen, for when someone has wandered off.
+function forceStart() {
+  if (phase !== 'ready') return;
+  for (const p of players) if (needsReady(p)) p.ready = true;
+  startRound();
+}
+function setReady(p) {
+  if (phase !== 'ready' || p.ready) return;
+  p.ready = true;
+  sfxTone(0.12, 620, 990, 0.14, 'triangle');
+  sendTo(p, { t: 'buzz', ms: 40 });
+  syncPads(true); netWorld(); renderReady();
+}
+function startRound() {
+  if (phase !== 'ready') return;
   setPhase('intro', 3);
   const d = modeDef();
   if (d.rounds) banner(`Round ${round}`, `of ${match.rounds} · ${MAP.name}`);
   else banner(d.name, `${MAP.name} · first to ${match.target} ${d.unit}`);
+  renderReady();
   renderScorebar();
 }
 
@@ -359,6 +420,7 @@ function endSession() {
   for (const p of players) { p.charging = false; p.aimRing.visible = false; p.aimDot.visible = false; p.guide.count = 0; stopTone(p); }
   setPhase('over');
   bannerOff();
+  renderReady();
   $('#hud').hidden = true;
   showResults();
   syncPads(true);
@@ -373,6 +435,7 @@ function toLobby() {
   if (match.mapKey !== 'mix') loadMap(match.mapKey);
   players.forEach((p, i) => { placeAtSpawn(p, i, CFG.maxPlayers); resetTank(p); });
   setPhase('lobby');
+  renderReady();
   refreshLobby();
 }
 
@@ -396,7 +459,9 @@ function respawnTick(dt) {
 }
 
 function updateFlow(dt) {
-  if (phase === 'intro') {
+  if (phase === 'ready') {
+    if (!readyLeft() && (players.some(needsReady) || !match.hadPads)) startRound();
+  } else if (phase === 'intro') {
     phaseT -= dt;
     if (phaseT <= 0) { setPhase('play'); bannerOff(); }
   } else if (phase === 'play') {

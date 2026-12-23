@@ -111,6 +111,33 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .tag .tc b{background:#fff}
 .tag.off .tn::after{content:" (offline)";font-weight:600;opacity:.8}
 
+/* Crate names and pickup pop-ups */
+.ctag,.pop{position:absolute;left:0;top:0;width:220px;margin-left:-110px;text-align:center;will-change:transform;pointer-events:none}
+.ctag{font:900 13px var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--c);text-shadow:0 1px 0 #000,0 0 6px #000,0 0 6px #000}
+.pop{display:flex;flex-direction:column;align-items:center;gap:2px}
+.pop b{font:900 17px var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--c);text-shadow:0 2px 0 #000,0 0 8px #000}
+.pop span{font-weight:800;font-size:13px;color:#fff;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:3px 9px}
+
+/* Ready between rounds */
+#ready{position:fixed;left:0;right:0;bottom:16px;display:flex;justify-content:center;padding:0 16px;pointer-events:none;z-index:4}
+#readyPanel{pointer-events:auto;width:min(760px,100%);max-height:62vh;overflow:auto;padding:14px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+#readyPanel h2{font-size:26px}
+#readyPanel h2 small{font:700 14px var(--body);color:var(--dim);margin-left:8px}
+#readyPanel p{margin:0}
+#readyPanel ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+#readyPanel li{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:14px}
+#readyPanel li.ok{border-color:#5fd37a;background:rgba(95,211,122,.14)}
+#readyPanel li .sw{width:14px;height:14px;border-radius:4px}
+#readyPanel li .gun{font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+#readyPanel li em{font-style:normal;font-weight:800;font-size:12px;color:var(--dim)}
+#readyPanel li.ok em{color:#7ee596}
+#readyPanel .guns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;width:100%}
+#readyPanel .guns button{display:flex;flex-direction:column;gap:3px;text-align:left;padding:9px 10px;border-radius:10px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg)}
+#readyPanel .guns button b{color:var(--c);font-size:14px}
+#readyPanel .guns button span{font-size:11px;color:var(--dim);line-height:1.3}
+#readyPanel .guns button[aria-pressed="true"]{border-color:var(--c);background:rgba(255,255,255,.12)}
+#readyPanel .go{min-width:220px;background:#5fd37a}
+
 /* Results */
 #results{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(8,10,12,.5)}
 #results .panel{padding:28px;width:min(820px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:18px}
@@ -167,6 +194,7 @@ tr.first td{background:rgba(255,211,77,.08)}
 #vping{font-size:12px;color:var(--dim);font-weight:700}
 #vmsg{position:fixed;left:50%;top:14px;transform:translateX(-50%);padding:9px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:700;z-index:8}
 body.viewer #lobby{display:none}
+body.readying #vPair{display:none}
 
 @media (max-width:1000px){
   #lobby{grid-template-columns:1fr 1fr;grid-template-rows:auto;overflow:auto}
@@ -203,7 +231,7 @@ body.viewer #lobby{display:none}
       <button class="btn ghost small" id="addKb" type="button">+ Keyboard player</button>
       <span id="screenCount"></span>
     </div>
-    <p class="note">You pick the mode, arena and length when you start. The first phone to join can start too.</p>
+    <p class="note">You pick the mode, arena and length when you start.</p>
     <button class="btn" id="startBtn" type="button" disabled>Start session</button>
   </div>
 </section>
@@ -216,6 +244,7 @@ body.viewer #lobby{display:none}
   <div id="feed"></div>
 </section>
 <div id="banner" hidden><h2 id="bannerT"></h2><p id="bannerS"></p></div>
+<section id="ready" hidden><div id="readyPanel" class="panel"></div></section>
 
 <section id="setup" hidden>
   <div class="panel" role="dialog" aria-labelledby="setupTitle">

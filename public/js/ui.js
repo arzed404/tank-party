@@ -39,7 +39,7 @@ function renderScorebar() {
     ).join('<span class="vs">vs</span>');
   } else {
     $('#roundTag').innerHTML = `<span class="mt">Round ${round} / ${match.rounds}</span>`;
-    $('#scorebar').innerHTML = ranking().map(p => `<div class="sc ${p.alive || phase === 'intro' ? '' : 'out'}"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}<span class="k">${p.kills}</span></div>`).join('');
+    $('#scorebar').innerHTML = ranking().map(p => `<div class="sc ${p.alive || phase === 'intro' || phase === 'ready' ? '' : 'out'}"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}<span class="k">${p.kills}</span></div>`).join('');
   }
   renderObjectives();
 }
@@ -75,20 +75,60 @@ function updateClock() {
 }
 
 const _v3 = new THREE.Vector3();
+// Put a DOM label at a spot in the world. Returns false if it is behind the camera.
+function pin(el, x, y, z, lift = 0) {
+  _v3.set(x, y, z).project(camera);
+  if (_v3.z > 1) { el.style.display = 'none'; return false; }
+  el.style.display = '';
+  el.style.transform = `translate(${((_v3.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _v3.y) / 2 * innerHeight - lift).toFixed(1)}px)`;
+  return true;
+}
+function labelEl(cls, html) { const d = document.createElement('div'); d.className = cls; d.innerHTML = html; $('#labels').appendChild(d); return d; }
+
+// Every crate wears its name, so nobody drives over one blind.
+const crateTags = [];
+function updateCrateTags() {
+  const list = ROLE === 'view' ? View.crates() : crates;
+  while (crateTags.length < list.length) crateTags.push(labelEl('ctag', ''));
+  crateTags.forEach((tag, i) => {
+    const c = list[i];
+    if (!c || !c.grp.visible || !c.grp.parent) { tag.style.display = 'none'; return; }
+    const def = PICKUPS.find(q => q.key === c.kind) || PICKUPS[0];
+    if (tag.dataset.k !== c.kind) { tag.dataset.k = c.kind; tag.style.setProperty('--c', def.css); tag.textContent = def.name; }
+    pin(tag, c.grp.position.x, c.grp.position.y + 3.5, c.grp.position.z);
+  });
+}
+
+// What was just picked up, and what it does, floating over the tank.
+const popups = [];
+function popup(p, def) {
+  for (let i = popups.length - 1; i >= 0; i--) if (popups[i].p === p) { popups[i].el.remove(); popups.splice(i, 1); }
+  const node = labelEl('pop', `<b>${def.name}</b><span>${def.does}</span>`);
+  node.style.setProperty('--c', def.css);
+  popups.push({ p, el: node, t: performance.now() });
+}
+function clearPopups() { for (const q of popups) q.el.remove(); popups.length = 0; }
+function updatePopups() {
+  for (let i = popups.length - 1; i >= 0; i--) {
+    const q = popups[i], age = (performance.now() - q.t) / 1000;
+    if (age > 2.6 || !players.includes(q.p)) { q.el.remove(); popups.splice(i, 1); continue; }
+    q.el.style.opacity = c01((2.6 - age) / 0.5);
+    pin(q.el, q.p.x, q.p.y + 4.6, q.p.z, 30 + age * 8);
+  }
+}
+
 function updateLabels() {
-  const w = innerWidth, h = innerHeight;
+  updateCrateTags();
+  updatePopups();
   for (const p of players) {
     const show = p.group.visible && p.alive && !p.waiting;
     if (!show) { p.tag.style.display = 'none'; continue; }
-    _v3.set(p.x, p.y + 3.1, p.z).project(camera);
-    if (_v3.z > 1) { p.tag.style.display = 'none'; continue; }
-    p.tag.style.display = '';
-    p.tag.style.transform = `translate(${((_v3.x + 1) / 2 * w).toFixed(1)}px, ${((1 - _v3.y) / 2 * h - 30).toFixed(1)}px)`;
+    if (!pin(p.tag, p.x, p.y + 3.1, p.z, 30)) continue;
     p.tagHp.style.width = (Math.max(0, p.hp) * 100).toFixed(0) + '%';
     p.tagCh.style.opacity = p.charging ? 1 : 0;
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
-    const badge = p.carrying != null ? 'FLAG' : p.next ? OFFENSIVE[p.next].badge : p.rapidT > 0 ? 'RAPID' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
+    const badge = phase === 'ready' && p.ready ? 'READY' : p.carrying != null ? 'FLAG' : p.next ? OFFENSIVE[p.next].badge : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
     if (p.tagBadge.textContent !== badge) p.tagBadge.textContent = badge;
   }
 }
@@ -128,6 +168,46 @@ function showResults() {
   $('#results').hidden = false;
 }
 
+// ---------------- Ready ----------------
+// Between rounds: who has pressed START, and what they are bringing. On a second
+// screen the same panel carries its own player's gun picker and button.
+let readyHtml = '';
+function renderReady() {
+  const box = $('#ready');
+  document.body.classList.toggle('readying', phase === 'ready');
+  if (phase !== 'ready') { box.hidden = true; readyHtml = ''; return; }
+  const view = ROLE === 'view';
+  const rows = view ? View.roster() : players.map(p => ({
+    name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu',
+    needs: needsReady(p) && !p.waiting, ready: p.ready, own: false, kb: p.kind === 'kb',
+  }));
+  const d = modeDef(), waiting = rows.filter(r => r.needs && !r.ready).length;
+  const mine = rows.find(r => r.own);
+  const title = d.rounds ? `Round ${round} of ${match.rounds}` : d.name;
+  const last = view ? View.lastResult() : round > 1 ? outroMsg : '';
+  const hint = view ? (mine ? 'Pick your gun, then press START.' : 'Waiting for the players to press START.')
+    : 'Pick a gun on your phone, then press START.' + (rows.some(r => r.kb) ? ' Keyboard: 1-4 for the gun, fire to start.' : '');
+  const list = rows.map(r => `<li class="${r.ready && r.needs ? 'ok' : ''}"><span class="sw" style="background:${r.color}"></span><b>${esc(r.name)}</b>
+    <span class="gun" style="color:${WEAPONS[r.weapon].tint}">${WEAPONS[r.weapon].name}</span>
+    <em>${r.cpu ? 'CPU' : !r.needs ? 'away' : r.ready ? '✓ ready' : 'choosing…'}</em></li>`).join('');
+  const guns = mine ? `<div class="guns">${WEAPON_KEYS.map(k => `<button type="button" data-gun="${k}" aria-pressed="${mine.weapon === k}" style="--c:${WEAPONS[k].tint}">
+    <b>${WEAPONS[k].name}</b><span>${WEAPONS[k].blurb}</span></button>`).join('')}</div>
+    <button class="btn go" type="button" data-go="1" ${mine.ready ? 'disabled' : ''}>${mine.ready ? '✓ Ready' : 'Start'}</button>` : '';
+  const html = `${last ? `<div class="eyebrow">${esc(last)}</div>` : ''}<h2>${title} <small>${MAP.name}</small></h2>
+    <p class="note">${hint}</p><ul>${list}</ul>${guns}
+    ${view ? '' : `<button class="btn ghost small" type="button" data-force="1">Start now${waiting ? ` without ${waiting}` : ''}</button>`}`;
+  if (html !== readyHtml) { readyHtml = html; $('#readyPanel').innerHTML = html; }
+  box.hidden = false;
+}
+$('#readyPanel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  initAudio();
+  if (b.dataset.force) forceStart();
+  else if (b.dataset.gun) View.sendInput(JSON.stringify({ t: 'weapon', w: b.dataset.gun }));
+  else if (b.dataset.go) View.sendInput(JSON.stringify({ t: 'ready' }));
+  b.blur();
+});
+
 // ---------------- Lobby ----------------
 function refreshLobby() {
   $('#countTag').textContent = `${players.length} / ${CFG.maxPlayers}`;
@@ -140,6 +220,7 @@ function refreshLobby() {
   }
   $('#slots').innerHTML = html;
   if (setupOpen) renderSetup();
+  if (phase === 'ready') renderReady();
   $('#startBtn').disabled = !canStart();
   $('#addCpu').disabled = players.length >= CFG.maxPlayers;
   $('#addKb').disabled = players.length >= CFG.maxPlayers || players.filter(p => p.kind === 'kb').length >= 2;

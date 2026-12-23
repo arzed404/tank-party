@@ -121,7 +121,8 @@ function seatFor(id, name, screenId) {
   }
   const p = makePlayer('pad', id, name, { screen: screenId || null });
   byId.set(id, p);
-  if (phase !== 'lobby' && phase !== 'over') {
+  if (phase === 'ready') joinBeforeStart(p);
+  else if (phase !== 'lobby' && phase !== 'over') {
     if (match.respawn) {
       // Team modes respawn anyway, so a late joiner drops straight in.
       if (match.teams) {
@@ -141,7 +142,7 @@ function seatFor(id, name, screenId) {
 
 function onClientMsg(id, body) {
   const c0 = body.charCodeAt(0);
-  if (c0 === 105) {               // 'i' = input: i,x,y,ax,ay,f,lock
+  if (c0 === 105) {               // 'i' = input: i,x,y,ax,ay,f,lock[,sniper tilt in tenths of a degree]
     const p = byId.get(id); if (!p) return;
     const a = body.split(',');
     p.input.x = clamp(+a[1] / 100, -1, 1) || 0; p.input.y = clamp(+a[2] / 100, -1, 1) || 0;
@@ -153,6 +154,7 @@ function onClientMsg(id, body) {
     if (lk && !p.input.lock) p.input.lockTap = true;
     p.input.f = f;
     p.input.lock = lk;
+    if (a[7] !== undefined) p.input.elev = clamp(+a[7] / 10 * Math.PI / 180 || 0, -CFG.elevMax, CFG.elevMax);
     return;
   }
   if (c0 === 112) { rawTo(id, `{"t":"p","ts":${+body.slice(2) || 0}}`); return; }   // 'p' = ping echo
@@ -203,7 +205,8 @@ function onClientMsg(id, body) {
     return;
   }
   if (!p) return;
-  if (m.t === 'use') useAbility(p, String(m.k));
+  if (m.t === 'ready') setReady(p);
+  else if (m.t === 'use') useAbility(p, String(m.k));
   else if (m.t === 'weapon') { if (WEAPONS[m.w] && !(phase === 'play' && p.alive)) { p.weapon = m.w; syncPads(true); } }
   else if (m.t === 'team') { if (phase === 'lobby' || phase === 'over') { p.teamWanted = m.v == null ? null : (+m.v ? 1 : 0); syncPads(true); } }
   else if (m.t === 'name') { const n = String(m.name || '').trim().slice(0, 12); if (n) { p.name = n; p.tagName.textContent = n; refreshLobby(); netWorld(); } }
@@ -221,6 +224,7 @@ function syncPads(force) {
   // When the session is over the phones get the whole table, not just their own line.
   const board = ranked ? ranked.map(q => [q.name, q.color, q.kills, q.deaths, q.caps, q.team == null ? -1 : q.team]) : null;
   const d = modeDef();
+  const left = phase === 'ready' ? readyLeft() : 0;
   for (const p of players) {
     if (p.kind !== 'pad' || !p.connected) continue;
     const w = weaponOf(p);
@@ -236,7 +240,10 @@ function syncPads(force) {
       wp: p.weapon, ct: w.charge, hint: w.hint,
       setup: setupOpen ? 1 : 0,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
-      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, rp: p.rapidT > 0, fl: p.carrying != null ? 1 : 0 },
+      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, fl: p.carrying != null ? 1 : 0 },
+      // The ready step: whether this player has pressed START, how many have not,
+      // and how the last round went.
+      go: p.ready ? 1 : 0, left, last: phase === 'ready' && round > 1 ? outroMsg : '', map: MAP ? MAP.name : '',
       rdy: Object.keys(AB).filter(k => p.cd[k] <= 0).join(''),
     };
     const str = JSON.stringify(s);
@@ -275,7 +282,8 @@ function netWorld(onlyId) {
   const base = {
     t: 'w', v: worldVer, map: MAP ? MAP.key : 'quarry', mode: match.mode, teams: match.teams ? 1 : 0,
     target: match.target, time: match.time, rounds: match.rounds, round, phase,
-    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon]),
+    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1]),
+    last: phase === 'ready' && round > 1 ? outroMsg : '',
   };
   for (const id of ids) {
     base.own = players.map((p, i) => (p.screen === id ? i : -1)).filter(i => i >= 0);
@@ -297,14 +305,15 @@ function netFrame(dt) {
     bn: bannerNow,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
       (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0),
-      r2(p.charge)]),
-    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1)]),
+      r2(p.charge), r2(p.elev)]),
+    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1), s.strike || s.w === STRIKE ? 1 : 0]),
     st: players.map(p => [p.kills, p.deaths, p.caps, p.wins]),
     c: [r2(cam.x), r2(cam.z), r2(cam.d)],
   };
   if (zones.length) f.z = zones.map(z => [z.owner, r2(z.cap), z.capTeam, z.contest ? 1 : 0]);
   if (flagState.length) f.g = flagState.map(fl => [r2(fl.x), r2(fl.y), r2(fl.z), fl.state, fl.carrier ? players.indexOf(fl.carrier) : -1]);
   if (crates.length) f.d = crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind)]);
+  if (strikes.length) f.a = strikes.map(k => [r2(k.x), r2(k.y), r2(k.z), r2(k.t)]);
   if (pendingEvents.length) { f.e = pendingEvents; pendingEvents = []; }
   const str = JSON.stringify(f);
   for (const id of viewerIds()) rawTo(id, str);

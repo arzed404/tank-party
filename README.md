@@ -4,17 +4,19 @@
 
 A multiplayer tank battle you play with phones. Up to **8 players**: open the game on a big screen, everyone scans the QR code, and their phones become the controllers. Friends who are not in the room can open the same game on **their own screen** and play along from anywhere.
 
-Four modes, four guns, seven arenas with high ground worth fighting for. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
+Four modes, four guns, seven arenas full of roofless ruins, bridges and sniper nooks. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
 
-![Six tanks fighting in Red Canyon](docs/screenshots/gameplay.jpg)
+![Domination on Highland Pass](docs/screenshots/gameplay.jpg)
 
 | Lobby: scan to join | Pick the battlefield |
 |---|---|
 | ![Lobby with QR code and room code](docs/screenshots/lobby.jpg) | ![Session setup: mode, map and length](docs/screenshots/setup.jpg) |
 
-| Phone controller | Session ranking |
+| Before every round | In the fight, with a sniper |
 |---|---|
-| <img src="docs/screenshots/phone-controller.jpg" alt="Phone controller: drive stick, repair button and the aim dial" width="260"> | ![End-of-session ranking](docs/screenshots/results.jpg) |
+| ![Phone: pick a gun and press Start](docs/screenshots/phone-ready.jpg) | ![Phone: drive stick, repair, aim dial and the sniper's tilt slider](docs/screenshots/phone-controller.jpg) |
+
+![End-of-session ranking](docs/screenshots/results.jpg)
 
 | Frost Quarry | Red Canyon | Container Yard | Green Atoll |
 |---|---|---|---|
@@ -72,6 +74,10 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 | **Domination** | Three capture points. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
 | **Capture the Flag** | Drive their flag back to your stand. Yours has to be home for it to count. | 3 / 5 / 7 captures |
 
+### Every round waits for everyone
+
+Before each round, each phone shows the four guns and a **Start** button, and the round begins once every player has pressed it. That goes for the winner, the runner-up and whoever went out first alike. CPU tanks need no press, a keyboard player presses fire, a guest screen has its own Start button, and the main screen has **Start now** for when somebody has wandered off. The team modes, where you respawn, ask once at the start of the match.
+
 The team modes use the three big arenas. Teams are balanced automatically, but you can pick a side on your phone in the lobby.
 
 **The mode, the arena and the length are chosen on the main screen only** — press **Start session** there. A phone never sets them; it picks a gun and a side, and it can do that at any time in the lobby, including while the main screen is still deciding.
@@ -92,24 +98,26 @@ So your first point falls quickly, the middle one is a fight, and taking theirs 
 
 ## Guns
 
-The gun is the only thing you choose. Pick it on the phone in the lobby, or while you wait to respawn; a small 3D preview replays the one you have selected so you can see what it does before you commit.
+The gun is the only thing you choose. Pick it on the phone in the lobby, before each round, or while you wait to respawn; a small 3D preview replays the one you have selected so you can see what it does before you commit.
 
-Three of the four are **stabilised**: the shell leaves the barrel dead level however the hull is sitting, and the **solid line on screen is exactly where it goes** — including the way the cannon and the shotgun sink into the ground at the end of their reach. What separates them is how far that line goes and how hard it lands:
+For three of the four the **solid line on screen is exactly where the shot goes**, including the way the cannon and the shotgun sink into the ground at the end of their reach. What separates them is how far that line goes and how hard it lands:
 
 | Gun | Reach | Hit | How it fires | Reload |
 |---|---|---|---|---|
 | **Cannon** | ~22 m, flat then falls | 25% direct, splash to 3.4 m | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
 | **Shotgun** | ~12 m, flat then falls | 80% point blank, fading with range, splash to 2.8 m | Seven pellets in a cone. You have to be right on top of them. | 1.5 s |
-| **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. | 2.0 s |
-| **Artillery** | Lobbed, by charge | 50% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. | 1.25 s |
+| **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. You tilt the barrel up or down. | 2.0 s |
+| **Artillery** | Lobbed, by charge | 50% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. Aimed entirely by hand. | 1.25 s |
 
 The shotgun is the only one whose damage changes with distance: every pellet lands out to 4 m, and by 12 m each one is worth a quarter of that.
 
-Nothing goes through cover: a shell stops at the first wall, rock or container in its path, whatever the range. Artillery is the answer to that — it is the only gun that arcs over.
+Nothing goes through cover: a shell stops at the first wall, rock or container in its path, or at the edge of the arena, and a blast does not reach through a wall either. Artillery is the answer to that — it is the only gun that arcs over.
 
-The cannon and the shotgun have weight. Each one runs **dead level** for the first stretch of its flight — 5.6 m for the cannon, 3.1 m for the shotgun — and only then starts to sink, gently at first and steeper as it goes, so it is on the dirt exactly as its range runs out. The level run is the point: at close quarters the shell cannot sail over a tank parked in front of you, and nothing you hit inside that distance is affected by the drop at all. Only the sniper flies truly flat, and its round keeps going until something stops it.
+**Shooting up and down.** The sniper has a **tilt slider** beside the aim dial (±15°; R / F or the mouse wheel on a keyboard), so a shot from the floor can reach a tank on a deck, and the other way round. It goes back to level at the start of each round. The cannon and the shotgun sort it out themselves: point at an enemy standing higher or lower than you, within their reach, and the barrel lifts or dips to meet them.
 
-Because they land rather than vanish, both now **blast where they hit**. A shell that falls beside a tank still hurts it: the cannon takes 13% off at 2 m from the impact and 7% at 3 m, and every shotgun pellet carries its own small blast. A near miss is no longer a complete miss.
+The cannon and the shotgun have weight. Each one runs **straight** for the first stretch of its flight — 5.6 m for the cannon, 3.1 m for the shotgun — and only then starts to sink, gently at first and steeper as it goes, so it is on the dirt exactly as its range runs out. The straight run is the point: at close quarters the shell cannot sail over a tank parked in front of you. Only the sniper flies truly straight all the way.
+
+Because they land rather than vanish, both **blast where they hit**. A shell that falls beside a tank still hurts it: the cannon takes 13% off at 2 m from the impact and 7% at 3 m, and every shotgun pellet carries its own small blast. A near miss is not a complete miss.
 
 Artillery **never fires on its own**, however long you hold it. You decide when to let go. With the trigger up it shows no impact ring at all — only a short stub out of the barrel for the heading. The marker appears the moment you start charging and walks outward as the charge builds, so you let go when the ring is sitting on them.
 
@@ -118,10 +126,10 @@ Artillery **never fires on its own**, however long you hold it. You decide when 
 Aiming used to be the hard part. It is now built around showing you what the gun will actually do:
 
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
-- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a hillside, a tank or the dirt at the end of the gun's range. It is the shell's own path, so for the cannon and the shotgun it runs straight and then bends down with them. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the ring is where it lands and not a metre short of it.
+- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a rock, a tank, the arena's edge or the dirt at the end of the gun's range. It is the shell's own path, so for the cannon and the shotgun it runs straight and then bends down with them. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the ring is where it lands and not a metre short of it.
 - **The dial is the turret.** Point it and the gun is already there — no sweep to wait out. Past the dead zone, the direction you are pushing is the direction the gun faces.
 - **The turret keeps its own heading.** Turning the hull swings the body around underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots and the assist lock still sweep at the gun's slew rate — that is what makes a bot beatable.
-- **Assist lock**: tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target. With a lobbed gun the charge solves itself for their range. Tap again to let go.
+- **Assist lock** (cannon, shotgun and sniper): tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target; a locked sniper tilts itself too. Tap again to let go. Artillery has no lock and no magnetism — the shell goes exactly where you put it.
 - **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery charges while you hold it out and lets go when you slide back in. One thumb, no reaching for a button.
 - The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial fills as you charge and refills as you reload.
 
@@ -129,27 +137,29 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 
 One shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot.
 
-## High ground
+## Walls, ramps and bridges
 
-Every arena has ground you can climb for an advantage, and cliffs you cannot. Ramps are wide and gentle, with the ground falling away beside them at a gradient a tank can still drive, so drifting wide on the way up is a slide back down rather than an invisible wall; the climb also finishes just short of the top and runs level into the plateau, so there is no lip at the summit to catch on. The floor between the landmarks is flat on purpose — bumps only ever cost you a shot you thought you had.
+Raised ground is reached **by its ramps only**: a tank cannot drive up a wall or a cliff face, however fast it hits it. You can drive off a deck and drop to the ground, but not back up the same way. Water and ravines cannot be driven into, so the bridges are the only way across. Anything lower than a kerb is driven straight over, and the floor between the landmarks is flat.
 
-The three direct guns are stabilised, so standing on a slope does not tilt your shot — the shell always leaves the barrel level, and where it goes from there is the gun's own weight, not the hill's. Artillery is not stabilised: its barrel picks up the ground, which is what makes lobbing downhill feel good.
+Broken walls are the sniper's friend. The tall stretches stop everything; the low sills, with their dark coping, stop a tank but not a level shot, so you can peek through the gap.
 
 ### Arenas
-| Arena | High ground |
+| Arena | What is there |
 |---|---|
-| **Frost Quarry** | A central cliff shelf with ramps on both sides |
-| **Red Canyon** | A climbable mesa plus raised corner shoulders |
-| **Container Yard** | A raised deck over the lanes |
-| **Green Atoll** | A grass hill in the middle of the island |
-| **Highland Pass** *(big)* | A walled keep on a plateau and a long ridge down each flank |
-| **Dune Fortress** *(big)* | Two fortified mesas facing each other over a bald dome |
-| **Harbour Works** *(big)* | Gantry decks and quays on several levels |
+| **Frost Quarry** | A rock bench with two ramps and a sniper's wall, a roofless mine office, a loader deck and an ice pond |
+| **Red Canyon** | A ravine with one plank bridge across it, a sniper's mesa and adobe ruins |
+| **Container Yard** | A roofless warehouse, a raised loading dock and a derailed train |
+| **Green Atoll** | A broken tower on an islet with one bridge in, temple ruins and a wreck |
+| **Highland Pass** *(big)* | A walled keep, a chapel across the stream (two bridges), and a village on each side |
+| **Dune Fortress** *(big)* | Two brick forts, an oasis shrine on an island (two bridges) and a buried temple |
+| **Harbour Works** *(big)* | A canal with a drawbridge and a footbridge, quays, warehouses and cranes |
 | **Mix** | A different arena every round |
+
+The free-for-all arenas are lopsided on purpose, with spawns in opposite pairs. The three team arenas give both sides the same ground, dressed differently.
 
 ## Keeping a match interesting
 
-- **Supply drops.** Every ~20 s a crate parachutes into the open, painted with what is inside so you can decide from across the map whether the detour is worth it. It is the only way to get a shield or an attack power-up.
+- **Supply drops.** Every ~20 s a crate parachutes into the open, painted with what is inside so you can decide from across the map whether the detour is worth it. It is the only way to get a shield or an attack power-up. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
 - **Streaks and multi-kills.** Two kills in four seconds is a Double Kill; the feed calls out runs of three, five, seven and ten, and tells everyone who ended them.
 - **Match point.** When a side is one good push from winning, everybody's phone buzzes.
 - **The last 30 seconds.** The clock turns red and pulses.
@@ -166,7 +176,7 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 | **Shield** | cyan | A bubble that blocks all damage and softens knockback, up the moment you grab it. No clock on it: it holds until something lands, a direct hit or a blast at the rim alike, and that one hit is what takes it. Breaking it leaves a moment's grace, so a single shotgun volley costs you the shield rather than the shield and the tank behind it. A teammate's blast does not waste it |
 | **Triple Shot** | orange | Your next shot fires 3 shells |
 | **Heavy Shell** | red | Your next shot has a much bigger blast and more damage |
-| **Rapid Fire** | yellow | 6 s of half-time charging and no reload |
+| **Air Strike** | purple | Your next shot marks where it lands. A second later five bombs fall into the ring, so get out of it |
 
 The phone shows what you are holding next to the Repair button. CPU tanks go for crates too, and more eagerly when they are hurt.
 
@@ -175,14 +185,17 @@ The phone shows what you are holding next to the Repair button. CPU tanks go for
 **Phone**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
 - **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, hold it out there to keep firing, or to charge artillery.
+- **Start:** before every round, along with your choice of gun.
+- **Tilt slider** (sniper only): beside the dial. Up and down, ±15°; it settles on level near the middle.
 - **Repair:** the one power-up button.
-- **Lock:** assist lock on and off.
+- **Lock:** assist lock on and off. Not shown for artillery.
 - **Gun and side** in the lobby overlay. Nothing else: the session's mode, arena and length belong to the main screen.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
 **Keyboard** (testing, or extra players on the screen)
-- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun.
-- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair.
+- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun, R / F or the mouse wheel to tilt the sniper.
+- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair, `'` / `;` to tilt the sniper.
+- Press fire to say you are ready for the next round.
 
 **CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank.
 
@@ -217,7 +230,7 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, climb limit, ramp gradient, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
-- Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `height(x, z, edgeDist)` function built from the `H.plateau` / `H.ramp` / `H.mound` / `H.ridge` primitives, a `build()` that places props, and `zones` for the team modes.
+- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, the sniper's tilt range, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS` (the air strike's numbers in `STRIKE`), drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, its spawn points, and `zones` for the team modes. The same lists drive the meshes and the driving rules, so what you see is what stops you.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

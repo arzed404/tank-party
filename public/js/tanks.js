@@ -77,20 +77,20 @@ function makePlayer(kind, id, name, opts) {
   const p = {
     kind, id, name: name || (kind === 'cpu' ? botName() : COLORS[colorIdx % COLORS.length].name), colorIdx,
     color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null,
-    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false }, kbScheme: null,
+    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false, elev: 0 }, kbScheme: null,
     weapon: kind === 'cpu' ? WEAPON_KEYS[(Math.random() * WEAPON_KEYS.length) | 0] : 'cannon',
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
-    charge: 0, charging: false, cool: 0, rev: false, respawnT: 0,
-    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, rapidT: 0, abPrev: {},
+    charge: 0, charging: false, cool: 0, rev: false, respawnT: 0, elev: 0, vfall: 0, ready: false,
+    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, abPrev: {},
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
-    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, wander: rand(0, TAU), goal: null, goalT: 0 } : null,
+    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
     streak: 0, best: 0, multi: 0, multiAt: 0,
   };
   attachAvatar(p);
   players.push(p);
-  const s = ffaSpawn(players.length - 1, CFG.maxPlayers);
+  const s = ffaSpawn(players.length - 1);
   p.x = s.x; p.z = s.z; p.h = s.h; p.y = groundHeight(p.x, p.z);
   resetTank(p);
   return p;
@@ -153,18 +153,18 @@ function removePlayer(p) {
 }
 
 function placeAtSpawn(p, i, n) {
-  const s = match.teams ? teamSpawn(p.team || 0, i) : ffaSpawn(i, n);
+  const s = match.teams ? teamSpawn(p.team || 0, i) : ffaSpawn(i);
   p.x = s.x; p.z = s.z; p.h = s.h; p.y = groundHeight(p.x, p.z); p.vx = p.vz = 0;
 }
 function resetTank(p) {
   p.tr = 0; p.turret.rotation.y = 0; p.lockOn = null;
   for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
-  p.shieldT = 0; p.shieldHold = false; p.next = null; p.rapidT = 0;
+  p.shieldT = 0; p.shieldHold = false; p.next = null; p.elev = 0; p.vfall = 0;
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
   p.group.visible = true; p.y = groundHeight(p.x, p.z);
   p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
   p.bodyMat.color.set(p.color); p.bodyMat.emissive.setHex(0);
-  if (p.ai) { p.ai.target = null; p.ai.stuck = 0; p.ai.revT = 0; p.ai.goal = null; }
+  if (p.ai) { p.ai.target = null; p.ai.stuck = 0; p.ai.revT = 0; p.ai.goal = null; p.ai.path = null; }
   stopTone(p);
 }
 
@@ -175,7 +175,37 @@ function resetTank(p) {
 // downhill feel good.
 function shotPitch(p, ang, w) {
   const tilt = w.tilt == null ? 0.6 : w.tilt;
-  return w.pitch + (tilt ? Math.atan(slopeAlong(p.x, p.z, ang)) * tilt : 0);
+  let pitch = w.pitch + (tilt ? Math.atan(slopeAlong(p.x, p.z, ang)) * tilt : 0);
+  if (w.elev) pitch += p.elev || 0;                       // the sniper's barrel is tilted by hand
+  else if (w.flat) pitch += liftToward(p, ang, w);
+  return pitch;
+}
+// Cannon and shotgun shells leave level, which would make a ledge untouchable
+// from below and the ground untouchable from on top of one. So with a tank at
+// another height under the sights, the barrel tips onto it.
+function liftToward(p, ang, w) {
+  let best = null, err = 0.14;
+  const reach = gunReach(w) + 1.5;
+  for (const q of liveTanks()) {
+    if (q === p || !q.alive || !isEnemy(p, q) || Math.abs(q.y - p.y) < 0.8) continue;
+    const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+    if (d < 3 || d > reach) continue;
+    const e = Math.abs(wrap(Math.atan2(dx, dz) - ang));
+    if (e < err) { err = e; best = q; }
+  }
+  if (!best) return 0;
+  return clamp(Math.atan2(best.y - p.y, Math.max(1, Math.hypot(best.x - p.x, best.z - p.z) - CFG.muzzleFwd)), -0.35, 0.35);
+}
+// The barrel reaches well past the hull, so a tank nosed up to a thin wall
+// could otherwise shoot from the far side of it. Returns where the shot is
+// stopped before it has even left, or null.
+function muzzleBlock(p, ang) {
+  const y = p.y + CFG.muzzleY, fx = Math.sin(ang), fz = Math.cos(ang);
+  for (let d = 0.5; d <= CFG.muzzleFwd + 0.01; d += 0.25) {
+    const x = p.x + fx * d, z = p.z + fz * d;
+    if (obstacleAt(x, y, z) || groundHeight(x, z) > y) return { x, y, z };
+  }
+  return null;
 }
 // How far this gun's shell actually gets. A straight gun is speed x lifetime;
 // the sniper has no lifetime to run out of, so it reaches whatever it can see.
@@ -210,10 +240,12 @@ function predictShot(p, chargeOverride) {
   let vx = fx * v * Math.cos(pitch), vy = v * Math.sin(pitch), vz = fz * v * Math.cos(pitch);
   // Step by distance, not by time: a sniper shell covers 170 m a second and would
   // otherwise skip straight through a wall between two samples.
-  const dt = w.flat ? 0.6 / Math.max(1, v) : 1 / 45;
+  const dt = w.flat ? 0.35 / Math.max(1, v) : 1 / 60;
   guidePts.length = 0;
   let t = 0, hitTank = null, landed = false;
-  for (let i = 0; i < 420; i++) {
+  const stopped = w.flat ? muzzleBlock(p, ang) : null;       // a lob clears whatever is at its feet
+  if (stopped) { guidePts.push(stopped.x, stopped.y, stopped.z); return { ...stopped, hitTank, t, landed: true }; }
+  for (let i = 0; i < 640; i++) {
     const px = x, py = y, pz = z;
     // Exact parabola, not Euler: y advances by the closed form so the step size
     // cannot bias the drop. The shell below marches the same way, so the ring
@@ -232,12 +264,8 @@ function predictShot(p, chargeOverride) {
       guidePts[guidePts.length - 3] = x; guidePts[guidePts.length - 2] = y; guidePts[guidePts.length - 1] = z;
       landed = true; break;
     }
-    let blocked = false;
-    for (const o of obstacles) {
-      if (y >= o.top) continue;
-      if (o.type === 'box' ? Math.abs(x - o.x) < o.hw && Math.abs(z - o.z) < o.hd : Math.hypot(x - o.x, z - o.z) < o.r) { blocked = true; break; }
-    }
-    if (blocked) { landed = true; break; }
+    if (obstacleAt(x, y, z)) { landed = true; break; }
+    if (w.flat && edgeDist(x, z) > 0) { landed = true; break; }     // the arena wall
     for (const q of liveTanks()) {
       if (q === p || !q.alive) continue;
       if (y - q.y < 2.1 && y - q.y > -0.4 && Math.hypot(x - q.x, z - q.z) < CFG.tankR + 0.2) { hitTank = q; break; }
@@ -257,13 +285,17 @@ function spawnShell(p, w, ang, pitch, v, big, scale) {
   const fx = Math.sin(ang), fz = Math.cos(ang);
   const m = new THREE.Mesh(shellGeo, shellMat); m.castShadow = true; scene.add(m);
   m.scale.setScalar((w.shellR || 1) * (big ? 1.8 : 1) * (scale || 1));
+  const stopped = w.flat ? muzzleBlock(p, ang) : null;
   const s = {
     owner: p, team: p.team, mesh: m, age: 0, trailT: 0, travel: 0, w,
     splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), knock: w.knock * (big ? 1.3 : 1), big,
     x: p.x + fx * CFG.muzzleFwd, y: p.y + CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
     vx: fx * v * Math.cos(pitch), vy: v * Math.sin(pitch), vz: fz * v * Math.cos(pitch),
-    g: shellGrav(w),
+    g: shellGrav(w), dud: false, strike: false,
   };
+  s.px = s.x; s.py = s.y; s.pz = s.z;
+  // Stopped by a wall at the muzzle: it bursts there, and the blast is measured from the tank.
+  if (stopped) { s.x = stopped.x; s.z = stopped.z; s.px = p.x; s.pz = p.z; s.dud = true; }
   m.position.set(s.x, s.y, s.z);
   shells.push(s);
   return s;
@@ -278,12 +310,14 @@ function fire(p) {
   const spread = w.spread, n = w.pellets;
   for (let i = 0; i < n; i++) {
     const off = n > 1 ? (i / (n - 1) - 0.5) * 2 * spread + rand(-0.02, 0.02) : 0;
-    spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), big, 1);
+    const s = spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), big, 1);
+    // One shell of a volley carries the air strike, not all seven pellets.
+    if (p.next === 'strike' && i === (n >> 1)) { s.strike = true; s.mesh.material = strikeShellMat; s.mesh.scale.multiplyScalar(1.5); }
   }
   if (p.next === 'triple') { spawnShell(p, w, ang - 0.18, pitch, v, false, 1); spawnShell(p, w, ang + 0.18, pitch, v, false, 1); }
   if (p.next) { p.next = null; syncPads(true); }
   p.charge = 0; p.charging = false;
-  p.cool = (p.rapidT > 0 ? 0.18 : w.reload);
+  p.cool = w.reload;
   p.shots++;
   const fx = Math.sin(ang), fz = Math.cos(ang), kick = w.key === 'sniper' ? 3.2 : w.key === 'shotgun' ? 2.8 : 2.2;
   p.vx -= fx * kick; p.vz -= fz * kick;
@@ -295,7 +329,7 @@ function fire(p) {
   netEvent({ e: 'f', x: +mx.toFixed(2), y: +my.toFixed(2), z: +mz.toFixed(2), d: [+fx.toFixed(2), +fz.toFixed(2)], w: w.key, n });
 }
 
-function explode(s, x, y, z) {
+function explode(s, x, y, z, spare) {
   const owner = s.owner;
   let hitEnemy = false;
   // Shotgun pellets bleed off with distance, so range still matters.
@@ -305,11 +339,15 @@ function explode(s, x, y, z) {
   // to reach at least that far too - otherwise a shotgun pellet, whose blast is
   // smaller than a tank, could strike the hull and do nothing at all.
   const reach = Math.max(s.splash, CFG.tankR + 0.6);
+  // Blasts do not go through walls: it is measured from where the shell was a
+  // moment before it struck, which is on the shooter's side of whatever it hit.
+  const from = s.w === STRIKE ? { x, y: y + 0.6, z } : { x: s.px, y: Math.max(s.py, y) + 0.05, z: s.pz };
   for (const t of liveTanks()) {
-    if (!t.alive) continue;
+    if (!t.alive || t === spare) continue;
     const dx = t.x - x, dz = t.z - z, dy = Math.max(0, y - (t.y + 1));
     const d = Math.hypot(dx, dz, dy);
     if (d > reach) continue;
+    if (d > CFG.tankR + 0.35 && lineBlocked(from.x, from.y, from.z, t.x, t.y + 1.2, t.z)) continue;
     const f = Math.max(0, 1 - d / reach);
     const dl = Math.hypot(dx, dz) || 1;
     const friendly = match.teams && t.team === s.team && t !== owner;
@@ -341,6 +379,7 @@ function explode(s, x, y, z) {
     if (t.hp <= 0) killTank(t, owner);
   }
   if (hitEnemy) owner.hits++;
+  if (s.strike) { s.strike = false; callStrike(owner, x, z); }
   blastFx(x, y, z, s.big ? 1.6 : (s.w.splash / 4 + 0.45), s.big);
   netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +(s.big ? 1.6 : (s.w.splash / 4 + 0.45)).toFixed(2), b: s.big ? 1 : 0 });
 }
@@ -351,12 +390,13 @@ function updateShells(dt) {
     // March in sub-steps of at most 0.8 m. A fast shell crosses several metres in
     // one frame, and a shell that teleports past a wall is a shell through cover.
     const speed = Math.hypot(s.vx, s.vy, s.vz);
-    const steps = Math.max(1, Math.min(12, Math.ceil(speed * dt / 0.8)));
+    const steps = Math.max(1, Math.min(48, Math.ceil(speed * dt / 0.35)));
     const sdt = dt / steps;
-    let hit = false, spent = false, gone = false;
-    for (let k = 0; k < steps && !hit && !spent && !gone; k++) {
+    let hit = !!s.dud, spent = false, gone = false, walled = false;
+    for (let k = 0; k < steps && !hit && !spent && !gone && !walled; k++) {
       s.age += sdt;
       const px = s.x, pz = s.z;
+      s.px = s.x; s.py = s.y; s.pz = s.z;
       const sg = s.g * gravScale(s.w, s.age);
       s.x += s.vx * sdt; s.y += s.vy * sdt - 0.5 * sg * sdt * sdt; s.z += s.vz * sdt;
       s.vy -= sg * sdt;
@@ -366,17 +406,14 @@ function updateShells(dt) {
         s.trailT = s.w.trail;
         emit(s.x, s.y, s.z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: s.y - 0.5 });
       }
-      hit = s.y <= groundHeight(s.x, s.z);
-      if (!hit) for (const o of obstacles) {
-        if (s.y >= o.top) continue;
-        if (o.type === 'box' ? Math.abs(s.x - o.x) < o.hw && Math.abs(s.z - o.z) < o.hd : Math.hypot(s.x - o.x, s.z - o.z) < o.r) { hit = true; break; }
-      }
+      hit = s.y <= groundHeight(s.x, s.z) || !!obstacleAt(s.x, s.y, s.z) || (s.y < -0.3 && !!MAP.water);
       if (!hit) for (const t of liveTanks()) {
         if (!t.alive || (t === s.owner && s.age < 0.12)) continue;
         if (s.y - t.y < 2.1 && s.y - t.y > -0.5 && Math.hypot(s.x - t.x, s.z - t.z) < CFG.tankR + 0.15) { hit = true; break; }
       }
       if (!hit) {
-        if (edgeDist(s.x, s.z) > 8) gone = true;          // over the wall and away
+        if (s.w.flat && edgeDist(s.x, s.z) > 0) walled = true;   // into the arena wall
+        else if (edgeDist(s.x, s.z) > 8) gone = true;     // lobbed over the wall and away
         else if (s.age > s.w.life) spent = true;          // out of range
       }
     }
@@ -389,7 +426,80 @@ function updateShells(dt) {
       if (s.w.burst) explode(s, s.x, s.y, s.z);
       else emit(s.x, s.y, s.z, { count: 4, color: [0xd9dde0, 0xa9aeb2], size: 0.22, grow: 2.4, life: 0.4, speed: 1.2, opacity: 0.5 });
       scene.remove(s.mesh); shells.splice(i, 1);
-    } else if (gone) { scene.remove(s.mesh); shells.splice(i, 1); }
+    } else if (walled) {
+      // Cannon and shotgun rounds burst on the wall like on any other, but the
+      // blast spares whoever fired: hugging the edge is not meant to cost you.
+      if (s.w.burst) explode(s, s.x, s.y, s.z, s.owner);
+      else {
+        emit(s.x, s.y, s.z, { count: 6, color: [0xd9dde0, 0xa9aeb2], size: 0.22, grow: 2, life: 0.35, speed: 2.5, opacity: 0.6 });
+        if (s.strike) callStrike(s.owner, s.x, s.z);
+      }
+      scene.remove(s.mesh); shells.splice(i, 1);
+    } else if (gone) {
+      // A shot that leaves the arena still calls its strike, at the edge it left by.
+      if (s.strike) callStrike(s.owner, s.x, s.z);
+      scene.remove(s.mesh); shells.splice(i, 1);
+    }
+  }
+}
+
+// ---------------- Air strike ----------------
+// Wherever the marked shell lands, a ring flashes for a moment and then bombs
+// fall into it. The warning is long enough to drive clear if you are watching.
+const strikes = [];
+const strikeShellMat = new THREE.MeshStandardMaterial({ color: 0xc77dff, emissive: 0x5a1f8a, roughness: 0.4 });
+const bombGeo = new THREE.SphereGeometry(0.34, 8, 8);
+function makeStrikeMark() {
+  const g = new THREE.Group();
+  const mat = new THREE.MeshBasicMaterial({ color: 0xff3b6b, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
+  for (const [r0, r1] of [[STRIKE_RADIUS + 0.55, STRIKE_RADIUS + 1], [1.1, 1.45]]) {
+    const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40), mat); ring.rotation.x = -Math.PI / 2; g.add(ring);
+  }
+  for (let i = 0; i < 4; i++) {
+    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.6), mat);
+    bar.rotation.x = -Math.PI / 2; bar.rotation.z = i * Math.PI / 2;
+    bar.position.set(Math.sin(i * Math.PI / 2) * (STRIKE_RADIUS + 0.2), 0, Math.cos(i * Math.PI / 2) * (STRIKE_RADIUS + 0.2));
+    g.add(bar);
+  }
+  g.userData.mat = mat;
+  return g;
+}
+function clearStrikes() {
+  for (const s of strikes) scene.remove(s.mark);
+  strikes.length = 0;
+}
+transientClears.push(clearStrikes);
+function callStrike(owner, x, z) {
+  // A shot that ended at the wall marks the ground just inside it.
+  const lim = ARENA - CFG.tankR;
+  if (MAP.shape === 'circle') { const d = Math.hypot(x, z); if (d > lim) { x *= lim / d; z *= lim / d; } }
+  else { x = clamp(x, -lim, lim); z = clamp(z, -lim, lim); }
+  const y = Math.max(0, groundHeight(x, z));
+  const mark = makeStrikeMark(); mark.position.set(x, y + 0.12, z); scene.add(mark);
+  strikes.push({ owner, x, y, z, t: STRIKE_WARNING, next: 0, left: STRIKE_BOMBS, mark });
+  feedText(`${owner.name} called an air strike`, '#c77dff');
+  sfxTone(0.5, 1200, 500, 0.12, 'sawtooth'); setTimeout(() => sfxTone(0.45, 1200, 500, 0.12, 'sawtooth'), 420);
+}
+function dropBomb(k) {
+  const a = rand(0, TAU), r = Math.sqrt(Math.random()) * STRIKE_RADIUS * (k.left === STRIKE_BOMBS - 1 ? 0.2 : 1);
+  const x = k.x + Math.sin(a) * r, z = k.z + Math.cos(a) * r, y = Math.max(0, groundHeight(x, z)) + 16;
+  const m = new THREE.Mesh(bombGeo, strikeShellMat); m.scale.set(1, 1.7, 1); m.position.set(x, y, z); scene.add(m);
+  shells.push({
+    owner: k.owner, team: k.owner.team, mesh: m, age: 0, trailT: 0, travel: 0, w: STRIKE,
+    splash: STRIKE.splash, dmg: STRIKE.dmg, knock: STRIKE.knock, big: false, dud: false, strike: false,
+    x, y, z, px: x, py: y, pz: z, vx: 0, vy: -24, vz: 0, g: CFG.g,
+  });
+}
+function updateStrikes(dt) {
+  for (let i = strikes.length - 1; i >= 0; i--) {
+    const k = strikes[i];
+    k.t -= dt;
+    k.mark.userData.mat.opacity = 0.45 + Math.abs(Math.sin(k.t * 14)) * 0.5;
+    k.mark.rotation.y += dt * 1.6;
+    if (k.t > 0) continue;
+    k.next -= dt;
+    if (k.next <= 0 && k.left > 0) { k.next = 0.14; k.left--; dropBomb(k); }
+    if (k.left <= 0 && k.t < -(STRIKE_BOMBS * 0.14 + 0.5)) { scene.remove(k.mark); strikes.splice(i, 1); }
   }
 }
 
@@ -429,7 +539,7 @@ function killTank(t, killer) {
   const ended = t.streak || 0;
   t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
   stopTone(t);
-  t.shieldT = 0; t.shieldHold = false; t.rapidT = 0; t.next = null; t.bubble.visible = false; t.lockOn = null;
+  t.shieldT = 0; t.shieldHold = false; t.next = null; t.bubble.visible = false; t.lockOn = null;
   t.deaths++;
   const self = !killer || killer === t;
   const friendly = !self && match.teams && killer.team === t.team;
@@ -483,6 +593,7 @@ function assistAngle(p, want) {
 
 function acquireLock(p) {
   const w = weaponOf(p), aim = p.h + p.tr;
+  if (!w.flat) return false;                  // artillery is aimed by hand, always
   let best = null, score = 1e9;
   for (const q of liveTanks()) {
     if (!q.alive || !isEnemy(p, q)) continue;
@@ -507,13 +618,18 @@ function updateTank(p, dt, ctl, enabled) {
   if (enabled && p.alive) {
     for (const k in AB) if (p.cd[k] > 0) { p.cd[k] = Math.max(0, p.cd[k] - dt); if (p.cd[k] === 0) syncPads(true); }
     if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
-    if (p.rapidT > 0) { p.rapidT = Math.max(0, p.rapidT - dt); if (p.rapidT === 0) syncPads(true); }
     if (ctl.use) useAbility(p, ctl.use);
 
     // Assist lock: press to grab the target under your gun, press again to let go.
     if (ctl.lock && !p.lockPrev) { if (p.lockOn) p.lockOn = null; else acquireLock(p); }
     p.lockPrev = !!ctl.lock;
-    if (p.lockOn && (!p.lockOn.alive || !liveTanks().includes(p.lockOn) || Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z) > 90)) p.lockOn = null;
+    if (p.lockOn && (!w.flat || !p.lockOn.alive || !liveTanks().includes(p.lockOn) || Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z) > 90)) p.lockOn = null;
+    if (w.elev) {
+      // A locked sniper tilts itself; otherwise the barrel goes where the slider says.
+      const q = p.lockOn;
+      const want = q ? Math.atan2(q.y - p.y, Math.max(1, Math.hypot(q.x - p.x, q.z - p.z) - CFG.muzzleFwd)) : ctl.elev;
+      if (want != null) p.elev = clamp(want, -CFG.elevMax, CFG.elevMax);
+    }
 
     move = ctl.move; turn = ctl.turn;
     const h0 = p.h;
@@ -523,7 +639,8 @@ function updateTank(p, dt, ctl, enabled) {
     // never costs you the angle you had lined up.
     p.tr = wrap(p.tr - wrap(p.h - h0));
 
-    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : (ctl.aim != null ? assistAngle(p, ctl.aim) : null);
+    // No magnetism on artillery either: a lobbed shot is placed exactly.
+    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat ? assistAngle(p, ctl.aim) : ctl.aim;
     if (want != null) {
       const err = wrap(wrap(want - p.h) - p.tr);
       if (p.kind !== 'cpu' && !p.lockOn) {
@@ -545,12 +662,7 @@ function updateTank(p, dt, ctl, enabled) {
     if (w.charge > 0) {
       if (ctl.fire && p.cool <= 0) {
         if (!p.charging) { p.charging = true; p.charge = 0; startTone(p); }
-        if (p.lockOn && !w.flat) {
-          const dy = p.lockOn.y - p.y;
-          p.charge = clamp(chargeFor(w, Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z), shotPitch(p, p.h + p.tr, w), dy), 0.04, 1);
-        } else {
-          p.charge = Math.min(1, p.charge + dt / (w.charge * (p.rapidT > 0 ? 0.5 : 1)));
-        }
+        p.charge = Math.min(1, p.charge + dt / w.charge);
         if (p.tone) p.tone.o.frequency.value = 180 + p.charge * 420;
       } else if (p.charging) {
         p.charging = false; stopTone(p);
@@ -582,21 +694,43 @@ function updateTank(p, dt, ctl, enabled) {
   }
 }
 
-// Move, but refuse anything steeper than the tank can climb. Axis by axis, so a
-// cliff face is something you slide along instead of sticking to.
+// Move in short hops. Water, ravines and sheer faces stop the tank (it slides
+// along them); going down is always allowed, so driving off a ledge drops you.
 function stepPosition(p, dt) {
-  const h0 = groundHeight(p.x, p.z);
-  const nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
-  const tryMove = (x, z) => {
-    const d = Math.hypot(x - p.x, z - p.z);
-    if (d < 1e-5) return true;
-    return (groundHeight(x, z) - h0) / d <= CFG.maxClimb;
-  };
-  if (tryMove(nx, nz)) { p.x = nx; p.z = nz; }
-  else if (tryMove(nx, p.z)) { p.x = nx; p.vz *= 0.4; }
-  else if (tryMove(p.x, nz)) { p.z = nz; p.vx *= 0.4; }
-  else { p.vx *= 0.2; p.vz *= 0.2; }
-  p.y = groundHeight(p.x, p.z);
+  const n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vz) * dt / 0.18)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    const nx = p.x + p.vx * h, nz = p.z + p.vz * h;
+    if (canStep(p.x, p.z, nx, nz, p.y)) { p.x = nx; p.z = nz; }
+    else if (canStep(p.x, p.z, nx, p.z, p.y)) { p.x = nx; p.vz *= 0.7; }
+    else if (canStep(p.x, p.z, p.x, nz, p.y)) { p.z = nz; p.vx *= 0.7; }
+    else { p.vx *= 0.3; p.vz *= 0.3; }
+    keepClear(p, h);
+    settle(p, h);
+  }
+}
+// Hold the hull off walls and water, and take out the part of the velocity that
+// was driving into them.
+function keepClear(p, dt) {
+  for (const push of [wallPush(p.x, p.z, p.y), voidPush(p.x, p.z)]) {
+    if (!push) continue;
+    const d = Math.hypot(push.x, push.z);
+    if (d < 1e-4) continue;
+    const step = Math.min(d, 9 * dt + 0.02), nx = push.x / d, nz = push.z / d;
+    p.x += nx * step; p.z += nz * step;
+    const vn = p.vx * nx + p.vz * nz;
+    if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; }
+  }
+}
+// Sit on the ground; fall to it if it has dropped away.
+function settle(p, dt) {
+  const g = groundHeight(p.x, p.z);
+  if (g >= p.y - 0.3) { p.y = g; p.vfall = 0; return; }
+  p.vfall -= CFG.g * dt;
+  p.y += p.vfall * dt;
+  if (p.y <= g) {
+    p.y = g; p.vfall = 0;
+    emit(p.x, p.y + 0.2, p.z, { count: 10, color: [0xc9cdc8, 0xb4b8b2], size: 0.34, grow: 2.4, life: 0.6, speed: 3.5, up: 1 });
+  }
 }
 
 function collide() {
@@ -604,17 +738,22 @@ function collide() {
   const list = liveTanks();
   for (const p of list) {
     for (const o of obstacles) {
-      if (o.top < p.y + 0.35) continue;         // driving over something sunk below us
+      const far = o.br + R;
+      if (Math.abs(p.x - o.x) > far || Math.abs(p.z - o.z) > far) continue;
+      if (o.top < p.y + 0.35 || o.base > p.y + 2) continue;   // sunk below us, or up on a ledge above
       let nx, nz, pen;
       if (o.type === 'box') {
-        const cx = clamp(p.x, o.x - o.hw, o.x + o.hw), cz = clamp(p.z, o.z - o.hd, o.z + o.hd);
-        const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+        const dx = p.x - o.x, dz = p.z - o.z;
+        const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c;     // into the wall's own frame
+        const ex = lx - clamp(lx, -o.hw, o.hw), ez = lz - clamp(lz, -o.hd, o.hd), d = Math.hypot(ex, ez);
         if (d >= R) continue;
-        if (d > 0.0001) { nx = dx / d; nz = dz / d; pen = R - d; }
+        let ux, uz;
+        if (d > 0.0001) { ux = ex / d; uz = ez / d; pen = R - d; }
         else {
-          const ox = o.hw - Math.abs(p.x - o.x), oz = o.hd - Math.abs(p.z - o.z);
-          if (ox < oz) { nx = Math.sign(p.x - o.x) || 1; nz = 0; pen = ox + R; } else { nx = 0; nz = Math.sign(p.z - o.z) || 1; pen = oz + R; }
+          const ox = o.hw - Math.abs(lx), oz = o.hd - Math.abs(lz);
+          if (ox < oz) { ux = Math.sign(lx) || 1; uz = 0; pen = ox + R; } else { ux = 0; uz = Math.sign(lz) || 1; pen = oz + R; }
         }
+        nx = ux * o.c + uz * o.s; nz = -ux * o.s + uz * o.c;
       } else {
         const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + R;
         if (d >= min || d < 0.0001) continue;
@@ -630,14 +769,15 @@ function collide() {
       if (p.x < -A) { p.x = -A; p.vx = Math.max(0, p.vx); } if (p.x > A) { p.x = A; p.vx = Math.min(0, p.vx); }
       if (p.z < -A) { p.z = -A; p.vz = Math.max(0, p.vz); } if (p.z > A) { p.z = A; p.vz = Math.min(0, p.vz); }
     }
-    p.y = groundHeight(p.x, p.z);
   }
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j];
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = R * 2;
     if (d < min && d > 0.0001 && Math.abs(a.y - b.y) < 2) {
       const nx = dx / d, nz = dz / d, push = (min - d) / 2;
-      a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
+      // A shove never puts a tank up a wall or out over water.
+      if (canStep(a.x, a.z, a.x - nx * push, a.z - nz * push, a.y)) { a.x -= nx * push; a.z -= nz * push; }
+      if (canStep(b.x, b.z, b.x + nx * push, b.z + nz * push, b.y)) { b.x += nx * push; b.z += nz * push; }
       const rv = (b.vx - a.vx) * nx + (b.vz - a.vz) * nz;
       if (rv < 0) { a.vx += rv * nx * 0.5; a.vz += rv * nz * 0.5; b.vx -= rv * nx * 0.5; b.vz -= rv * nz * 0.5; }
     }
@@ -654,11 +794,11 @@ function poseTank(p) {
   _q2.setFromAxisAngle(UP3, p.h);
   p.group.quaternion.copy(_q1).multiply(_q2);
   p.turret.rotation.y = p.tr;
-  // Point the barrel where the shell actually goes. The hull leans with the
-  // ground; a stabilised gun does not, so the trunnion takes that lean back out.
-  const w = weaponOf(p), tilt = w.tilt == null ? 0.6 : w.tilt;
+  // Point the barrel where the shell actually goes: the hull leans with the
+  // ground, so the trunnion takes that lean back out of the shot's own pitch.
+  const w = weaponOf(p);
   const lean = Math.atan(slopeAlong(p.x, p.z, p.h + p.tr));
-  p.gun.rotation.x = clamp(lean * (1 - tilt) - w.pitch, -0.8, 0.8);
+  p.gun.rotation.x = clamp(lean - shotPitch(p, p.h + p.tr, w), -0.8, 0.8);
 }
 
 // What you are about to shoot, drawn honestly. A straight gun gets one solid

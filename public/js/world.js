@@ -1,5 +1,5 @@
 'use strict';
-// Renderer, lights, the height field and the building blocks every map is made of.
+// Renderer, lights, the ground and the obstacles every map is made of.
 
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -29,82 +29,177 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-// ---------------- Height field ----------------
-// Every map returns its surface height from height(x, z, edgeDistance). Tanks ride
-// on it, shells bury into it and sightlines are blocked by it, so ramps and
-// plateaus are real terrain rather than decoration.
+// ---------------- Terrain ----------------
+// A map lays its ground out as rectangles: raised decks with sheer sides, the
+// ramps up to them, water or ravines that nothing can drive into, and the
+// bridges and islands that put ground back over those. Heights, meshes and
+// driving rules are all read from this one list, so what you see is what you
+// can drive on.
 const mapGroup = new THREE.Group(); scene.add(mapGroup);
 const obstacles = [];
+const terrain = { decks: [], ramps: [], pits: [], islands: [], bridges: [], rim: null };
 let MAP = null, ARENA = CFG.arena;
 
-function edgeDist(x, z) { return MAP.shape === 'circle' ? Math.hypot(x, z) - ARENA : Math.max(Math.abs(x), Math.abs(z)) - ARENA; }
-function groundHeight(x, z) { return MAP ? MAP.height(x, z, edgeDist(x, z)) : 0; }
+function clearTerrain() {
+  for (const k of ['decks', 'ramps', 'pits', 'islands', 'bridges']) terrain[k].length = 0;
+  terrain.rim = null;
+}
+const rect = (x0, z0, x1, z1, extra) => Object.assign({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }, extra);
+const inRect = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 
-// Surface normal by sampling around the point.
+function edgeDist(x, z) { return MAP.shape === 'circle' ? Math.hypot(x, z) - ARENA : Math.max(Math.abs(x), Math.abs(z)) - ARENA; }
+
+// A ramp runs along one axis, from `h0` at its low-coordinate end to `h1`.
+function rampAt(r, x, z) {
+  const t = r.axis === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0);
+  return lerp(r.h0, r.h1, c01(t));
+}
+function pitDepth(x, z) {
+  let d = 0;
+  for (const p of terrain.pits) if (p.depth > d && inRect(p, x, z)) d = p.depth;
+  if (d) for (const i of terrain.islands) if (inRect(i, x, z)) return 0;
+  return d;
+}
+function groundHeight(x, z) {
+  if (!MAP) return 0;
+  for (const b of terrain.bridges) if (inRect(b, x, z)) return b.h;
+  const deep = pitDepth(x, z);
+  if (deep) return -deep;
+  const d = edgeDist(x, z);
+  let h = d > 0 && terrain.rim ? terrain.rim(x, z, d) : 0;
+  for (const k of terrain.decks) if (k.h > h && inRect(k, x, z)) h = k.h;
+  for (const r of terrain.ramps) if (inRect(r, x, z)) h = Math.max(h, rampAt(r, x, z));
+  return h;
+}
+
+// Rise per metre along one direction. Sheer faces are ignored: a tank standing
+// beside a ledge is not tipped over by it.
+function riseAlong(x, z, sx, sz, e) {
+  const h = groundHeight(x, z);
+  const f = (groundHeight(x + sx * e, z + sz * e) - h) / e;
+  const b = (h - groundHeight(x - sx * e, z - sz * e)) / e;
+  const okF = Math.abs(f) < 1.1, okB = Math.abs(b) < 1.1;
+  return okF && okB ? (f + b) / 2 : okF ? f : okB ? b : 0;
+}
 const _n = { x: 0, y: 1, z: 0 };
 function groundNormal(x, z) {
-  const e = 0.6;
-  const hx = groundHeight(x + e, z) - groundHeight(x - e, z);
-  const hz = groundHeight(x, z + e) - groundHeight(x, z - e);
-  const nx = -hx / (2 * e), nz = -hz / (2 * e);
-  const l = Math.hypot(nx, 1, nz);
-  _n.x = nx / l; _n.y = 1 / l; _n.z = nz / l;
+  const sx = riseAlong(x, z, 1, 0, 0.7), sz = riseAlong(x, z, 0, 1, 0.7);
+  const l = Math.hypot(sx, 1, sz);
+  _n.x = -sx / l; _n.y = 1 / l; _n.z = -sz / l;
   return _n;
 }
 // tan(slope) walking toward `ang`; positive is uphill.
-function slopeAlong(x, z, ang) {
-  const s = Math.sin(ang), c = Math.cos(ang), e = 0.8;
-  return (groundHeight(x + s * e, z + c * e) - groundHeight(x - s * e, z - c * e)) / (2 * e);
+function slopeAlong(x, z, ang) { return riseAlong(x, z, Math.sin(ang), Math.cos(ang), 0.8); }
+
+// ---------------- Where a tank may go ----------------
+const isVoid = (x, z) => groundHeight(x, z) < CFG.floor;
+
+// May a tank at height y0 move from one spot to the other? Down is always fine
+// (you can drop off a ledge); up only as steeply as a ramp, or over a kerb such
+// as the low end of a ramp's side; never into water.
+function canStep(x0, z0, x1, z1, y0) {
+  const h = groundHeight(x1, z1);
+  if (h < CFG.floor) return false;
+  return h - y0 <= Math.max(CFG.kerb, Math.hypot(x1 - x0, z1 - z0) * CFG.maxClimb + 0.03);
 }
 
-// Height-field pieces. A map composes them with Math.max, so a ramp running into
-// a plateau joins it cleanly without the two adding up.
-const H = {
-  // Flat top with sloped sides. A small `slope` gives a cliff, a big one a hill.
-  plateau(x, z, cx, cz, hw, hd, h, slope = 1.1) {
-    const dx = Math.max(Math.abs(x - cx) - hw, 0), dz = Math.max(Math.abs(z - cz) - hd, 0);
-    return h * smooth(c01(1 - Math.hypot(dx, dz) / slope));
-  },
-  // A driveable strip from a to b, rising from h0 to h1. Off the strip the ground
-  // falls away at a fixed, gentle gradient rather than dropping off a lip, so
-  // drifting a little wide on the way up is a bumpless slide back down and never
-  // an invisible wall that stops the tank dead.
-  ramp(x, z, ax, az, bx, bz, halfW, h0, h1, grade = CFG.rampGrade) {
-    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-    const t = ((x - ax) * dx + (z - az) * dz) / L2, tc = c01(t);
-    const px = ax + dx * tc, pz = az + dz * tc;
-    const off = Math.max(0, Math.hypot(x - px, z - pz) - halfW);
-    const over = (t < 0 ? -t : t > 1 ? t - 1 : 0) * Math.sqrt(L2);
-    // The climb finishes a little short of the end and the last stretch runs
-    // level, so the ramp arrives at the plateau already at its height. Without
-    // that the rounded shoulder of the plateau rises faster than the ramp does
-    // and leaves a lip at the summit that stops a tank dead.
-    return Math.max(0, lerp(h0, h1, c01(tc / 0.82)) - Math.hypot(off, over) * grade);
-  },
-  mound(x, z, cx, cz, r, h) { return h * smooth(c01(1 - Math.hypot(x - cx, z - cz) / r)); },
-  // A long rise, flat along its length, with flanks that fall away at one
-  // steady gradient. Straight sides rather than an S-curve: an S-curve is
-  // shallow at the bottom and steep in the middle, so a tank climbs halfway up
-  // and jams. These you can grind up anywhere, slowly - the ramps are just the
-  // quick way.
-  ridge(x, z, ax, az, bx, bz, halfW, h, slope = 4) {
-    const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-    const t = c01(((x - ax) * dx + (z - az) * dz) / L2);
-    const px = ax + dx * t, pz = az + dz * t;
-    const off = Math.max(0, Math.hypot(x - px, z - pz) - halfW);
-    return Math.max(0, h - off * (h / slope));
-  },
-};
+// The shove that gets a tank clear of the faces it cannot climb, or null. The
+// middle is kept `wallR` out, so the hull never sinks into the side of a ledge -
+// which is also what stops a tank creeping up one by scraping along it.
+function wallPush(x, z, y) {
+  const R = CFG.wallR;
+  let ox = x, oz = z, moved = false;
+  for (const list of [terrain.decks, terrain.ramps]) for (const r of list) {
+    const qx = clamp(ox, r.x0, r.x1), qz = clamp(oz, r.z0, r.z1);
+    if (Math.abs(ox - qx) >= R || Math.abs(oz - qz) >= R) continue;
+    const h = r.axis ? rampAt(r, qx, qz) : r.h;
+    if (h - y <= CFG.stepUp) continue;
+    const dx = ox - qx, dz = oz - qz, d = Math.hypot(dx, dz);
+    if (d >= R) continue;
+    if (d > 1e-6) { ox = qx + dx / d * R; oz = qz + dz / d * R; }
+    else {                                      // inside it: out through the nearest side
+      const l = ox - r.x0, rt = r.x1 - ox, t = oz - r.z0, b = r.z1 - oz, m = Math.min(l, rt, t, b);
+      if (m === l) ox = r.x0 - R; else if (m === rt) ox = r.x1 + R; else if (m === t) oz = r.z0 - R; else oz = r.z1 + R;
+    }
+    moved = true;
+  }
+  return moved ? { x: ox - x, z: oz - z } : null;
+}
+
+// The same for water and ravines. Their edges can be any shape (bridges and
+// islands cut into them), so this one feels its way round with probes.
+function voidPush(x, z) {
+  const R = CFG.wallR;
+  if (isVoid(x, z)) {                           // already over it: back to the nearest ground
+    for (let r = 0.3; r < 9; r += 0.3) for (let i = 0; i < 16; i++) {
+      const a = i / 16 * TAU, sx = Math.sin(a), sz = Math.cos(a);
+      if (!isVoid(x + sx * r, z + sz * r)) return { x: sx * (r + R), z: sz * (r + R) };
+    }
+    return null;
+  }
+  let bx = 0, bz = 0, best = 0;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * TAU, sx = Math.sin(a), sz = Math.cos(a);
+    if (!isVoid(x + sx * R, z + sz * R)) continue;
+    let lo = 0, hi = R;
+    for (let k = 0; k < 6; k++) { const m = (lo + hi) / 2; if (isVoid(x + sx * m, z + sz * m)) hi = m; else lo = m; }
+    if (R - lo > best) { best = R - lo; bx = -sx; bz = -sz; }
+  }
+  return best > 0.02 ? { x: bx * best, z: bz * best } : null;
+}
 
 // ---------------- Obstacles ----------------
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...o });
+// Materials are shared, so that everything painted alike can be drawn at once.
+const matCache = new Map();
+function std(color, o = {}) {
+  const key = color + '|' + JSON.stringify(o);
+  let m = matCache.get(key);
+  if (!m) matCache.set(key, m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...o }));
+  return m;
+}
 function addMesh(geo, mat, x, y, z, shadow = true) {
   const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z);
   m.castShadow = shadow; m.receiveShadow = true; mapGroup.add(m); return m;
 }
-// `top` is an absolute height: shells clear an obstacle only above it.
-function addCircle(x, z, r, top, meshes) { obstacles.push({ type: 'circle', x, z, r, top, meshes }); }
-function addBox(x, z, hw, hd, top, meshes) { obstacles.push({ type: 'box', x, z, hw, hd, r: Math.hypot(hw, hd), top, meshes }); }
+// `top` and `base` are absolute heights: shells pass over the top, and a tank
+// below the base is not touching it at all.
+function addCircle(x, z, r, top, meshes = [], base = top - 3) {
+  const o = { type: 'circle', x, z, r, br: r, top, base, meshes }; obstacles.push(o); return o;
+}
+// `rot` is the same angle as a mesh's rotation.y, so a turned wall blocks what
+// it looks like it blocks.
+function addBox(x, z, hw, hd, top, meshes = [], rot = 0, base = top - 3) {
+  const o = { type: 'box', x, z, hw, hd, rot, c: Math.cos(rot), s: Math.sin(rot), r: Math.hypot(hw, hd), br: Math.hypot(hw, hd), top, base, meshes };
+  obstacles.push(o); return o;
+}
+function insideObstacle(o, x, z, pad = 0) {
+  const dx = x - o.x, dz = z - o.z;
+  if (o.type !== 'box') return dx * dx + dz * dz < (o.r + pad) * (o.r + pad);
+  return Math.abs(dx * o.c - dz * o.s) < o.hw + pad && Math.abs(dx * o.s + dz * o.c) < o.hd + pad;
+}
+
+// Shells ask "is there a wall here?" thousands of times a frame, so obstacles
+// are filed by the patch of ground they stand on.
+const OGRID = 4, oCells = new Map(), NO_OBSTACLES = [];
+const cellKey = (i, j) => (i + 512) * 4096 + (j + 512);
+function indexObstacles() {
+  oCells.clear();
+  for (const o of obstacles) {
+    const r = o.br + 0.5;
+    for (let i = Math.floor((o.x - r) / OGRID); i <= Math.floor((o.x + r) / OGRID); i++)
+      for (let j = Math.floor((o.z - r) / OGRID); j <= Math.floor((o.z + r) / OGRID); j++) {
+        const k = cellKey(i, j);
+        if (!oCells.has(k)) oCells.set(k, []);
+        oCells.get(k).push(o);
+      }
+  }
+}
+function obstacleAt(x, y, z) {
+  for (const o of oCells.get(cellKey(Math.floor(x / OGRID), Math.floor(z / OGRID))) || NO_OBSTACLES) {
+    if (y < o.top && y > o.base - 0.3 && insideObstacle(o, x, z)) return o;
+  }
+  return null;
+}
 
 function makeRock(x, z, r, h, mat, collide = true) {
   const g = new THREE.DodecahedronGeometry(1, 1);
@@ -118,12 +213,43 @@ function makeRock(x, z, r, h, mat, collide = true) {
   const base = groundHeight(x, z);
   const m = addMesh(g, mat, x, base + h * 0.35, z);
   m.scale.set(r, h, r); m.rotation.y = hash3(x, z, 1) * TAU;
-  if (collide) addCircle(x, z, r * 0.95, base + h * 1.25, [m]);
+  if (collide) addCircle(x, z, r * 0.95, base + h * 1.25, [m], base - 0.5).loose = true;
   return m;
 }
 
+// Fold every plain mesh that shares a material into one, so a map full of
+// bricks and planks costs a handful of draw calls rather than hundreds.
+function bakeMap() {
+  const groups = new Map();
+  for (const m of mapGroup.children.slice()) {
+    if (!m.isMesh || m.isInstancedMesh || m.userData.keep || Array.isArray(m.material) || m.material.transparent) continue;
+    const key = m.material.uuid + (m.castShadow ? 'c' : '') + (m.receiveShadow ? 'r' : '');
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(m);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const parts = list.map(m => {
+      m.updateMatrix();
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      g.applyMatrix4(m.matrix);
+      return g.attributes.position.array;
+    });
+    const pos = new Float32Array(parts.reduce((n, a) => n + a.length, 0));
+    let at = 0;
+    for (const a of parts) { pos.set(a, at); at += a.length; }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    const merged = new THREE.Mesh(geo, list[0].material);
+    merged.castShadow = list[0].castShadow; merged.receiveShadow = list[0].receiveShadow;
+    for (const m of list) { mapGroup.remove(m); m.geometry.dispose(); }
+    mapGroup.add(merged);
+  }
+}
+
 // A ring or filled disc laid onto the height field, so a capture zone hugs the
-// hill it sits on instead of hovering over it. Vertices come back relative to
+// ground it sits on instead of hovering over it. Vertices come back relative to
 // the centre, so the mesh goes at (cx, 0, cz).
 function drapedRing(cx, cz, r0, r1, segs = 56, rings = 1, lift = 0.07) {
   const pos = [], idx = [], row = segs + 1;
@@ -131,7 +257,7 @@ function drapedRing(cx, cz, r0, r1, segs = 56, rings = 1, lift = 0.07) {
     const r = Math.max(0.001, lerp(r0, r1, j / rings));
     for (let i = 0; i <= segs; i++) {
       const a = i / segs * TAU, x = cx + Math.sin(a) * r, z = cz + Math.cos(a) * r;
-      pos.push(x - cx, groundHeight(x, z) + lift, z - cz);
+      pos.push(x - cx, Math.max(0, groundHeight(x, z)) + lift, z - cz);
     }
   }
   for (let j = 0; j < rings; j++) for (let i = 0; i < segs; i++) {
@@ -163,73 +289,192 @@ function sweepRing(mesh, frac, hot, cold) {
 }
 
 // A supply crate: a box with a stripe, a parachute while it is on the way down,
-// and a halo on the ground once it has landed. Built the same way on the host and
-// on every guest screen, so a drop looks identical wherever you are watching.
-function makeCrate(tint = 0xffd34d) {
+// and a halo on the ground once it has landed. The emblem floating over it says
+// what is inside. Built the same way on the host and on every guest screen.
+function crateIcon(kind, mat) {
+  const g = new THREE.Group();
+  const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  if (kind === 'shield') {
+    add(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 6), 0, 0, 0).rotation.x = Math.PI / 2;
+    add(new THREE.ConeGeometry(0.54, 0.5, 6), 0, -0.62, 0).rotation.x = Math.PI;
+  } else if (kind === 'triple') {
+    for (const x of [-0.5, 0, 0.5]) { add(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 8), x, 0, 0); add(new THREE.ConeGeometry(0.15, 0.32, 8), x, 0.46, 0); }
+  } else if (kind === 'big') {
+    add(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 10), 0, -0.1, 0); add(new THREE.ConeGeometry(0.42, 0.55, 10), 0, 0.52, 0);
+  } else {
+    add(new THREE.SphereGeometry(0.42, 10, 8), 0, -0.05, 0).scale.y = 1.5;
+    for (let i = 0; i < 4; i++) { const f = add(new THREE.BoxGeometry(0.08, 0.4, 0.34), 0, 0.62, 0); f.rotation.y = i * Math.PI / 2; f.translateZ(0.24); }
+  }
+  return g;
+}
+function makeCrate(kind = 'shield') {
+  const tint = (PICKUPS.find(p => p.key === kind) || PICKUPS[0]).tint;
   const grp = new THREE.Group();
-  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), std(0x6d7a4a, { roughness: 0.8 }));
+  const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), new THREE.MeshStandardMaterial({ color: 0x6d7a4a, roughness: 0.8, flatShading: true }));
   box.position.y = 0.65; box.castShadow = true; grp.add(box);
-  // The band and the halo are painted with what is inside, so you can tell a
-  // shield crate from a rapid-fire crate right across the arena.
-  const band = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 1.56), new THREE.MeshBasicMaterial({ color: tint }));
+  const paint = new THREE.MeshBasicMaterial({ color: tint });
+  const band = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 1.56), paint);
   band.position.y = 0.95; grp.add(band);
-  const mark = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.9, 0.22), new THREE.MeshBasicMaterial({ color: tint }));
-  mark.position.y = 0.62; grp.add(mark);
+  const icon = new THREE.Group(); icon.position.y = 2.3; icon.add(crateIcon(kind, paint)); grp.add(icon);
   const chute = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 8, 0, TAU, 0, Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: 0xf2f5f7, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
-  chute.position.y = 3.1; grp.add(chute);
+    new THREE.MeshBasicMaterial({ color: 0xd8d2c0, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
+  chute.position.y = 4.1; grp.add(chute);
   const halo = new THREE.Mesh(new THREE.RingGeometry(1.5, 2.2, 28),
     new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }));
   halo.rotation.x = -Math.PI / 2; halo.position.y = 0.05; halo.visible = false; grp.add(halo);
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.3, 7, 8, 1, true),
-    new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+    new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
   beam.position.y = 4; beam.visible = false; grp.add(beam);
-  return { grp, box, chute, halo, band, mark, beam, tint };
+  return { grp, box, chute, halo, band, icon, beam, paint, kind };
+}
+// Repaint a pooled crate as something else.
+function setCrateKind(c, kind) {
+  if (c.kind === kind) return;
+  c.kind = kind;
+  const tint = (PICKUPS.find(p => p.key === kind) || PICKUPS[0]).tint;
+  for (const m of [c.paint, c.halo.material, c.beam.material]) m.color.setHex(tint);
+  while (c.icon.children.length) c.icon.remove(c.icon.children[0]);
+  c.icon.add(crateIcon(kind, c.paint));
 }
 
-function buildGround(colorAt) {
-  // One grid of vertices, bunched up inside the arena where the terrain matters
-  // and spread out over the scenery beyond it. It is drawn as two meshes that
-  // share those vertices: only the inner one receives shadows, because the sun's
-  // shadow frustum covers the arena and anything outside it would read as night.
-  const seg = 168, N = seg + 1, inner = ARENA + 7, far = ARENA + 150, split = 0.7;
-  const remap = u => {
-    const f = Math.abs(u), sg = Math.sign(u) || 1;
-    return f <= split ? sg * (f / split) * inner : sg * (inner + Math.pow((f - split) / (1 - split), 1.8) * (far - inner));
+// ---------------- Ground ----------------
+// The floor, the scenery beyond it, and the holes cut in both. Grid lines are
+// laid exactly on the edges of every pit, so banks come out straight.
+function buildGround(colorAt, bankColor = 0x4a3f35) {
+  const inner = ARENA + 7, far = ARENA + 150;
+  const lines = (a, b) => {
+    const edges = [];
+    for (const r of [...terrain.pits, ...terrain.islands]) edges.push(r[a], r[b]);
+    const v = [];
+    for (let t = -inner; t < inner; t += 1.2) v.push(t);
+    for (let t = inner, step = 1.8; t < far; t += step, step *= 1.3) v.push(t, -t);
+    v.push(far, -far);
+    const keep = v.filter(t => !edges.some(e => Math.abs(e - t) < 0.3));
+    for (const e of edges) if (Math.abs(e) < far) keep.push(e);
+    return [...new Set(keep.map(t => +t.toFixed(3)))].sort((m, n) => m - n);
   };
-  const pos = new Float32Array(N * N * 3), cols = new Float32Array(N * N * 3), c = new THREE.Color();
-  const us = new Float32Array(N);
-  for (let i = 0; i < N; i++) us[i] = remap(-1 + 2 * i / seg);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    const k = (j * N + i) * 3, x = us[i], z = us[j], y = groundHeight(x, z);
-    pos[k] = x; pos[k + 1] = y; pos[k + 2] = z;
+  const xs = lines('x0', 'x1'), zs = lines('z0', 'z1'), nx = xs.length - 1, nz = zs.length - 1;
+  const deep = new Float32Array(nx * nz);
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) deep[j * nx + i] = pitDepth((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2);
+  const base = (x, z) => { const d = edgeDist(x, z); return d > 0 && terrain.rim ? terrain.rim(x, z, d) : 0; };
+
+  const buckets = [{ pos: [], col: [] }, { pos: [], col: [] }];
+  const c = new THREE.Color();
+  const vert = (b, x, y, z) => {
     colorAt(c, x, z, y, edgeDist(x, z), noise2(x * 2.3, z * 2.3) * 0.5 + hash3(x, 0, z) * 0.5);
-    cols[k] = c.r; cols[k + 1] = c.g; cols[k + 2] = c.b;
+    b.pos.push(x, y, z); b.col.push(c.r, c.g, c.b);
+  };
+  const bank = new THREE.Color(bankColor);
+  const wall = (b, ax, az, bx, bz, ya, yb, floor) => {
+    const q = [[ax, ya, az], [ax, floor, az], [bx, floor, bz], [ax, ya, az], [bx, floor, bz], [bx, yb, bz]];
+    for (const [x, y, z] of q) { c.copy(bank).multiplyScalar(y > floor + 0.01 ? 1.15 : 0.6); b.pos.push(x, y, z); b.col.push(c.r, c.g, c.b); }
+  };
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+    const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1], d = deep[j * nx + i];
+    const b = buckets[edgeDist((x0 + x1) / 2, (z0 + z1) / 2) < 8 ? 0 : 1];
+    const y = (x, z) => d ? -d : base(x, z);
+    for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z0], [x0, z1], [x1, z1]]) vert(b, x, y(x, z), z);
+    if (!d) continue;
+    for (const [di, dj, ax, az, bx, bz] of [[-1, 0, x0, z0, x0, z1], [1, 0, x1, z1, x1, z0], [0, -1, x1, z0, x0, z0], [0, 1, x0, z1, x1, z1]]) {
+      const ni = i + di, nj = j + dj;
+      if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
+      const nd = deep[nj * nx + ni];
+      if (nd >= d) continue;
+      wall(b, ax, az, bx, bz, nd ? -nd : base(ax, az), nd ? -nd : base(bx, bz), -d);
+    }
   }
-  const lim = Math.round(seg * (1 - split) / 2), lo = lim, hi = seg - lim;   // cells inside the fine zone
-  const inIdx = [], outIdx = [];
-  for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) {
-    const a = j * N + i, b = a + 1, cc = a + N, d = cc + 1;
-    (i >= lo && i < hi && j >= lo && j < hi ? inIdx : outIdx).push(a, cc, b, b, cc, d);
-  }
-  const posAttr = new THREE.Float32BufferAttribute(pos, 3), colAttr = new THREE.Float32BufferAttribute(cols, 3);
-  const all = new THREE.BufferGeometry();
-  all.setAttribute('position', posAttr);
-  all.setIndex(inIdx.concat(outIdx));
-  all.computeVertexNormals();
-  const nrmAttr = all.attributes.normal;
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true });
-  for (const [idx, shadow] of [[inIdx, true], [outIdx, false]]) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide });
+  buckets.forEach((b, k) => {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', posAttr); g.setAttribute('normal', nrmAttr); g.setAttribute('color', colAttr);
-    g.setIndex(idx);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
+    g.computeVertexNormals();
     const m = new THREE.Mesh(g, mat);
-    m.receiveShadow = shadow;
+    m.receiveShadow = !k; m.userData.keep = true;      // the far scenery is outside the shadow map
     mapGroup.add(m);
+  });
+}
+
+// Decks, ramps and bridges. Every raised edge gets a dark face and a bright lip,
+// and every ramp is striped uphill: you should never have to guess what you can
+// drive onto.
+function buildStructures(look) {
+  const flat = (x, y, z, w, h, d, mat, shadow = true) => addMesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, shadow);
+  for (const k of terrain.decks) {
+    const s = { ...look, ...k.look }, w = k.x1 - k.x0, d = k.z1 - k.z0, cx = (k.x0 + k.x1) / 2, cz = (k.z0 + k.z1) / 2;
+    flat(cx, (k.h - 0.08) / 2, cz, w, k.h - 0.08, d, std(s.side));
+    flat(cx, k.h - 0.06, cz, w, 0.12, d, std(s.top));
+    for (let y = k.h - 1.1; y > 0.3; y -= 1.1) flat(cx, y, cz, w + 0.08, 0.1, d + 0.08, std(s.band || s.trim), false);   // courses, so height reads
+    const lip = std(s.trim);
+    flat(cx, k.h + 0.03, k.z0 + 0.14, w, 0.08, 0.28, lip, false); flat(cx, k.h + 0.03, k.z1 - 0.14, w, 0.08, 0.28, lip, false);
+    flat(k.x0 + 0.14, k.h + 0.03, cz, 0.28, 0.08, d, lip, false); flat(k.x1 - 0.14, k.h + 0.03, cz, 0.28, 0.08, d, lip, false);
+  }
+  for (const r of terrain.ramps) {
+    const s = { ...look, ...r.look };
+    const along = r.axis === 'x';
+    const len = along ? r.x1 - r.x0 : r.z1 - r.z0, wid = along ? r.z1 - r.z0 : r.x1 - r.x0;
+    const up = r.h1 > r.h0 ? 1 : -1, hi = Math.max(r.h0, r.h1), lo = Math.min(r.h0, r.h1);
+    // Built pointing +x with the low end at 0, then turned into place.
+    const grp = new THREE.Matrix4().makeRotationY(along ? (up > 0 ? 0 : Math.PI) : (up > 0 ? -Math.PI / 2 : Math.PI / 2));
+    grp.setPosition((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
+    const wedge = (pts, mat) => {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
+      g.applyMatrix4(grp); g.computeVertexNormals();
+      addMesh(g, mat, 0, 0, 0);
+    };
+    const L = len / 2, W = wid / 2;
+    const A = [-L, lo, -W], B = [-L, lo, W], C = [L, hi, W], D = [L, hi, -W];
+    const E = [-L, 0, -W], F = [-L, 0, W], G = [L, 0, W], I = [L, 0, -W];
+    wedge([A, B, C, A, C, D], std(s.ramp, { side: THREE.DoubleSide }));
+    wedge([F, C, B, F, G, C, E, A, D, E, D, I, I, D, C, I, C, G, E, F, B, E, B, A], std(s.side, { side: THREE.DoubleSide }));
+    const slope = Math.atan2(hi - lo, len), stripe = std(s.chevron);
+    for (let t = -L + 0.9; t < L - 0.5; t += 1.5) {
+      const y = lerp(lo, hi, (t + L) / len) + 0.035;
+      for (const side of [-1, 1]) {
+        const g = new THREE.BoxGeometry(0.34, 0.06, W * 0.82);
+        const m4 = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, side * 0.62, slope, 'ZYX'));
+        m4.setPosition(t - 0.28, y - 0.0, side * W * 0.34);
+        g.applyMatrix4(m4); g.applyMatrix4(grp);
+        addMesh(g, stripe, 0, 0, 0, false);
+      }
+    }
+    for (const side of [-1, 1]) {                      // kerbs down both edges
+      const g = new THREE.BoxGeometry(Math.hypot(len, hi - lo), 0.14, 0.26);
+      const m4 = new THREE.Matrix4().makeRotationZ(slope);
+      m4.setPosition(0, (lo + hi) / 2 + 0.05, side * (W - 0.13));
+      g.applyMatrix4(m4); g.applyMatrix4(grp);
+      addMesh(g, std(s.trim), 0, 0, 0, false);
+    }
+  }
+  for (const b of terrain.bridges) {
+    const s = { ...look, ...b.look };
+    const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    const along = b.axis === 'x';                       // the way you drive across it
+    flat(cx, b.h - 0.16, cz, w, 0.36, d, std(s.deck || 0x8a6a45));
+    const seam = std(s.seam || 0x4a3624), rail = std(s.rail || 0x3a2c1e);
+    const len = along ? w : d, wid = along ? d : w;
+    for (let t = -len / 2 + 0.8; t < len / 2; t += 0.95)
+      flat(cx + (along ? t : 0), b.h + 0.02, cz + (along ? 0 : t), along ? 0.1 : wid, 0.03, along ? wid : 0.1, seam, false);
+    for (const side of [-1, 1]) {
+      const off = side * (wid / 2 - 0.16);
+      for (let t = -len / 2 + 0.3; t <= len / 2; t += (len - 0.6) / Math.max(2, Math.round(len / 2.2)))
+        flat(cx + (along ? t : off), b.h + 0.4, cz + (along ? off : t), 0.24, 0.8, 0.24, rail);
+      flat(cx + (along ? 0 : off), b.h + 0.74, cz + (along ? off : 0), along ? len : 0.14, 0.14, along ? 0.14 : len, rail);
+      for (let t = -len / 4; t <= len / 4 + 0.01; t += len / 2)
+        flat(cx + (along ? t : off), b.h - 3.4, cz + (along ? off : t), 0.6, 6.2, 0.6, rail, false);
+    }
   }
 }
 
-// The glowing line that marks where the arena ends, laid onto the terrain.
+// One sheet of water under the whole map: it shows wherever the ground is cut
+// away, and as the sea round an island.
+function buildWater(y, color) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.86, roughness: 0.25, metalness: 0.1 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; mapGroup.add(m);
+}
+
+// The glowing line that marks where the arena ends, laid onto the ground.
 function buildBoundary(color, opacity) {
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
   const pts = [];
@@ -242,12 +487,12 @@ function buildBoundary(color, opacity) {
   const idx = [];
   for (let i = 0; i <= n; i++) {
     const [x, z] = at(i % n), [x2, z2] = at((i + 1) % n);
-    const steps = MAP.shape === 'circle' ? 1 : 40;
+    const steps = MAP.shape === 'circle' ? 1 : 60;
     for (let s = 0; s < steps; s++) {
       const t = s / steps, px = lerp(x, x2, t), pz = lerp(z, z2, t);
       const dx = x2 - x, dz = z2 - z, l = Math.hypot(dx, dz) || 1;
       const ox = -dz / l * 0.16, oz = dx / l * 0.16;
-      const y = groundHeight(px, pz) + 0.06;
+      const y = Math.max(0, groundHeight(px, pz)) + 0.06;
       pts.push(px - ox, y, pz - oz, px + ox, y, pz + oz);
     }
   }
@@ -267,7 +512,7 @@ function scatter(n, minEdge, parts, spread) {
   let placed = 0, tries = 0;
   while (placed < n && tries++ < n * 30) {
     const x = mrand(-far, far), z = mrand(-far, far);
-    if (edgeDist(x, z) < minEdge) continue;
+    if (edgeDist(x, z) < minEdge || groundHeight(x, z) < CFG.floor) continue;
     const y = groundHeight(x, z), s = mrand(0.8, 1.6);
     q.setFromAxisAngle(up, mrand(0, TAU));
     parts.forEach((pt, k) => {
@@ -283,18 +528,13 @@ function scatter(n, minEdge, parts, spread) {
 }
 
 // Does terrain or an obstacle block the straight line between two points?
-// Used by the AI and by the "can I actually hit that" part of the assist lock.
+// Used by blasts, by the AI and by the assist lock.
 function lineBlocked(x0, y0, z0, x1, y1, z1) {
   const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
-  const steps = Math.min(60, Math.max(4, Math.ceil(L / 1.5)));
+  const steps = Math.min(320, Math.max(4, Math.ceil(L / 0.4)));
   for (let i = 1; i < steps; i++) {
     const t = i / steps, px = x0 + dx * t, pz = z0 + dz * t, py = lerp(y0, y1, t);
-    if (py < groundHeight(px, pz)) return true;
-    for (const o of obstacles) {
-      if (py >= o.top) continue;
-      if (o.type === 'box' ? Math.abs(px - o.x) < o.hw && Math.abs(pz - o.z) < o.hd
-        : Math.hypot(px - o.x, pz - o.z) < o.r) return true;
-    }
+    if (py < groundHeight(px, pz) || obstacleAt(px, py, pz)) return true;
   }
   return false;
 }
