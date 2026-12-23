@@ -37,6 +37,16 @@ function buildTank(hex) {
 
 const UP3 = new THREE.Vector3(0, 1, 0);
 const ringGeo = new THREE.RingGeometry(0.82, 1, 40);
+const streakGeo = new THREE.PlaneGeometry(0.55, 4.2);
+const streakMat = (() => {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 64;
+  const g = c.getContext('2d'), fade = g.createLinearGradient(0, 0, 0, 64);
+  fade.addColorStop(0, 'rgba(198,245,61,0)'); fade.addColorStop(1, 'rgba(226,255,140,1)');
+  g.fillStyle = fade; g.fillRect(1, 0, 6, 64);
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+})();
+const LOAD_SEGS = 64;                                        // the thin ring shown while artillery reloads
+const loadGeo = () => new THREE.RingGeometry(0.93, 1, LOAD_SEGS, 1, Math.PI / 2);
 const dotGeo = new THREE.SphereGeometry(0.12, 6, 5);
 const guideGeo = new THREE.OctahedronGeometry(0.18, 0);
 // A unit beam along +Z with no end caps. The aim line is a chain of these and
@@ -77,14 +87,15 @@ function makePlayer(kind, id, name, opts) {
   const p = {
     kind, id, name: name || (kind === 'cpu' ? botName() : COLORS[colorIdx % COLORS.length].name), colorIdx,
     color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null,
-    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false, elev: 0 }, kbScheme: null,
+    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false, elev: 0, shot: null }, kbScheme: null,
     weapon: kind === 'cpu' ? WEAPON_KEYS[(Math.random() * WEAPON_KEYS.length) | 0] : 'cannon',
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
     charge: 0, charging: false, cool: 0, rev: false, respawnT: 0, elev: 0, vfall: 0, ready: false,
     cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, abPrev: {},
+    boostT: 0, boostFx: 0, strikeAim: null, strikeMark: null, dragAim: false, queuedShot: null,
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
-    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0 } : null,
+    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
     streak: 0, best: 0, multi: 0, multiAt: 0,
   };
@@ -102,10 +113,18 @@ function attachAvatar(p) {
   const { group, bodyMat, turret, gun, chev } = buildTank(p.color);
   scene.add(group);
   p.group = group; p.bodyMat = bodyMat; p.turret = turret; p.gun = gun; p.chev = chev;
-  p.aimRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, depthWrite: false }));
-  p.aimRing.visible = false; scene.add(p.aimRing);
+  // Both artillery rings draw over the terrain: you aim by them, so a ramp or a
+  // ledge must never swallow half of one.
+  p.aimRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false }));
+  p.aimRing.visible = false; p.aimRing.renderOrder = 3; scene.add(p.aimRing);
   p.aimDot = new THREE.Mesh(dotGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.95, depthWrite: false }));
   p.aimDot.visible = false; scene.add(p.aimDot);
+  p.loadRing = new THREE.Group(); p.loadRing.visible = false; scene.add(p.loadRing);
+  for (const [color, opacity] of [[p.color, 0.3], [0xffffff, 0.9]]) {
+    const arc = new THREE.Mesh(loadGeo(), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+    arc.renderOrder = 3; p.loadRing.add(arc);
+  }
+  p.loadRing.children[1].scale.x = -1;                       // mirrored, so it fills clockwise
   p.guide = new THREE.InstancedMesh(guideGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.7, depthWrite: false }), GUIDE_DOTS);
   p.guide.count = 0; p.guide.frustumCulled = false; scene.add(p.guide);
   // The straight guns draw one solid line from the muzzle to wherever the shell
@@ -116,6 +135,11 @@ function attachAvatar(p) {
   p.beamEnd = new THREE.Vector3();
   p.bubble = new THREE.Mesh(bubbleGeo, new THREE.MeshBasicMaterial({ color: 0x8eeaff, transparent: true, opacity: 0.28, depthWrite: false }));
   p.bubble.visible = false; group.add(p.bubble);
+  // Speed streaks off both tracks, shown while boosted.
+  p.streaks = new THREE.Group(); p.streaks.visible = false; group.add(p.streaks);
+  for (const x of [-1.05, 1.05]) {
+    const s = new THREE.Mesh(streakGeo, streakMat); s.rotation.x = -Math.PI / 2; s.position.set(x, 0.55, -3.4); p.streaks.add(s);
+  }
   p.teamRing = new THREE.Mesh(new THREE.RingGeometry(1.55, 1.95, 24), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5, depthWrite: false }));
   p.teamRing.rotation.x = -Math.PI / 2; p.teamRing.position.y = 0.07; p.teamRing.visible = false; group.add(p.teamRing);
   const tag = document.createElement('div');
@@ -134,6 +158,7 @@ function recolor(p, hex) {
   p.chev.material.color.set(hex);
   p.aimRing.material.color.set(hex);
   p.aimDot.material.color.set(hex);
+  p.loadRing.children[0].material.color.set(hex);
   p.guide.material.color.set(hex);
   p.beam.material.color.set(hex);
   p.tagHp.style.background = hex;
@@ -144,6 +169,7 @@ function removePlayer(p) {
   players.splice(i, 1);
   if (p.id) byId.delete(p.id);
   scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide); scene.remove(p.beam);
+  scene.remove(p.loadRing); if (p.strikeMark) scene.remove(p.strikeMark);
   p.tag.remove(); stopTone(p);
   tanksInRound = tanksInRound.filter(t => t !== p);
   for (const q of players) if (q.lockOn === p) q.lockOn = null;
@@ -160,6 +186,7 @@ function resetTank(p) {
   p.tr = 0; p.turret.rotation.y = 0; p.lockOn = null;
   for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
   p.shieldT = 0; p.shieldHold = false; p.next = null; p.elev = 0; p.vfall = 0;
+  p.boostT = 0; p.strikeAim = null; p.dragAim = false; p.queuedShot = null; p.input.shot = null;
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
   p.group.visible = true; p.y = groundHeight(p.x, p.z);
   p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
@@ -217,7 +244,7 @@ function gunReach(w) {
 function rangeFor(w, charge, pitch, dy) {
   const v = muzzleSpeed(w, charge), g = CFG.g * w.grav;
   const vh = v * Math.cos(pitch), vy = v * Math.sin(pitch);
-  const disc = vy * vy + 2 * g * Math.max(0.05, CFG.muzzleY - (dy || 0));
+  const disc = vy * vy + 2 * g * (CFG.muzzleY - (dy || 0));
   if (disc < 0) return 0;
   return CFG.muzzleFwd + vh * ((vy + Math.sqrt(disc)) / g);
 }
@@ -226,6 +253,25 @@ function chargeFor(w, dist, pitch, dy) {
   let lo = 0, hi = 1;
   for (let i = 0; i < 16; i++) { const m = (lo + hi) / 2; if (rangeFor(w, m, pitch, dy) < dist) lo = m; else hi = m; }
   return (lo + hi) / 2;
+}
+// Artillery's reach on level ground, nearest and farthest: what a stick or a
+// mouse can drag the ring between.
+function lobReach() { const w = WEAPONS.artillery; return [rangeFor(w, 0, w.pitch, 0), rangeFor(w, 1, w.pitch, 0)]; }
+// Point the gun at a spot given as a bearing and either metres or a fraction of
+// the reach, and set the charge that drops a shell there.
+function layGun(p, aim) {
+  const w = weaponOf(p), [near, far] = lobReach();
+  const want = aim.dist != null ? clamp(aim.dist, near, far) : lerp(near, far, aim.frac);
+  // Dragged past the arena wall, the ring stops at the wall: a shell lobbed
+  // clean out of the map is a shot nobody meant to take.
+  const at = clampSpot(p.x + Math.sin(aim.ang) * want, p.z + Math.cos(aim.ang) * want);
+  const ang = Math.atan2(at.x - p.x, at.z - p.z), dist = Math.hypot(at.x - p.x, at.z - p.z);
+  p.tr = wrap(ang - p.h);
+  const dy = Math.max(0, groundHeight(at.x, at.z)) - p.y;
+  // Onto a ledge, aim a touch short: an arc timed to the exact spot can graze
+  // past its far lip and sail on for metres.
+  p.charge = chargeFor(w, dist - (dy > 0.5 ? 0.45 : 0), shotPitch(p, ang, w), dy);
+  p.aligned = true;
 }
 
 // Walk the exact trajectory the gun would fire, so the on-screen guide never lies.
@@ -291,7 +337,7 @@ function spawnShell(p, w, ang, pitch, v, big, scale) {
     splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), knock: w.knock * (big ? 1.3 : 1), big,
     x: p.x + fx * CFG.muzzleFwd, y: p.y + CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
     vx: fx * v * Math.cos(pitch), vy: v * Math.sin(pitch), vz: fz * v * Math.cos(pitch),
-    g: shellGrav(w), dud: false, strike: false,
+    g: shellGrav(w), dud: false,
   };
   s.px = s.x; s.py = s.y; s.pz = s.z;
   // Stopped by a wall at the muzzle: it bursts there, and the blast is measured from the tank.
@@ -310,9 +356,7 @@ function fire(p) {
   const spread = w.spread, n = w.pellets;
   for (let i = 0; i < n; i++) {
     const off = n > 1 ? (i / (n - 1) - 0.5) * 2 * spread + rand(-0.02, 0.02) : 0;
-    const s = spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), big, 1);
-    // One shell of a volley carries the air strike, not all seven pellets.
-    if (p.next === 'strike' && i === (n >> 1)) { s.strike = true; s.mesh.material = strikeShellMat; s.mesh.scale.multiplyScalar(1.5); }
+    spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), big, 1);
   }
   if (p.next === 'triple') { spawnShell(p, w, ang - 0.18, pitch, v, false, 1); spawnShell(p, w, ang + 0.18, pitch, v, false, 1); }
   if (p.next) { p.next = null; syncPads(true); }
@@ -379,7 +423,6 @@ function explode(s, x, y, z, spare) {
     if (t.hp <= 0) killTank(t, owner);
   }
   if (hitEnemy) owner.hits++;
-  if (s.strike) { s.strike = false; callStrike(owner, x, z); }
   blastFx(x, y, z, s.big ? 1.6 : (s.w.splash / 4 + 0.45), s.big);
   netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +(s.big ? 1.6 : (s.w.splash / 4 + 0.45)).toFixed(2), b: s.big ? 1 : 0 });
 }
@@ -430,76 +473,11 @@ function updateShells(dt) {
       // Cannon and shotgun rounds burst on the wall like on any other, but the
       // blast spares whoever fired: hugging the edge is not meant to cost you.
       if (s.w.burst) explode(s, s.x, s.y, s.z, s.owner);
-      else {
-        emit(s.x, s.y, s.z, { count: 6, color: [0xd9dde0, 0xa9aeb2], size: 0.22, grow: 2, life: 0.35, speed: 2.5, opacity: 0.6 });
-        if (s.strike) callStrike(s.owner, s.x, s.z);
-      }
+      else emit(s.x, s.y, s.z, { count: 6, color: [0xd9dde0, 0xa9aeb2], size: 0.22, grow: 2, life: 0.35, speed: 2.5, opacity: 0.6 });
       scene.remove(s.mesh); shells.splice(i, 1);
     } else if (gone) {
-      // A shot that leaves the arena still calls its strike, at the edge it left by.
-      if (s.strike) callStrike(s.owner, s.x, s.z);
       scene.remove(s.mesh); shells.splice(i, 1);
     }
-  }
-}
-
-// ---------------- Air strike ----------------
-// Wherever the marked shell lands, a ring flashes for a moment and then bombs
-// fall into it. The warning is long enough to drive clear if you are watching.
-const strikes = [];
-const strikeShellMat = new THREE.MeshStandardMaterial({ color: 0xc77dff, emissive: 0x5a1f8a, roughness: 0.4 });
-const bombGeo = new THREE.SphereGeometry(0.34, 8, 8);
-function makeStrikeMark() {
-  const g = new THREE.Group();
-  const mat = new THREE.MeshBasicMaterial({ color: 0xff3b6b, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide });
-  for (const [r0, r1] of [[STRIKE_RADIUS + 0.55, STRIKE_RADIUS + 1], [1.1, 1.45]]) {
-    const ring = new THREE.Mesh(new THREE.RingGeometry(r0, r1, 40), mat); ring.rotation.x = -Math.PI / 2; g.add(ring);
-  }
-  for (let i = 0; i < 4; i++) {
-    const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 1.6), mat);
-    bar.rotation.x = -Math.PI / 2; bar.rotation.z = i * Math.PI / 2;
-    bar.position.set(Math.sin(i * Math.PI / 2) * (STRIKE_RADIUS + 0.2), 0, Math.cos(i * Math.PI / 2) * (STRIKE_RADIUS + 0.2));
-    g.add(bar);
-  }
-  g.userData.mat = mat;
-  return g;
-}
-function clearStrikes() {
-  for (const s of strikes) scene.remove(s.mark);
-  strikes.length = 0;
-}
-transientClears.push(clearStrikes);
-function callStrike(owner, x, z) {
-  // A shot that ended at the wall marks the ground just inside it.
-  const lim = ARENA - CFG.tankR;
-  if (MAP.shape === 'circle') { const d = Math.hypot(x, z); if (d > lim) { x *= lim / d; z *= lim / d; } }
-  else { x = clamp(x, -lim, lim); z = clamp(z, -lim, lim); }
-  const y = Math.max(0, groundHeight(x, z));
-  const mark = makeStrikeMark(); mark.position.set(x, y + 0.12, z); scene.add(mark);
-  strikes.push({ owner, x, y, z, t: STRIKE_WARNING, next: 0, left: STRIKE_BOMBS, mark });
-  feedText(`${owner.name} called an air strike`, '#c77dff');
-  sfxTone(0.5, 1200, 500, 0.12, 'sawtooth'); setTimeout(() => sfxTone(0.45, 1200, 500, 0.12, 'sawtooth'), 420);
-}
-function dropBomb(k) {
-  const a = rand(0, TAU), r = Math.sqrt(Math.random()) * STRIKE_RADIUS * (k.left === STRIKE_BOMBS - 1 ? 0.2 : 1);
-  const x = k.x + Math.sin(a) * r, z = k.z + Math.cos(a) * r, y = Math.max(0, groundHeight(x, z)) + 16;
-  const m = new THREE.Mesh(bombGeo, strikeShellMat); m.scale.set(1, 1.7, 1); m.position.set(x, y, z); scene.add(m);
-  shells.push({
-    owner: k.owner, team: k.owner.team, mesh: m, age: 0, trailT: 0, travel: 0, w: STRIKE,
-    splash: STRIKE.splash, dmg: STRIKE.dmg, knock: STRIKE.knock, big: false, dud: false, strike: false,
-    x, y, z, px: x, py: y, pz: z, vx: 0, vy: -24, vz: 0, g: CFG.g,
-  });
-}
-function updateStrikes(dt) {
-  for (let i = strikes.length - 1; i >= 0; i--) {
-    const k = strikes[i];
-    k.t -= dt;
-    k.mark.userData.mat.opacity = 0.45 + Math.abs(Math.sin(k.t * 14)) * 0.5;
-    k.mark.rotation.y += dt * 1.6;
-    if (k.t > 0) continue;
-    k.next -= dt;
-    if (k.next <= 0 && k.left > 0) { k.next = 0.14; k.left--; dropBomb(k); }
-    if (k.left <= 0 && k.t < -(STRIKE_BOMBS * 0.14 + 0.5)) { scene.remove(k.mark); strikes.splice(i, 1); }
   }
 }
 
@@ -540,6 +518,7 @@ function killTank(t, killer) {
   t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
   stopTone(t);
   t.shieldT = 0; t.shieldHold = false; t.next = null; t.bubble.visible = false; t.lockOn = null;
+  t.boostT = 0; t.strikeAim = null; t.dragAim = false; t.queuedShot = null; t.loadRing.visible = false;
   t.deaths++;
   const self = !killer || killer === t;
   const friendly = !self && match.teams && killer.team === t.team;
@@ -618,7 +597,12 @@ function updateTank(p, dt, ctl, enabled) {
   if (enabled && p.alive) {
     for (const k in AB) if (p.cd[k] > 0) { p.cd[k] = Math.max(0, p.cd[k] - dt); if (p.cd[k] === 0) syncPads(true); }
     if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
+    if (p.boostT > 0) { p.boostT = Math.max(0, p.boostT - dt); if (!p.boostT) syncPads(true); }
     if (ctl.use) useAbility(p, ctl.use);
+    // With a strike in hand the right stick drives its target ring, and the gun
+    // waits until it has been called in.
+    const placing = !!p.strikeAim;
+    if (placing) placeStrike(p, ctl, dt);
 
     // Assist lock: press to grab the target under your gun, press again to let go.
     if (ctl.lock && !p.lockPrev) { if (p.lockOn) p.lockOn = null; else acquireLock(p); }
@@ -640,7 +624,7 @@ function updateTank(p, dt, ctl, enabled) {
     p.tr = wrap(p.tr - wrap(p.h - h0));
 
     // No magnetism on artillery either: a lobbed shot is placed exactly.
-    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat ? assistAngle(p, ctl.aim) : ctl.aim;
+    let want = placing ? null : p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat ? assistAngle(p, ctl.aim) : ctl.aim;
     if (want != null) {
       const err = wrap(wrap(want - p.h) - p.tr);
       if (p.kind !== 'cpu' && !p.lockOn) {
@@ -658,8 +642,13 @@ function updateTank(p, dt, ctl, enabled) {
     } else p.aligned = false;
 
     // Firing. Flat guns shoot the moment you press and keep going while held.
-    // Charged guns fill while held and fire when you let go - never on their own.
-    if (w.charge > 0) {
+    // Artillery on a stick or a mouse is dragged into place and fires on release.
+    // Bots and arrow keys fill the charge while held and fire when they let go.
+    if (placing) {
+      if (p.charging) { p.charging = false; p.charge = 0; stopTone(p); }
+      p.dragAim = false; p.queuedShot = null;
+    } else if (w.charge > 0 && ctl.lob !== undefined) dragAim(p, ctl);
+    else if (w.charge > 0) {
       if (ctl.fire && p.cool <= 0) {
         if (!p.charging) { p.charging = true; p.charge = 0; startTone(p); }
         p.charge = Math.min(1, p.charge + dt / w.charge);
@@ -669,7 +658,7 @@ function updateTank(p, dt, ctl, enabled) {
         if (p.cool <= 0) fire(p); else { p.charge = 0; sfxTone(0.08, 300, 180, 0.08, 'square'); }
       }
     } else if (ctl.fire && p.cool <= 0) fire(p);
-  } else if (p.charging) { p.charging = false; p.charge = 0; stopTone(p); }
+  } else if (p.charging) { p.charging = false; p.charge = 0; p.dragAim = false; stopTone(p); }
 
   // ---- driving over the height field ----
   const fx = Math.sin(p.h), fz = Math.cos(p.h);
@@ -677,11 +666,13 @@ function updateTank(p, dt, ctl, enabled) {
   const slope = slopeAlong(p.x, p.z, p.h) * Math.sign(move || 1);
   const grip = clamp(1 - slope * CFG.climbDrag, 0.35, 1.2);
   const load = p.carrying != null ? CFG.flagDrag : 1;     // a flag on your back is heavy
-  p.vx += (fx * move * CFG.maxSpeed * grip * load - p.vx) * k;
-  p.vz += (fz * move * CFG.maxSpeed * grip * load - p.vz) * k;
+  const top = CFG.maxSpeed * grip * load * (p.boostT > 0 ? BOOST.mul : 1);
+  p.vx += (fx * move * top - p.vx) * k;
+  p.vz += (fz * move * top - p.vz) * k;
   stepPosition(p, dt);
 
   if (p.alive) {
+    if (p.boostT > 0) boostTrail(p, dt);
     const sp = Math.hypot(p.vx, p.vz);
     p.dustT -= dt;
     if (sp > 2 && p.dustT <= 0) {
@@ -692,6 +683,37 @@ function updateTank(p, dt, ctl, enabled) {
   } else if (phase === 'play' || phase === 'outro') {
     p.smokeT -= dt; if (p.smokeT <= 0) { p.smokeT = 0.1; emit(p.x, p.y + 1.2, p.z, { count: 1, color: [0x3d3f42, 0x2c2e31, 0xff7a2b], size: 0.5, grow: 3, life: 1.8, speed: 0.5, up: 2.2, opacity: 0.7 }); }
   }
+}
+
+// The strike target: a mouse puts it where the pointer is, a stick drives it.
+function placeStrike(p, ctl, dt) {
+  if (ctl.spot) moveStrikeAim(p, ctl.spot.x, ctl.spot.z);
+  else if (ctl.push) moveStrikeAim(p, p.strikeAim.x + ctl.push.x * dt, p.strikeAim.z + ctl.push.z * dt);
+  if (ctl.call) callAirStrike(p);
+}
+
+// Artillery on a stick or a mouse. While it is held the ring is wherever it has
+// been dragged to (`ctl.lob`); letting go there is the shot (`ctl.shot`).
+function dragAim(p, ctl) {
+  if (ctl.lob) p.queuedShot = null;
+  const shot = ctl.shot || (p.queuedShot && p.cool <= 0 ? p.queuedShot : null);
+  if (shot) {
+    p.queuedShot = null;
+    if (p.cool <= 0) { layGun(p, shot); fire(p); }
+    else if (p.cool < 0.3) p.queuedShot = shot;            // all but loaded: it goes the moment it is
+    else { sfxTone(0.08, 300, 180, 0.08, 'square'); sendTo(p, { t: 'buzz', ms: [20, 30, 20] }); }
+  }
+  if (ctl.lob) { layGun(p, ctl.lob); p.charging = true; p.dragAim = true; stopTone(p); }
+  else if (p.dragAim) { p.charging = false; p.charge = 0; p.dragAim = false; }
+}
+
+// Sparks off the back of a boosted tank, on top of its streaks.
+function boostTrail(p, dt) {
+  p.boostFx -= dt;
+  if (p.boostFx > 0) return;
+  p.boostFx = 0.02;
+  const fx = Math.sin(p.h), fz = Math.cos(p.h);
+  for (const s of [-1, 1]) emit(p.x - fx * 1.7 + fz * s * 1.05, p.y + 0.6, p.z - fz * 1.7 - fx * s * 1.05, { count: 1, color: [0xc6f53d, 0xeaff9e, 0x9be000], size: 0.34, grow: 0.3, life: 0.5, speed: 0.3, opacity: 0.95 });
 }
 
 // Move in short hops. Water, ravines and sheer faces stop the tank (it slides
@@ -794,6 +816,8 @@ function poseTank(p) {
   _q2.setFromAxisAngle(UP3, p.h);
   p.group.quaternion.copy(_q1).multiply(_q2);
   p.turret.rotation.y = p.tr;
+  p.streaks.visible = p.alive && p.boostT > 0;
+  if (p.streaks.visible) p.streaks.scale.z = 0.85 + Math.random() * 0.3;
   // Point the barrel where the shell actually goes: the hull leans with the
   // ground, so the trunnion takes that lean back out of the shot's own pitch.
   const w = weaponOf(p);
@@ -806,6 +830,7 @@ function poseTank(p) {
 // to interpret. Artillery keeps the dotted arc and the ring where it will land,
 // because a lobbed shell really does come down somewhere you cannot see along.
 function updateAimGuide(p, full) {
+  p.loadRing.visible = false;
   if (!p.alive || (phase !== 'play' && phase !== 'lobby')) {
     p.guide.count = 0; p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; return;
   }
@@ -852,6 +877,17 @@ function updateAimGuide(p, full) {
 
   // Artillery: the arc, spaced by distance travelled, and the ring where it lands.
   p.beam.visible = false;
+  if (p.cool > 0.02) {
+    // Still reloading: no arc and no solid ring, just a thin outline that fills
+    // as the next shell goes in.
+    p.guide.count = 0; p.aimRing.visible = false; p.aimDot.visible = false;
+    if (!hit.landed) return;
+    ringOnGround(p.loadRing, hit, w);
+    const done = c01(1 - p.cool / w.reload);
+    p.loadRing.children[1].geometry.setDrawRange(0, Math.round(done * LOAD_SEGS) * 6);
+    p.loadRing.visible = true;
+    return;
+  }
   const n = guidePts.length / 3;
   let len = 0;
   for (let i = 1; i < n; i++) {
@@ -876,14 +912,19 @@ function updateAimGuide(p, full) {
   p.aimRing.visible = hit.landed;
   p.aimDot.visible = hit.landed;
   if (!hit.landed) return;
-  const nr = groundNormal(hit.x, hit.z);
-  p.aimRing.position.set(hit.x, (hit.hitTank ? hit.y : groundHeight(hit.x, hit.z) + 0.08), hit.z);
-  p.aimRing.quaternion.setFromUnitVectors(UP3, _nv.set(nr.x, nr.y, nr.z));
-  p.aimRing.rotateX(-Math.PI / 2);
-  p.aimRing.scale.setScalar(Math.max(1.1, w.splash * 0.85));
+  ringOnGround(p.aimRing, hit, w);
   p.aimRing.material.opacity = hit.hitTank ? 1 : 0.65;
   p.aimDot.position.copy(p.aimRing.position);
   p.aimDot.scale.setScalar(hit.hitTank ? 2.2 : 1);
+}
+
+// Lay a ring flat where the shell lands, sized to the blast.
+function ringOnGround(ring, hit, w) {
+  const nr = groundNormal(hit.x, hit.z);
+  ring.position.set(hit.x, hit.hitTank ? hit.y : groundHeight(hit.x, hit.z) + 0.08, hit.z);
+  ring.quaternion.setFromUnitVectors(UP3, _nv.set(nr.x, nr.y, nr.z));
+  ring.rotateX(-Math.PI / 2);
+  ring.scale.setScalar(Math.max(1.1, w.splash * 0.85));
 }
 
 // One box of the aim line, laid from a to b. They meet end to end rather than

@@ -182,7 +182,7 @@ const WEAPONS = {
   },
   artillery: {
     key: 'artillery', name: 'Artillery', badge: 'ARTILLERY', tint: '#c6a2ff',
-    blurb: 'Lobs over walls. Hold it out to throw further.', hint: 'Hold the dial out, let go to fire.',
+    blurb: 'Lobs over walls. Drag the circle where you want it.', hint: 'Drag to place, let go to fire.',
     flat: false, charge: 1.15, v: [11, 31], pitch: 0.62, grav: 1, tilt: 0.6, pellets: 1, spread: 0,
     dmg: 0.5, splash: 5.2, knock: 15, reload: 1.25, turret: 1.7, shellR: 1.15, trail: 0.025,
     life: 8,
@@ -209,15 +209,15 @@ function shellGrav(w) { return w.drop ? dropGrav(w) : CFG.g * w.grav; }
 function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1], charge) : w.v; }
 
 // ---------------- Power-ups ----------------
-// Repair is the only button on the controller. Everything else falls out of the
-// sky in a supply crate, so nobody has to choose a loadout - you just pick a gun
-// and grab whatever lands.
+// Everything falls out of the sky in a supply crate, so nobody has to choose a
+// loadout - you just pick a gun and grab whatever lands. Repair has a button of
+// its own, and so does the one pickup you aim yourself: the air strike.
 const AB = { h: { total: 15 } };
 const HEAL_AMOUNT = 0.5, SHIELD_BREAK = 0.3;
+const BOOST = { time: 5, mul: 2 };            // the speed boost: seconds, and how much faster
 const OFFENSIVE = {
   triple: { name: 'Triple Shot', badge: 'x3' },
   big: { name: 'Heavy Shell', badge: 'HEAVY' },
-  strike: { name: 'Air Strike', badge: 'STRIKE' },
 };
 // What a crate can hold. `does` is written on the crate, on the phone and on the
 // screen the moment it is grabbed - nobody should have to learn a colour code.
@@ -225,12 +225,13 @@ const PICKUPS = [
   { key: 'shield', name: 'Shield', does: 'Blocks the next hit', tint: 0x5fd3f3, css: '#5fd3f3' },
   { key: 'triple', name: 'Triple Shot', does: 'Next shot fires three', tint: 0xff9f43, css: '#ff9f43' },
   { key: 'big', name: 'Heavy Shell', does: 'Next shot hits harder', tint: 0xff6a4d, css: '#ff6a4d' },
-  { key: 'strike', name: 'Air Strike', does: 'Bombs fall where your next shot lands', tint: 0xc77dff, css: '#c77dff' },
+  { key: 'strike', name: 'Air Strike', does: 'Place the target, then press CALL', tint: 0xc77dff, css: '#c77dff' },
+  { key: 'speed', name: 'Speed Boost', does: 'Twice as fast for 5 seconds', tint: 0xc6f53d, css: '#c6f53d' },
 ];
 const PICKUP_KEYS = PICKUPS.map(p => p.key);
-// The bombs an Air Strike drops. Not a gun anybody holds.
-const STRIKE = { key: 'strike', flat: false, grav: 1, dmg: 0.25, splash: 3.2, knock: 8, shellR: 1.3, trail: 0.02, life: 6, burst: true };
-const STRIKE_BOMBS = 5, STRIKE_WARNING = 1.1, STRIKE_RADIUS = 3.6;
+// The heavy shell each air strike jet drops. Not a gun anybody holds.
+const STRIKE = { key: 'strike', flat: false, grav: 1, dmg: 0.55, splash: 5, knock: 14, burst: true };
+const STRIKE_RADIUS = 6;                      // the ring on the ground: get out of it
 
 // ---------------- Game modes ----------------
 // teams   : two sides instead of a free-for-all
@@ -274,4 +275,4 @@ const ZONE_TIER = ['near', 'middle', 'deep'];
 const ZONE_SCORE_RATE = 1.5;              // base points a second for one zone
 
 // ---------------- Supply drops ----------------
-const DROP = { first: 14, every: 20, fall: 9, high: 30, grab: 3.2, heal: 0.15 };
+const DROP = { first: 9.3, every: 13.3, max: 3, fall: 9, high: 30, grab: 3.2, heal: 0.15 };

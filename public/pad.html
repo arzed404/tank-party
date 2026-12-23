@@ -101,6 +101,15 @@ input:focus{outline:none;border-color:var(--fg)}
 #aimZone .wname{position:absolute;inset:8px 0 auto;text-align:center;font:800 11px var(--body);letter-spacing:.12em;
   text-transform:uppercase;color:var(--hot);pointer-events:none}
 #aimZone.cool .wname{color:var(--dim)}
+/* Artillery: the thumb drags the ring out to where it should land, and the rim
+   of the dial is as far as it goes. While it reloads the knob is a thin outline. */
+#aimZone.lob .base::before{display:none}
+#aimZone.lob.firing .knob.aim{border-color:#c6a2ff;box-shadow:0 4px 12px rgba(0,0,0,.5), 0 0 0 4px var(--hot)}
+#aimZone.lob.cool .knob.aim{border-width:2px;border-color:var(--dim);box-shadow:none}
+/* An air strike in hand: the stick drives its target ring instead of the gun. */
+#aimZone.place .base::before{display:none}
+#aimZone.place .knob.aim{border-color:#c77dff;box-shadow:0 4px 12px rgba(0,0,0,.5), 0 0 16px #c77dff}
+#aimZone.place .wname{color:#dcb2ff}
 .needle{position:absolute;left:50%;top:50%;width:84px;height:0;pointer-events:none;transform-origin:0 0;z-index:2}
 .needle::after{content:"";position:absolute;left:64px;top:-10px;border:10px solid transparent;border-left-color:var(--hot);filter:drop-shadow(0 0 4px rgba(0,0,0,.7))}
 .needle::before{content:"";position:absolute;left:12px;top:-2.5px;width:54px;height:5px;border-radius:3px;background:var(--hot);opacity:.95}
@@ -264,6 +273,8 @@ input:focus{outline:none;border-color:var(--fg)}
     <div id="abil">
       <button type="button" class="ab" data-k="h" style="--c:#3ddc84" aria-label="Repair">
         <svg viewBox="0 0 24 24"><path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/></svg><span>Repair</span></button>
+      <button type="button" class="ab" data-k="call" id="callBtn" style="--c:#c77dff" aria-label="Call the air strike">
+        <svg viewBox="0 0 24 24"><path d="M12 1.5l1.5 3v4.7l8 4.8v2l-8-2.3v4.8l2.7 2v1.7L12 21.3l-4.2.9v-1.7l2.7-2v-4.8l-8 2.3v-2l8-4.8V4.5z"/></svg><span>Call</span></button>
       <div id="buff"><b>&mdash;</b><small>no pickup</small></div>
       <button type="button" id="lockBtn">Lock<small>assist</small></button>
     </div>
@@ -548,6 +559,7 @@ function leaveRoom(why){
   sayGoodbye();
   state = { phase:'lobby', alive:false, ct:1.15, wp:'cannon' };
   input.x = input.y = input.ax = input.ay = input.f = input.lock = 0; setElev(0, true);
+  lobbing = null;
   $('#toast').hidden = true;
   if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
   conn = null; ws = null;
@@ -621,7 +633,8 @@ function render(){
   } else if (s.phase === 'intro') {
     setStatus(s.teams ? `${MODES[s.mode].name}. Get ready!` : `Round ${s.round} of ${s.rounds}. Get ready!`, true);
   } else if (s.phase === 'play') {
-    setStatus(s.alive ? (s.hint || '') : (s.teams ? 'Destroyed. Respawning...' : 'Destroyed. You are back next round.'), !s.alive);
+    const hint = s.act && s.act.sk ? 'Move the target with the right side, then press Call.' : s.hint || '';
+    setStatus(s.alive ? hint : (s.teams ? 'Destroyed. Respawning...' : 'Destroyed. You are back next round.'), !s.alive);
     if (!s.alive) showOverlay(`<p><b>Destroyed.</b> ${s.teams ? 'Back in a moment.' : "You're back next round."}</p>${weaponHtml()}`);
   } else if (s.phase === 'outro') {
     setStatus(s.msg || 'Round over', true);
@@ -701,8 +714,8 @@ document.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', 
 
 // ---------- Fire trigger and assist lock ----------
 // The trigger lives on the aim dial: push the knob past the dashed circle and the
-// gun goes off. A flat gun fires straight away and keeps firing while you hold it
-// out there; artillery charges while you hold and lets go when you come back in.
+// gun goes off, and keeps firing while you hold it out there. Artillery is
+// different: drag its ring to where the shell should land and let go to fire.
 const aimZone = $('#aimZone'), lockBtn = $('#lockBtn');
 function setFire(on){
   if (on === !!input.f) return;
@@ -759,13 +772,13 @@ function makeStick(zone, travel, onMove, onEnd, onExtra){
     const r = zone.getBoundingClientRect();
     let dx = e.clientX - r.left - st.cx, dy = e.clientY - r.top - st.cy;
     const d = Math.hypot(dx, dy);
-    const kd = Math.min(d, travel), k = d > 0 ? kd / d : 0;
+    const kd = Math.min(d, typeof travel === 'function' ? travel() : travel), k = d > 0 ? kd / d : 0;
     knob.style.left = (st.cx + dx * k) + 'px'; knob.style.top = (st.cy + dy * k) + 'px';
     onMove(dx, dy, d); e.preventDefault();
   });
   const end = e => {
     if (e.pointerId !== st.id) { if (onExtra) onExtra(false, e.pointerId); return; }
-    st.id = null; zone.classList.remove('active'); st.reset(); onEnd();
+    st.id = null; zone.classList.remove('active'); st.reset(); onEnd(e);
   };
   zone.addEventListener('pointerup', end);
   zone.addEventListener('pointercancel', end);
@@ -780,23 +793,69 @@ const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
   pushInput();
 }, () => { input.x = 0; input.y = 0; pushInput(); });
 
+// What the right side is doing: placing an air strike, dragging the artillery
+// ring, or aiming a gun.
+const aimMode = () => state.act && state.act.sk ? 'place' : state.wp === 'artillery' ? 'lob' : 'gun';
 // Inside the dashed circle the dial only aims; past it, it also pulls the trigger.
 // How far out the knob is sets how fast the turret swings, not just which way:
 // the first half of the travel is the fine range, where a small movement is a
 // small correction, and only a full push sweeps the gun right across.
 const AIM_DEAD = R * 0.3, FIRE_AT = R * 0.92;
-let wantDeg = null;
-const aimStick = makeStick($('#aimZone'), R, (dx, dy, d) => {
-  if (d > AIM_DEAD) {
-    const t = clamp((d - AIM_DEAD) / (FIRE_AT - AIM_DEAD), 0, 1);
-    const push = 0.22 + 0.78 * t * t;
-    input.ax = Math.round(dx / d * push * 100);
-    input.ay = Math.round(-dy / d * push * 100);
-    wantDeg = Math.atan2(dy, dx) * 180 / Math.PI;
-  } else { input.ax = 0; input.ay = 0; wantDeg = null; }
-  setFire(d > FIRE_AT);
+// Artillery: the thumb travel between the nearest and the farthest shot.
+const LOB_DEAD = 14, LOB_FULL = 75;
+const LOB_REACH = (() => {                    // the same sum the game does, in metres
+  const w = WEAPONS.artillery, g = CFG.g * w.grav;
+  return [0, 1].map(c => {
+    const v = muzzleSpeed(w, c), vh = v * Math.cos(w.pitch), vy = v * Math.sin(w.pitch);
+    return CFG.muzzleFwd + vh * (vy + Math.sqrt(vy * vy + 2 * g * CFG.muzzleY)) / g;
+  });
+})();
+let wantDeg = null, touchMode = null, lobbing = null;
+const aimStick = makeStick($('#aimZone'), () => aimMode() === 'lob' ? LOB_FULL : R, (dx, dy, d) => {
+  const mode = aimMode();
+  // A crate picked up mid-touch changes what the stick does: start a fresh touch.
+  if (mode !== touchMode) { lobbing = null; clearAim(); return; }
+  if (mode === 'lob') {
+    if (d > LOB_DEAD) {
+      const frac = clamp((d - LOB_DEAD) / (LOB_FULL - LOB_DEAD), 0, 1), m = 0.2 + 0.8 * frac;
+      input.ax = Math.round(dx / d * m * 100);
+      input.ay = Math.round(-dy / d * m * 100);
+      wantDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+      const now = performance.now();
+      if (!lobbing) lobbing = { trail: [] };
+      lobbing.frac = frac;
+      lobbing.trail.push({ t: now, x: input.ax, y: input.ay });
+      while (lobbing.trail.length > 2 && lobbing.trail[1].t < now - 60) lobbing.trail.shift();
+      setFire(true);
+    } else { lobbing = null; clearAim(); return; }        // back in the middle: called off
+  } else {
+    if (d > AIM_DEAD) {
+      const t = clamp((d - AIM_DEAD) / (FIRE_AT - AIM_DEAD), 0, 1);
+      const push = 0.22 + 0.78 * t * t;
+      input.ax = Math.round(dx / d * push * 100);
+      input.ay = Math.round(-dy / d * push * 100);
+      wantDeg = Math.atan2(dy, dx) * 180 / Math.PI;
+    } else { input.ax = 0; input.ay = 0; wantDeg = null; }
+    setFire(mode === 'gun' && d > FIRE_AT);
+  }
   pushInput();
-}, () => { input.ax = 0; input.ay = 0; wantDeg = null; setFire(false); pushInput(); });
+}, e => {
+  // Letting go is the artillery shot. A cancelled touch (a call, a system swipe) is not.
+  if (lobbing && touchMode === 'lob' && aimMode() === 'lob' && e.type === 'pointerup') fireLob();
+  lobbing = null; touchMode = null;
+  clearAim();
+});
+$('#aimZone').addEventListener('pointerdown', e => { if (aimStick.id === e.pointerId) { touchMode = aimMode(); lobbing = null; } });
+function clearAim() { input.ax = 0; input.ay = 0; wantDeg = null; setFire(false); pushInput(); }
+function fireLob() {
+  const trail = lobbing.trail, last = trail[trail.length - 1];
+  // A lifting thumb rolls a few points. If the ring barely moved in the last
+  // moment, take where it was just before that.
+  const was = trail.filter(s => s.t <= performance.now() - 45).pop();
+  const at = was && Math.hypot(was.x - last.x, was.y - last.y) < 9 ? was : last;
+  raw(JSON.stringify({ t: 'lob', x: at.x, y: at.y }));
+  buzz(25);
+}
 
 function resetStick(){ moveStick.reset(); aimStick.reset(); }
 addEventListener('resize', () => { if (moveStick.id === null && aimStick.id === null) resetStick(); });
@@ -814,6 +873,9 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
   hullNeedle.style.transform = `rotate(${degFor(live.hull).toFixed(1)}deg)`;
   aimNeedle.classList.toggle('on', !!live.aligned || !!live.locked);
   lockBtn.classList.toggle('on', !!live.locked);
+  const mode = aimMode();
+  aimZone.classList.toggle('lob', mode === 'lob');
+  aimZone.classList.toggle('place', mode === 'place');
   // Artillery is aimed freehand, so it has no lock. Only the sniper tilts.
   const lobber = s.wp === 'artillery', tilts = s.wp === 'sniper';
   if (lockBtn.hidden !== lobber) lockBtn.hidden = lobber;
@@ -823,17 +885,21 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
   const w = WEAPONS[s.wp] || WEAPONS.cannon;
   let p = 0, cls = '';
   if (!playing || !s.alive) { p = 0; }
-  else if (live.charging && w.charge) { p = live.charge; cls = 'charging'; }
+  else if (mode === 'place') { p = 1; cls = 'ready'; }
+  else if (live.charging && w.charge && mode !== 'lob') { p = live.charge; cls = 'charging'; }
   else if (live.cool > 0) { p = 1 - clamp(live.cool / w.reload, 0, 1); cls = 'cool'; }
   else { p = 1; cls = 'ready'; }
   const base = aimZone.querySelector('.base');
   base.style.setProperty('--fp', p.toFixed(3));
-  base.style.setProperty('--fc', cls === 'cool' ? '#5a6570' : (w.tint || '#ffd34d'));
+  base.style.setProperty('--fc', cls === 'cool' ? '#5a6570' : mode === 'place' ? '#c77dff' : (w.tint || '#ffd34d'));
   aimZone.classList.toggle('cool', cls === 'cool');
   aimZone.classList.toggle('charging', cls === 'charging');
-  const wn = cls === 'charging' ? `${w.name} ${Math.round(live.charge * 100)}%` : cls === 'cool' ? `${w.name} · reloading` : w.name;
+  const wn = mode === 'place' ? 'Air Strike' : cls === 'charging' ? `${w.name} ${Math.round(live.charge * 100)}%`
+    : cls === 'cool' ? `${w.name} · reloading` : lobbing ? `${w.name} · ${Math.round(lerp(LOB_REACH[0], LOB_REACH[1], lobbing.frac))} m` : w.name;
   if ($('#fireWeapon').textContent !== wn) $('#fireWeapon').textContent = wn;
-  const ht = live.locked ? 'Locked on · push out to fire' : w.charge ? 'Hold out to charge, let go to fire' : tilts ? 'Slide to tilt · push out to fire' : 'Aim · push out to fire';
+  const ht = mode === 'place' ? 'Move the target · press CALL'
+    : mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Reloading · hold on' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
+    : live.locked ? 'Locked on · push out to fire' : tilts ? 'Slide to tilt · push out to fire' : 'Aim · push out to fire';
   if ($('#aimHint').textContent !== ht) $('#aimHint').textContent = ht;
 
   const ab = s.ab;
@@ -848,15 +914,27 @@ const degFor = a => 90 - a * 180 / Math.PI;      // world angle -> on-screen rot
       abWasReady[k] = ready;
     });
   }
-  // What the last crate gave you, if anything is still in hand.
-  const act = s.act || {};
-  const held = PICKUPS.find(q => q.key === (act.nx || (act.sh ? 'shield' : '')));
+  // What the crates have given you, if anything is still in hand.
+  const act = s.act || {}, def = k => PICKUPS.find(q => q.key === k);
+  const held = [];
+  if (act.sp > 0) held.push({ name: 'Speed', css: def('speed').css, does: `Double speed · ${act.sp}s` });
+  if (act.nx) held.push(def(act.nx));
+  if (act.sh) held.push(def('shield'));
+  if (act.sk) held.push({ name: 'Air Strike', css: def('strike').css, does: 'Place it, press CALL' });
+  const top = held[0];
   const bEl = $('#buff');
-  bEl.classList.toggle('on', !!held);
-  bEl.style.setProperty('--bc', held ? held.css : 'transparent');
-  const bt = held ? held.name : '—', bs = held ? (act.nx && act.sh ? held.does + ' + shield' : held.does) : 'no pickup';
+  bEl.classList.toggle('on', !!top);
+  bEl.style.setProperty('--bc', top ? top.css : 'transparent');
+  const bt = top ? top.name : '—';
+  const bs = !top ? 'no pickup' : held.length > 1 ? `+ ${held.slice(1).map(h => h.name.toLowerCase()).join(', ')}` : top.does;
   if (bEl.firstElementChild.textContent !== bt) bEl.firstElementChild.textContent = bt;
   if (bEl.lastElementChild.textContent !== bs) bEl.lastElementChild.textContent = bs;
+
+  const armed = !!act.sk && !!s.alive && playing;
+  const callBtn = $('#callBtn');
+  callBtn.classList.toggle('ready', armed);
+  if (armed && !abWasReady.call) buzz([20, 40, 20]);
+  abWasReady.call = armed;
 })();
 
 // ---------- Looping 3D preview of your gun and power-up ----------
@@ -1122,7 +1200,7 @@ const PV = (() => {
 
 document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('contextmenu', e => e.preventDefault());
-document.addEventListener('visibilitychange', () => { if (document.hidden) { input.x = input.y = input.ax = input.ay = input.f = 0; pushInput(true); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { lobbing = null; input.x = input.y = input.ax = input.ay = input.f = 0; pushInput(true); } });
 </script>
 </body>
 </html>

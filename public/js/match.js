@@ -209,14 +209,22 @@ function spawnDrop() {
   netEvent({ e: 'd', k: PICKUP_KEYS.indexOf(pick.key) });
 }
 
-// What a crate does when you drive over it. Shield goes up right away; an attack
-// pickup arms your next shot. Nothing here costs a cooldown - you found it.
+// What a crate does when you drive over it. Shield and speed start right away;
+// a gun pickup arms your next shot; an air strike waits for you to place it.
+// Nothing here costs a cooldown - you found it.
 function applyPickup(p, kind) {
   const def = PICKUPS.find(q => q.key === kind) || PICKUPS[0];
   if (kind === 'shield') {
     p.shieldHold = true;
     emit(p.x, p.y + 1.2, p.z, { count: 16, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
     sfxTone(0.35, 300, 900, 0.16, 'sine');
+  } else if (kind === 'speed') {
+    p.boostT = BOOST.time;                           // a second one starts the clock again
+    sfxTone(0.45, 240, 1500, 0.14, 'sawtooth');
+  } else if (kind === 'strike') {
+    armStrike(p);                                    // the target ring appears mid-map
+    if (p.ai) p.ai.strikeT = rand(0.7, 1.6);
+    sfxTone(0.12, 660, 990, 0.14, 'square'); setTimeout(() => sfxTone(0.16, 990, 1320, 0.14, 'square'), 110);
   } else {
     p.next = kind;                                   // arms the next shot
     sfxTone(0.2, 420, 940, 0.16, 'square');
@@ -245,7 +253,7 @@ function grabDrop(c, p) {
 function updateDrops(dt) {
   if (phase === 'play') {
     dropT -= dt;
-    if (dropT <= 0 && crates.length < 2) { dropT = DROP.every; dropN++; spawnDrop(); }
+    if (dropT <= 0 && crates.length < DROP.max) { dropT = DROP.every; dropN++; spawnDrop(); }
   }
   for (const c of crates.slice()) {
     if (!c.landed) {
@@ -417,7 +425,7 @@ function finishMatch(reason) {
 }
 
 function endSession() {
-  for (const p of players) { p.charging = false; p.aimRing.visible = false; p.aimDot.visible = false; p.guide.count = 0; stopTone(p); }
+  for (const p of players) { p.charging = false; p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; p.guide.count = 0; p.strikeAim = null; if (p.strikeMark) p.strikeMark.visible = false; stopTone(p); }
   setPhase('over');
   bannerOff();
   renderReady();

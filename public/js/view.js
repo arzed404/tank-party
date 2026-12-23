@@ -139,7 +139,7 @@ const View = (() => {
     while (players.length > m.pl.length) removeAvatar(players[players.length - 1]);
     needs = [];
     m.pl.forEach((row, i) => {
-      const [name, color, team, kind, screen, weapon, ready, need] = row;
+      const [name, color, team, kind, screen, weapon, ready, need, seat] = row;
       let p = players[i];
       if (!p) p = makeAvatar(i);
       p.name = name; p.tagName.textContent = name;
@@ -147,6 +147,7 @@ const View = (() => {
       p.ready = !!ready; needs[i] = !!need;
       if (p.color !== color) recolor(p, color);
       p.own = ownIdx.includes(i);
+      p.mouse = p.own && !!seat;                             // this screen's own keyboard-and-mouse tank
     });
     tanksInRound = players.slice();
     $('#vhud').hidden = false;
@@ -163,6 +164,7 @@ const View = (() => {
       kills: 0, deaths: 0, wins: 0, caps: 0, shots: 0, hits: 0, waiting: false, own: false,
       x: 0, y: 0, z: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true, charge: 0, charging: false,
       cool: 0, shieldT: 0, next: null, carrying: null, lockOn: null, cd: { h: 0, s: 0, o: 0 }, elev: 0, ready: false,
+      boostT: 0, boostFx: 0, strikeAim: null, strikeMark: null, mouse: false,
       input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false }, ai: null, tone: null, lastSync: '',
     };
     attachAvatar(p);
@@ -173,6 +175,7 @@ const View = (() => {
     const i = players.indexOf(p); if (i < 0) return;
     players.splice(i, 1);
     scene.remove(p.group); scene.remove(p.aimRing); scene.remove(p.aimDot); scene.remove(p.guide); scene.remove(p.beam); p.tag.remove();
+    scene.remove(p.loadRing); if (p.strikeMark) scene.remove(p.strikeMark);
   }
 
   function applyFrame(m) {
@@ -211,6 +214,9 @@ const View = (() => {
     } else if (ev.e === 'k') {
       const v = players[ev.i], k = ev.by >= 0 ? players[ev.by] : null;
       if (v) { wreckFx(v.x, v.y, v.z, 0x2c2a28); feed(k, v, !!ev.ff); }
+    } else if (ev.e === 's') {
+      // Our own jets for the host's strike: same target, same course, no damage here.
+      launchStrike({ x: ev.x, z: ev.z, dx: ev.dx, dz: ev.dz, color: ev.c });
     } else if (ev.e === 'g') {
       const p = players[ev.i], def = PICKUPS[ev.k] || PICKUPS[0];
       if (p) { popup(p, def); feedText(`${p.name} picked up ${def.name}`, def.css); }
@@ -219,7 +225,7 @@ const View = (() => {
 
   // Draw a little behind real time and interpolate, so a 20 Hz stream still
   // looks like a game rather than a slideshow.
-  const viewShells = [], viewCrates = [], viewMarks = [];
+  const viewShells = [], viewCrates = [];
   function sample() {
     if (buf.length < 2) return buf.length ? buf[buf.length - 1].m : null;
     const t = performance.now() / 1000 - DELAY;
@@ -239,13 +245,13 @@ const View = (() => {
       blended.k.push([
         lerp(ka[0], kb[0], f), lerp(ka[1], kb[1], f), lerp(ka[2], kb[2], f),
         ka[3] + wrap(kb[3] - ka[3]) * f, ka[4] + wrap(kb[4] - ka[4]) * f,
-        kb[5], kb[6], kb[7], kb[8] || 0,
+        kb[5], kb[6], kb[7], kb[8] || 0, kb[9] || 0, kb[10] || 0,
       ]);
     }
     blended.s.length = 0;
     for (let i = 0; i < b.s.length; i++) {
       const sb = b.s[i], sa = a.s[i] && a.s.length === b.s.length ? a.s[i] : sb;
-      blended.s.push([lerp(sa[0], sb[0], f), lerp(sa[1], sb[1], f), lerp(sa[2], sb[2], f), sb[3], sb[4]]);
+      blended.s.push([lerp(sa[0], sb[0], f), lerp(sa[1], sb[1], f), lerp(sa[2], sb[2], f), sb[3]]);
     }
     blended.g.length = 0;
     if (b.g) for (let i = 0; i < b.g.length; i++) {
@@ -259,7 +265,7 @@ const View = (() => {
     if (b.d && a.d && a.d.length === b.d.length) {
       blended.d = b.d.map((db, i) => [db[0], lerp(a.d[i][1], db[1], f), db[2], db[3], db[4]]);
     }
-    blended.ph = out.ph; blended.z = out.z; blended.a = out.a || null;
+    blended.ph = out.ph; blended.z = out.z;
     return blended;
   }
 
@@ -274,12 +280,22 @@ const View = (() => {
       p.carrying = (fl & 8) ? (p.team === 0 ? 1 : 0) : null;
       p.waiting = !!(fl & 16); p.group.visible = !!(fl & 32); p.lockOn = (fl & 64) ? p : null;
       p.charge = k[7]; p.elev = k[8];
+      p.cool = k[9]; p.boostT = (fl & 128) ? 1 : 0;
+      p.dragAim = p.charging && p.weapon === 'artillery' && p.kind !== 'cpu';
+      const aim = k[10];
+      if (!aim) p.strikeAim = null;
+      else {
+        if (!p.strikeAim) p.strikeAim = { x: aim[0], z: aim[1], mouse: null, follow: false };
+        else if (!(p.mouse && p.strikeAim.follow)) { p.strikeAim.x = aim[0]; p.strikeAim.z = aim[1]; }
+      }
       poseTank(p);
+      if (p.boostT && p.alive) boostTrail(p, dt);
       p.bubble.visible = p.alive && p.shieldT > 0;
       p.teamRing.visible = match.teams && p.alive;
       if (match.teams) p.teamRing.material.color.set(TEAMS[p.team || 0].hex);
       if (!p.alive) p.bodyMat.color.setHex(0x2c2a28); else if (p.bodyMat.color.getHexString() === '2c2a28') p.bodyMat.color.set(p.color);
       updateAimGuide(p, p.own && p.alive);
+      drawStrikeAim(p, p.own);
     });
     // Shells are pooled: the host's list order is good enough for a visual.
     while (viewShells.length < s.s.length) {
@@ -288,7 +304,7 @@ const View = (() => {
     viewShells.forEach((m, i) => {
       const d = s.s[i];
       m.visible = !!d;
-      if (d) { m.position.set(d[0], d[1], d[2]); m.scale.setScalar(d[3]); m.material = d[4] ? strikeShellMat : shellMat; }
+      if (d) { m.position.set(d[0], d[1], d[2]); m.scale.setScalar(d[3]); }
     });
     if (s.g && flagState.length) s.g.forEach((g, i) => {
       const f = flagState[i]; if (!f) return;
@@ -319,18 +335,6 @@ const View = (() => {
       c.halo.visible = !!d[3];
       c.beam.visible = !!d[3];
       if (d[3]) c.halo.material.opacity = 0.3 + Math.abs(Math.sin(performance.now() / 333)) * 0.35;
-    });
-    // Air strike warnings.
-    const marks = s.a || [];
-    while (viewMarks.length < marks.length) viewMarks.push(makeStrikeMark());
-    viewMarks.forEach((mark, i) => {
-      const a = marks[i];
-      mark.visible = !!a;
-      if (!a) return;
-      if (!mark.parent) scene.add(mark);
-      mark.position.set(a[0], a[1] + 0.12, a[2]);
-      mark.userData.mat.opacity = 0.45 + Math.abs(Math.sin(a[3] * 14)) * 0.5;
-      mark.rotation.y += dt * 1.6;
     });
     streamCam.x = s.c[0]; streamCam.z = s.c[1]; streamCam.d = s.c[2];
     $('#vping').textContent = pingMs ? pingMs + ' ms' : '';

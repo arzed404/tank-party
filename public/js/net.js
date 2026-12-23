@@ -206,8 +206,13 @@ function onClientMsg(id, body) {
   }
   if (!p) return;
   if (m.t === 'ready') setReady(p);
-  else if (m.t === 'use') useAbility(p, String(m.k));
-  else if (m.t === 'weapon') { if (WEAPONS[m.w] && !(phase === 'play' && p.alive)) { p.weapon = m.w; syncPads(true); } }
+  else if (m.t === 'use') { if (m.k === 'call') callAirStrike(p); else useAbility(p, String(m.k)); }
+  // Artillery let go: the bearing and reach the ring was at.
+  else if (m.t === 'lob') p.input.shot = { ax: clamp(m.x / 100, -1, 1) || 0, ay: clamp(m.y / 100, -1, 1) || 0 };
+  // A guest screen's mouse placing its strike, and calling it in.
+  else if (m.t === 'spot') { if (p.strikeAim && Number.isFinite(m.x) && Number.isFinite(m.z)) moveStrikeAim(p, m.x, m.z); }
+  else if (m.t === 'call') callAirStrike(p);
+  else if (m.t === 'weapon') { if (WEAPONS[m.w] && !(phase === 'play' && p.alive)) { p.weapon = m.w; syncPads(true); netWorld(); } }
   else if (m.t === 'team') { if (phase === 'lobby' || phase === 'over') { p.teamWanted = m.v == null ? null : (+m.v ? 1 : 0); syncPads(true); } }
   else if (m.t === 'name') { const n = String(m.name || '').trim().slice(0, 12); if (n) { p.name = n; p.tagName.textContent = n; refreshLobby(); netWorld(); } }
   // Mode, arena, length and the player list are the big screen's business.
@@ -240,7 +245,7 @@ function syncPads(force) {
       wp: p.weapon, ct: w.charge, hint: w.hint,
       setup: setupOpen ? 1 : 0,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
-      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, fl: p.carrying != null ? 1 : 0 },
+      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, fl: p.carrying != null ? 1 : 0, sk: p.strikeAim ? 1 : 0, sp: Math.ceil(p.boostT) },
       // The ready step: whether this player has pressed START, how many have not,
       // and how the last round went.
       go: p.ready ? 1 : 0, left, last: phase === 'ready' && round > 1 ? outroMsg : '', map: MAP ? MAP.name : '',
@@ -282,7 +287,7 @@ function netWorld(onlyId) {
   const base = {
     t: 'w', v: worldVer, map: MAP ? MAP.key : 'quarry', mode: match.mode, teams: match.teams ? 1 : 0,
     target: match.target, time: match.time, rounds: match.rounds, round, phase,
-    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1]),
+    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1, p.screen && p.screen === p.id ? 1 : 0]),
     last: phase === 'ready' && round > 1 ? outroMsg : '',
   };
   for (const id of ids) {
@@ -304,16 +309,15 @@ function netFrame(dt) {
     sc: match.teams ? [r2(score[0]), r2(score[1])] : null,
     bn: bannerNow,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0),
-      r2(p.charge), r2(p.elev)]),
-    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1), s.strike || s.w === STRIKE ? 1 : 0]),
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0),
+      r2(p.charge), r2(p.elev), r2(p.cool), p.strikeAim ? [r2(p.strikeAim.x), r2(p.strikeAim.z)] : 0]),
+    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1)]),
     st: players.map(p => [p.kills, p.deaths, p.caps, p.wins]),
     c: [r2(cam.x), r2(cam.z), r2(cam.d)],
   };
   if (zones.length) f.z = zones.map(z => [z.owner, r2(z.cap), z.capTeam, z.contest ? 1 : 0]);
   if (flagState.length) f.g = flagState.map(fl => [r2(fl.x), r2(fl.y), r2(fl.z), fl.state, fl.carrier ? players.indexOf(fl.carrier) : -1]);
   if (crates.length) f.d = crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind)]);
-  if (strikes.length) f.a = strikes.map(k => [r2(k.x), r2(k.y), r2(k.z), r2(k.t)]);
   if (pendingEvents.length) { f.e = pendingEvents; pendingEvents = []; }
   const str = JSON.stringify(f);
   for (const id of viewerIds()) rawTo(id, str);

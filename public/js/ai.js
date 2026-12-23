@@ -265,8 +265,14 @@ function aiControl(p, dt) {
   if (ai.revT > 0) { ai.revT -= dt; out.move = ai.revDir; out.turn = ai.revTurn; }
 
   if (phase === 'play') {
+    // A strike in hand goes on whoever they are fighting, roughly where that
+    // tank will be by the time the shells land.
+    if (p.strikeAim && tg) {
+      ai.strikeT -= dt;
+      if (ai.strikeT <= 0) { moveStrikeAim(p, tg.x + tg.vx * 1.2 + rand(-2.5, 2.5), tg.z + tg.vz * 1.2 + rand(-2.5, 2.5)); out.call = true; }
+    }
     // Get out from under an air strike.
-    const danger = strikes.find(k => Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 1.5 && k.owner !== p);
+    const danger = strikes.find(k => k.t < k.until && Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 1.5 && k.owner !== p && !(match.teams && k.team === p.team));
     if (danger) {
       const away = wrap(Math.atan2(p.x - danger.x, p.z - danger.z) - p.h);
       out.turn = clamp(away * 3, -1, 1); out.move = Math.abs(away) < 1.6 ? 1 : -1;

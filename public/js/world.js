@@ -301,6 +301,10 @@ function crateIcon(kind, mat) {
     for (const x of [-0.5, 0, 0.5]) { add(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 8), x, 0, 0); add(new THREE.ConeGeometry(0.15, 0.32, 8), x, 0.46, 0); }
   } else if (kind === 'big') {
     add(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 10), 0, -0.1, 0); add(new THREE.ConeGeometry(0.42, 0.55, 10), 0, 0.52, 0);
+  } else if (kind === 'speed') {
+    // A lightning bolt.
+    const bolt = new THREE.Shape([[0.12, 0.85], [-0.45, -0.05], [-0.06, -0.05], [-0.2, -0.85], [0.45, 0.15], [0.05, 0.15], [0.36, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)));
+    add(new THREE.ExtrudeGeometry(bolt, { depth: 0.22, bevelEnabled: false }), 0, 0, -0.11);
   } else {
     add(new THREE.SphereGeometry(0.42, 10, 8), 0, -0.05, 0).scale.y = 1.5;
     for (let i = 0; i < 4; i++) { const f = add(new THREE.BoxGeometry(0.08, 0.4, 0.34), 0, 0.62, 0); f.rotation.y = i * Math.PI / 2; f.translateZ(0.24); }

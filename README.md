@@ -107,7 +107,7 @@ For three of the four the **solid line on screen is exactly where the shot goes*
 | **Cannon** | ~22 m, flat then falls | 25% direct, splash to 3.4 m | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
 | **Shotgun** | ~12 m, flat then falls | 80% point blank, fading with range, splash to 2.8 m | Seven pellets in a cone. You have to be right on top of them. | 1.5 s |
 | **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit, slow turret. You tilt the barrel up or down. | 2.0 s |
-| **Artillery** | Lobbed, by charge | 50% direct, big splash | Hold the dial out to charge, come back in to lob it. Clears cover. Aimed entirely by hand. | 1.25 s |
+| **Artillery** | Lobbed, 9 to 45 m | 50% direct, big splash | Drag the circle to where you want it and let go. Clears cover. | 1.25 s |
 
 The shotgun is the only one whose damage changes with distance: every pellet lands out to 4 m, and by 12 m each one is worth a quarter of that.
 
@@ -119,23 +119,23 @@ The cannon and the shotgun have weight. Each one runs **straight** for the first
 
 Because they land rather than vanish, both **blast where they hit**. A shell that falls beside a tank still hurts it: the cannon takes 13% off at 2 m from the impact and 7% at 3 m, and every shotgun pellet carries its own small blast. A near miss is not a complete miss.
 
-Artillery **never fires on its own**, however long you hold it. You decide when to let go. With the trigger up it shows no impact ring at all — only a short stub out of the barrel for the heading. The marker appears the moment you start charging and walks outward as the charge builds, so you let go when the ring is sitting on them.
+**Artillery is aimed by dragging a circle.** Put your thumb on the right dial and a circle appears on the ground. The way you drag is the way it goes, and how far you drag is how far away it lands, so you can slide it forward and back anywhere in range. **Letting go fires.** Slide back to the middle before letting go and nothing is fired. While the gun reloads there is no shot to place, only a thin outline that fills as the next shell comes up. With your thumb off the dial nothing is drawn at all.
 
 ## Aiming and shooting
 
 Aiming used to be the hard part. It is now built around showing you what the gun will actually do:
 
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
-- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a rock, a tank, the arena's edge or the dirt at the end of the gun's range. It is the shell's own path, so for the cannon and the shotgun it runs straight and then bends down with them. Artillery keeps the dotted arc and the impact ring instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the ring is where it lands and not a metre short of it.
+- **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a rock, a tank, the arena's edge or the dirt at the end of the gun's range. It is the shell's own path, so for the cannon and the shotgun it runs straight and then bends down with them. Artillery shows a dotted arc and a circle instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the circle is where it lands. If a wall is in the way, the circle stops at the wall.
 - **The dial is the turret.** Point it and the gun is already there — no sweep to wait out. Past the dead zone, the direction you are pushing is the direction the gun faces.
 - **The turret keeps its own heading.** Turning the hull swings the body around underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots and the assist lock still sweep at the gun's slew rate — that is what makes a bot beatable.
 - **Assist lock** (cannon, shotgun and sniper): tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target; a locked sniper tilts itself too. Tap again to let go. Artillery has no lock and no magnetism — the shell goes exactly where you put it.
-- **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery charges while you hold it out and lets go when you slide back in. One thumb, no reaching for a button.
-- The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial fills as you charge and refills as you reload.
+- **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery has no dashed circle: drag to place, let go to fire. One thumb, no reaching for a button.
+- The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial refills as you reload.
 
 ## The camera
 
-One shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot.
+One shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot. An artillery circle or an air strike target is always in the picture, even when every tank is bunched somewhere else.
 
 ## Walls, ramps and bridges
 
@@ -159,7 +159,7 @@ The free-for-all arenas are lopsided on purpose, with spawns in opposite pairs. 
 
 ## Keeping a match interesting
 
-- **Supply drops.** Every ~20 s a crate parachutes into the open, painted with what is inside so you can decide from across the map whether the detour is worth it. It is the only way to get a shield or an attack power-up. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
+- **Supply drops.** Every ~13 s a crate parachutes into the open, painted with what is inside so you can decide from across the map whether the detour is worth it. It is the only way to get a shield, a speed boost or an attack power-up. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
 - **Streaks and multi-kills.** Two kills in four seconds is a Double Kill; the feed calls out runs of three, five, seven and ten, and tells everyone who ended them.
 - **Match point.** When a side is one good push from winning, everybody's phone buzzes.
 - **The last 30 seconds.** The clock turns red and pulses.
@@ -176,25 +176,35 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 | **Shield** | cyan | A bubble that blocks all damage and softens knockback, up the moment you grab it. No clock on it: it holds until something lands, a direct hit or a blast at the rim alike, and that one hit is what takes it. Breaking it leaves a moment's grace, so a single shotgun volley costs you the shield rather than the shield and the tank behind it. A teammate's blast does not waste it |
 | **Triple Shot** | orange | Your next shot fires 3 shells |
 | **Heavy Shell** | red | Your next shot has a much bigger blast and more damage |
-| **Air Strike** | purple | Your next shot marks where it lands. A second later five bombs fall into the ring, so get out of it |
+| **Air Strike** | purple | A target circle appears in the middle of the map. Place it, then press **Call** |
+| **Speed Boost** | lime | Twice as fast for 5 seconds |
 
 The phone shows what you are holding next to the Repair button. CPU tanks go for crates too, and more eagerly when they are hurt.
+
+### The air strike
+
+Picking up the crate puts a target circle in the **middle of the map**, and the camera pulls back if it has to so that you can see it. The **right stick moves the circle**: push gently to creep, push far to cross the map. It stays where you leave it. When it is where you want it, press **Call**, the button under Repair.
+
+Two jets then cross the map one behind the other and each drops **one heavy shell** on the target, about 1.5 and 2 seconds after the call. A red marker shows everyone where, so move. Each shell takes 55% on a direct hit, so a tank that stays in the middle does not survive both.
+
+While you are holding a strike the right stick belongs to the target, so your own gun is holstered until you call it in. You can still drive.
 
 ## Controls
 
 **Phone**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
-- **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, hold it out there to keep firing, or to charge artillery.
+- **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, and hold it out there to keep firing. With artillery, drag to place the circle and let go to fire. While you hold an air strike, it moves the target.
 - **Start:** before every round, along with your choice of gun.
 - **Tilt slider** (sniper only): beside the dial. Up and down, ±15°; it settles on level near the middle.
-- **Repair:** the one power-up button.
+- **Repair:** the self-heal, when it has filled up.
+- **Call:** under Repair. Lights up while you are holding an air strike.
 - **Lock:** assist lock on and off. Not shown for artillery.
 - **Gun and side** in the lobby overlay. Nothing else: the session's mode, arena and length belong to the main screen.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
 **Keyboard** (testing, or extra players on the screen)
-- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun, R / F or the mouse wheel to tilt the sniper.
-- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair, `'` / `;` to tilt the sniper.
+- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun, R / F or the mouse wheel to tilt the sniper. With artillery, hold the button to place the circle under the pointer and release to fire. With an air strike, the pointer moves the target and click or E calls it.
+- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair, `'` / `;` to tilt the sniper. With an air strike, hold right Shift and use the arrows to move the target, then Enter to call it.
 - Press fire to say you are ready for the next round.
 
 **CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank.
@@ -216,6 +226,7 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/maps.js` | The seven arenas, their terrain and their objectives |
 | `public/js/fx.js` | Particles, scorch marks, screen shake and all the sound |
 | `public/js/tanks.js` | Tank models, driving over terrain, ballistics, aim guide, damage |
+| `public/js/airstrike.js` | The air strike: target circle, jets, shells and impacts |
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
 | `public/js/ui.js` | HUD, lobby, setup dialog and results |
@@ -230,7 +241,7 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, the sniper's tilt range, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS` (the air strike's numbers in `STRIKE`), drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, the sniper's tilt range, aim assist, respawn) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, the speed boost in `BOOST`, the air strike's damage in `STRIKE` (its jets and timing at the top of `airstrike.js`), drop timing in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, its spawn points, and `zones` for the team modes. The same lists drive the meshes and the driving rules, so what you see is what stops you.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

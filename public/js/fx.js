@@ -130,6 +130,15 @@ function sfxFire(weaponKey) {
   else { sfxNoise(0.25, 2200, 200, 0.35); sfxTone(0.2, 160, 50, 0.4); }
 }
 function sfxBoom(size) { sfxNoise(0.9 * size, 1400, 60, 0.7); sfxTone(0.7 * size, 90, 28, 0.6); }
+// A jet going over: noise that rises to a scream as it arrives and drops away behind it.
+function sfxJet(delay) {
+  if (!actx || muted) return;
+  const t = actx.currentTime + (delay || 0), src = actx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
+  const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+  bp.frequency.setValueAtTime(600, t); bp.frequency.exponentialRampToValueAtTime(2700, t + 0.5); bp.frequency.exponentialRampToValueAtTime(200, t + 1.6);
+  const g = actx.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + 1.7);
+  src.connect(bp); bp.connect(g); g.connect(master); src.start(t); src.stop(t + 1.75);
+}
 function sfxReload() { sfxTone(0.08, 900, 1300, 0.1, 'square'); }
 function startTone(p) {
   if (!actx || muted || p.tone) return;
