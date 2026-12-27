@@ -3,8 +3,9 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "fluid": true,
-  "regions": ["dxb1"],
   "functions": {
-    "api/relay.js": { "maxDuration": 300 }
+    "api/relay.js": {
+      "maxDuration": 300
+    }
   }
 }
