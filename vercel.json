@@ -3,7 +3,7 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "fluid": true,
-  "regions": ["dxb1"],
+  "regions": ["bom1"],
   "functions": {
     "api/relay.js": { "maxDuration": 300 }
   }
