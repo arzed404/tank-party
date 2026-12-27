@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 3;
+const BUILD = 4;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -294,4 +294,12 @@ const ZONE_SCORE_RATE = 1.5;              // base points a second for one zone
 
 // ---------------- Supply drops ----------------
 // `count` crates come down together, never more than `max` on the field at once.
-const DROP = { first: 4.65, every: 6.65, count: 2, max: 6, fall: 9, high: 30, grab: 3.2, heal: 0.15 };
+// One that nobody has fetched `life` seconds after it landed moves on: it turns
+// see-through for the last `fade` of them, and then comes down somewhere else.
+const DROP = { first: 4.65, every: 6.65, count: 2, max: 6, fall: 9, high: 30, grab: 3.2, heal: 0.15, life: 30, fade: 3 };
+// How solid a crate looks with this many seconds left (0: no hurry yet).
+function crateAlpha(left) {
+  if (!left || left >= DROP.fade) return 1;
+  const t = DROP.fade - left;
+  return lerp(1, 0.4 + 0.12 * Math.sin(t * 9), c01(t / 0.3)) * c01(left / 0.3);
+}

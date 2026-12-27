@@ -36,8 +36,8 @@ Four modes, two to four teams, four guns, and seven arenas full of roofless ruin
 |---|---|---|
 | Start | Open your site, e.g. `https://tanks.yourdomain.com` | Double-click `start.bat` (or `node server.js`) |
 | Phones join | Scan the QR code, or open `/pad` and type the room code | Scan the QR code (same Wi-Fi) |
-| How phones connect | WebRTC, directly from phone to screen. The free PeerJS service only introduces them. | Through the small server on your PC |
-| Internet needed | Yes, to join. After that, gameplay traffic goes over your Wi-Fi. | No |
+| How phones connect | Directly from phone to screen (WebRTC) where the network allows it, otherwise through a relay on your own site | Through the small server on your PC |
+| Internet needed | Yes | No |
 
 The game picks the mode by itself. If the page can reach `server.js`, it uses local mode. Otherwise it opens an online room.
 
@@ -48,7 +48,16 @@ The game picks the mode by itself. If the page can reach `server.js`, it uses lo
 
 No environment variables are needed. `server.js` is only for local mode, and Vercel ignores it.
 
-**Phones on a different network than the screen.** Online mode works across networks: other Wi-Fi, mobile data, even another city. Phones try to connect straight to the screen, and if a network blocks that, PeerJS's free relay server carries the traffic instead. Expect more lag than on shared Wi-Fi, since every input travels over the internet. The free relay is shared and best-effort, so for guaranteed cross-network play, set up your own TURN server. Local mode always needs everyone on the same Wi-Fi.
+### How a phone gets through
+
+Phones and the big screen first try to talk **directly** (WebRTC, introduced to each other by the free PeerJS service). That is the fastest, but many Wi-Fi routers keep the devices on them apart, and phone browsers have become strict about reaching other devices nearby. So if a direct link has not opened after about three seconds, the phone goes **through the website instead**: `api/relay.js` is a small WebSocket relay that runs on Vercel next to the game. It works on any network that can open the page at all: the same Wi-Fi, another Wi-Fi, mobile data, another city. A phone that needed it once goes straight there the next time, and if a direct link still turns up late it switches over by itself.
+
+- **Nothing to set up.** `vercel.json` already switches it on. It needs Fluid compute, which is the default for Vercel projects.
+- **Where it runs.** `"regions"` in `vercel.json` says which data centre the relay is in: `dxb1`, Dubai. Everything a phone does travels there and back, so set it to [the one nearest to where you play](https://vercel.com/docs/regions).
+- **What it uses.** Vercel's free plan has a monthly allowance for functions. The screen only stays connected to the relay around the time people join and while somebody is actually playing through it, so an ordinary game night uses very little.
+- **Long games.** Vercel ends every connection after five minutes (`maxDuration`). Both ends open the next one before that, and nobody notices.
+
+Local mode always needs everyone on the same Wi-Fi, and never uses the relay.
 
 Opening the site on a phone always shows the controller (a room-code prompt), never the big-screen game. Add `?screen` to the URL to force the game view, for example on a tablet.
 
@@ -69,7 +78,7 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 
 **Everyone needs the same version of the game.** A phone or a second screen whose page was opened before the last update is not let in. It says so, and offers a button that opens the current version in a fresh page with the player's name kept. If it is the big screen that is behind, it says that instead: reload the big screen and join again.
 
-**If a phone will not connect**, tap **Connection details** on its join screen. It reports which transport the phone chose, whether the WebRTC library loaded, what the last error was, and — the useful part — which kinds of ICE candidate the phone's network actually produces. `host` alone means STUN and the relays are both unreachable from that network; `host + srflx` means STUN works but no relay answered; `host + srflx + relay` means the network is fine and the fault is elsewhere. Those three need different fixes, so it is worth the ten seconds.
+**If a phone will not connect**, tap **Connection details**, on its join screen or on the panel that comes up when it has been trying for a while. It says which way in the phone is using, what the direct link and the relay are each doing, what the last error was, and which kinds of address the phone's network gives it. A screenshot of that is usually enough to tell what is wrong.
 
 **If the big screen closes mid-game**, it says so on the way out and every phone drops straight back to the join screen rather than sitting there holding a controller for a game that is gone. Should the screen vanish without warning — a crash, a flat battery — the phones try to reconnect for 25 seconds and then give up the same way.
 
@@ -190,7 +199,7 @@ The free-for-all arenas are lopsided on purpose, with spawns in opposite pairs. 
 
 ## Keeping a match interesting
 
-- **Supply drops.** Every ~7 s **two crates** parachute in, up to six at a time, painted with what is inside so you can decide from across the map whether the detour is worth it. They come down on open ground, on decks and inside the ruins, never half in a wall and never where a tank cannot drive. It is the only way to get a shield, a speed boost or an attack power-up. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
+- **Supply drops.** Every ~7 s **two crates** parachute in, up to six at a time, painted with what is inside so you can decide from across the map whether the detour is worth it. They come down on open ground, on decks and inside the ruins, never half in a wall and never where a tank cannot drive. It is the only way to get a shield, a speed boost or an attack power-up. A crate waits 30 seconds. For the last three it turns see-through and can still be picked up; if nobody does, it is gone and comes down somewhere else. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
 - **Streaks and multi-kills.** Two kills in four seconds is a Double Kill; the feed calls out runs of three, five, seven and ten, and tells everyone who ended them.
 - **Match point.** When a side is one good push from winning, everybody's phone buzzes.
 - **The last 30 seconds.** The clock turns red and pulses.
@@ -273,6 +282,7 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
 | `public/js/ui.js` | HUD, lobby, setup dialog and results |
+| `public/js/link.js` | Joining: the direct link, the relay, and choosing between them |
 | `public/js/net.js` | Hosting: rooms, phones, guest screens, state sync |
 | `public/js/view.js` | The guest-screen side: joining, streaming, interpolation |
 | `public/js/scope.js` | The picture inside the sniper's scope, drawn on the phone from the same stream |
@@ -280,14 +290,16 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/pad-map.js` | The air strike map on the phone |
 | `public/js/main.js` | Input, camera framing and the frame loop |
 | `public/vendor/` | Three.js r128, qrcode-generator and PeerJS 1.5.4, stored locally |
-| `server.js` | Local mode only: static server and WebSocket relay (Node built-ins only) |
-| `vercel.json` | Serves `public/` with clean URLs (`/pad`) |
+| `server.js` | Local mode only: static server and relay (Node built-ins only) |
+| `api/relay.js` | The relay on the website, a Vercel Function |
+| `lib/relay.js` | The relay itself, used by both of those |
+| `vercel.json` | Serves `public/` with clean URLs (`/pad`), and where and for how long the relay runs |
 
 Everything is plain `<script>` tags in load order. There is no bundler and nothing to install.
 
 ## Tweaking
 
-- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, the speed boost in `BOOST`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, the speed boost in `BOOST`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, its spawn points, and `zones` for the team modes: a set of bases and capture points for each number of teams. The same lists drive the meshes and the driving rules, so what you see is what stops you.
 - **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.

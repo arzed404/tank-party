@@ -3,8 +3,8 @@
 // whole match from the host's snapshots, and can claim a seat to play from here.
 
 const View = (() => {
-  let myId = null, mode = null, room = '', conn = null, peer = null, ws = null;
-  let dialTimer = 0, retry = 0, haveWorld = false, wantSeat = false, seated = false, stopped = false;
+  let myId = null, mode = null, room = '';
+  let haveWorld = false, wantSeat = false, seated = false, stopped = false;
   const buf = [];                       // snapshot buffer, drawn a little behind real time
   const DELAY = ROLE === 'scope' ? 0.07 : 0.11;               // through a scope, every bit of lag is a miss
   let padUrl = '', pingMs = 0, lastPing = 0;
@@ -12,22 +12,18 @@ const View = (() => {
   try { myId = sessionStorage.getItem('tp_view'); } catch (e) {}
   if (!myId) { myId = 'v' + Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('tp_view', myId); } catch (e) {} }
 
-  const vsend = s => {
-    if (mode === 'local') { if (ws && ws.readyState === 1) ws.send(s); }
-    else if (conn && conn.open) { try { conn.send(s); } catch (e) {} }
-  };
+  const link = ROLE === 'scope' ? null : makeLink({ id: myId, role: 'client', onOpen, onText: onMsg, onDown: () => vstatus('Lost the game. Reconnecting...'), say: t => vstatus(t) });
+  const vsend = s => { if (link) link.send(s); };
   const say = (t, cls) => { const el = $('#vjStatus'); el.textContent = t; el.className = cls || 'muted'; };
 
   async function boot() {
     document.body.classList.add('viewer');
     $('#lobby').hidden = true; $('#hud').hidden = true;
     const url = new URL(location.href);
-    room = (url.searchParams.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
-    try {
-      const r = await fetch('/info', { cache: 'no-store' });
-      if (r.ok && (r.headers.get('content-type') || '').includes('json')) { mode = 'local'; const i = await r.json(); padUrl = i.padUrl; }
-    } catch (e) {}
-    if (!mode) mode = 'peer';
+    room = cleanCode(url.searchParams.get('room'));
+    const found = await findMode();
+    mode = found.mode;
+    if (found.info) padUrl = found.info.padUrl;
     $('#vjRoom').hidden = mode === 'local';
     if (mode === 'local') say('This screen is on the same network as the game. Tap Watch to join it.');
     else if (room) { $('#vjRoom').value = room; }
@@ -37,8 +33,8 @@ const View = (() => {
 
   function join(play) {
     wantSeat = play;
-    if (mode === 'peer') {
-      room = ($('#vjRoom').value || room || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+    if (mode === 'online') {
+      room = cleanCode($('#vjRoom').value || room);
       if (!room) { say('Type the room code shown on the main screen.', 'warn'); return; }
       try { history.replaceState(null, '', `?room=${room}`); } catch (e) {}
     }
@@ -46,49 +42,13 @@ const View = (() => {
     $('#vhud').hidden = false;
     initAudio();
     say('Connecting...');
-    connect();
+    link.start(mode, room);
   }
 
-  function connect() {
-    if (mode === 'local') {
-      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-      ws = new WebSocket(`${proto}://${location.host}/ws?role=client&id=${myId}`);
-      ws.onopen = onOpen;
-      ws.onmessage = e => onMsg(e.data);
-      ws.onclose = () => { vstatus('Lost the game. Reconnecting...'); setTimeout(connect, Math.min(3000, 500 + retry++ * 500)); };
-      ws.onerror = () => {};
-      return;
-    }
-    if (!window.Peer) { vstatus('Could not load the connection library.'); return; }
-    if (peer && !peer.destroyed) { if (peer.open) dial(); return; }
-    peer = new Peer({ debug: 1, config: rtcConfig() });
-    peer.on('open', dial);
-    peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
-    peer.on('error', err => {
-      if (err.type === 'peer-unavailable') { vstatus(`Room ${room} is not open. Check the code on the main screen.`); redial(); }
-      else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) { vstatus('Connection problem. Retrying...'); redial(); }
-    });
-  }
-  function dial() {
-    const c = peer.connect(PEER_PREFIX + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
-    conn = c;
-    c.on('open', () => { if (conn === c) onOpen(); });
-    c.on('data', d => textOf(d, onMsg));
-    c.on('close', () => { if (conn === c) { vstatus('Reconnecting...'); redial(); } });
-    c.on('error', () => { if (conn === c) redial(); });
-  }
-  function redial() {
-    if (dialTimer) return;
-    dialTimer = setTimeout(() => {
-      dialTimer = 0;
-      if (peer && !peer.destroyed && peer.open) dial();
-      else { if (peer) try { peer.destroy(); } catch (e) {} peer = null; connect(); }
-    }, Math.min(4000, 800 + retry++ * 600));
-  }
-
+  let asleep = false;
   function onOpen() {
-    retry = 0;
-    vstatus('');
+    asleep = link.quiet;
+    vstatus(asleep ? 'The game is not answering. Its screen may be asleep or in the background.' : '');
     vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen', v: BUILD }));
     if (wantSeat) vsend(JSON.stringify({ t: 'seat', name: viewerName(), back: seated ? 1 : 0 }));
   }
@@ -104,12 +64,13 @@ const View = (() => {
     const c0 = data.charCodeAt(0);
     if (c0 === 123) {               // '{'
       let m; try { m = JSON.parse(data); } catch (e) { return; }
+      if (asleep) { asleep = false; vstatus(''); }
       if (m.t === 'p') { pingMs = Math.round(performance.now() - m.ts); return; }
       if (m.t === 'w') return applyWorld(m);
       if (m.t === 'f') return applyFrame(m);
       if (m.t === 'welcome') { if (m.v !== BUILD) { outdated(m.v || 0); return; } padUrl = m.pad || padUrl; room = m.room || room; showPair(); return; }
       if (m.t === 'nohost') { vstatus('The main screen is not open.'); return; }
-      if (m.t === 'end') { vstatus('The main screen closed the session.'); seated = false; const c = conn; conn = null; try { if (c) c.close(); } catch (e) {} return; }
+      if (m.t === 'end') { vstatus('The main screen closed the session.'); seated = false; if (mode === 'online') link.close(); return; }
       if (m.t === 'old') { outdated(m.v); return; }
       if (m.t === 'full') { vstatus('The game is full, so this screen is watching only.'); seated = false; return; }
       if (m.t === 'kick') { wantSeat = seated = false; vstatus('The main screen removed your tank. You can still watch from here.'); return; }
@@ -123,10 +84,7 @@ const View = (() => {
     if (stopped) return;
     stopped = true; wantSeat = false;
     leave();
-    const c = conn, w = ws;
-    conn = null; ws = null;
-    if (w) w.onclose = null;
-    setTimeout(() => { try { if (c) c.close(); if (w) w.close(); } catch (e) {} }, 300);      // once the goodbye is out
+    link.close();
     $('#seatBtn').hidden = $('#vPair').hidden = true;
     vstatus(v > BUILD ? 'This page is out of date. Reload it to join.' : 'The main screen is running an older version. Reload it there, then join again.');
   }
@@ -291,9 +249,11 @@ const View = (() => {
     blended.c[1] = lerp((a.c || b.c)[1], b.c[1], f);
     blended.c[2] = lerp((a.c || b.c)[2], b.c[2], f);
     blended.d = b.d || null;
-    if (b.d && a.d && a.d.length === b.d.length) {
-      blended.d = b.d.map((db, i) => [db[0], lerp(a.d[i][1], db[1], f), db[2], db[3], db[4]]);
-    }
+    // Height is the only thing about a crate that changes. (Is it still the same one?)
+    if (b.d && a.d) blended.d = b.d.map((db, i) => {
+      const da = a.d[i], same = da && da[0] === db[0] && da[2] === db[2];
+      return [db[0], same ? lerp(da[1], db[1], f) : db[1], db[2], db[3], db[4], db[5] || 0];
+    });
     blended.ph = out.ph; blended.z = out.z;
     return blended;
   }
@@ -359,7 +319,8 @@ const View = (() => {
       c.chute.visible = !d[3];
       c.halo.visible = !!d[3];
       c.beam.visible = !!d[3];
-      if (d[3]) c.halo.material.opacity = 0.3 + Math.abs(Math.sin(performance.now() / 333)) * 0.35;
+      setCrateAlpha(c, crateAlpha(d[5]));
+      if (d[3]) c.halo.material.opacity = (0.3 + Math.abs(Math.sin(performance.now() / 333)) * 0.35) * c.alpha;
     });
     if (ROLE !== 'view') return;
     streamCam.x = s.c[0]; streamCam.z = s.c[1]; streamCam.d = s.c[2];

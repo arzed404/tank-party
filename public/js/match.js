@@ -193,11 +193,12 @@ function updateObjectives(dt) {
 // ---------------- Supply drops ----------------
 // Every few seconds a pair of crates parachutes into the arena. Drive over one
 // and you get what is painted on it, plus a little patch-up. It gives everyone a
-// reason to leave cover and meet in the open.
+// reason to leave cover and meet in the open. One that is left lying there goes
+// up again and comes down in another place.
 let crates = [], dropT = 0;
 
 function resetDrops() {
-  for (const c of crates) { scene.remove(c.grp); c.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  for (const c of crates.slice()) removeCrate(c);
   clearPopups();
   crates = []; dropT = DROP.first;
 }
@@ -205,8 +206,9 @@ transientClears.push(() => resetDrops());
 
 // Any of the places nav.js found clear, away from the bases, the objectives and
 // the crates already out. A good share of them come down on the raised decks.
-function dropSpot() {
+function dropSpot(from) {
   const keep = crates.map(c => [c.x, c.z, 10]);
+  if (from) keep.push([from.x, from.z, ARENA * 0.6]);          // a crate that moves on really goes somewhere else
   if (match.teams) for (const b of teamLayout().bases) keep.push([b.x, b.z, 14]);
   for (const z of zones) keep.push([z.x, z.z, 3]);
   for (const f of flagState) keep.push([f.home.x, f.home.z, 5]);
@@ -222,15 +224,33 @@ function spawnDrops() {
   for (let i = 0; i < DROP.count && crates.length < DROP.max; i++) {
     const at = dropSpot(); if (!at) break;
     const def = PICKUPS[(first + i * step) % PICKUPS.length];      // never two of the same thing at once
-    const { grp, box, chute, halo, beam, icon } = makeCrate(def.key);
-    grp.position.set(at.x, at.y + DROP.high, at.z);
-    scene.add(grp);
-    crates.push({ x: at.x, z: at.z, y: at.y, h: at.y + DROP.high, landed: false, kind: def.key, grp, chute, halo, box, beam, icon });
+    dropCrate(at, def.key);
     sent.push(def);
   }
-  if (!sent.length) return;
-  dropNews(sent);
-  netEvent({ e: 'd', k: sent.map(d => PICKUP_KEYS.indexOf(d.key)) });
+  if (sent.length) announceDrop(sent);
+}
+function dropCrate(at, kind) {
+  const c = makeCrate(kind);
+  c.grp.position.set(at.x, at.y + DROP.high, at.z);
+  scene.add(c.grp);
+  crates.push(Object.assign(c, { x: at.x, z: at.z, y: at.y, h: at.y + DROP.high, landed: false, left: DROP.life }));
+}
+function removeCrate(c) {
+  crates.splice(crates.indexOf(c), 1);
+  scene.remove(c.grp); c.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+}
+// Nobody came for it: gone from here, and on its way down somewhere else.
+function moveCrate(c) {
+  const at = dropSpot(c) || dropSpot();
+  emit(c.x, c.y + 0.9, c.z, { count: 10, color: [0xffffff, 0xc9cdc8], size: 0.28, grow: 1.8, life: 0.5, speed: 2.5, up: 2.5, opacity: 0.6 });
+  removeCrate(c);
+  if (!at) return;
+  dropCrate(at, c.kind);
+  announceDrop([PICKUPS.find(q => q.key === c.kind) || PICKUPS[0]]);
+}
+function announceDrop(defs) {
+  dropNews(defs);
+  netEvent({ e: 'd', k: defs.map(d => PICKUP_KEYS.indexOf(d.key)) });
 }
 function dropNews(defs) {
   feedText(`${defs.map(d => d.name).join(' + ')} inbound`, defs[0].css);
@@ -264,8 +284,7 @@ function applyPickup(p, kind) {
 function grabDrop(c, p) {
   const def = applyPickup(p, c.kind);
   p.hp = Math.min(1, p.hp + DROP.heal);
-  crates.splice(crates.indexOf(c), 1);
-  scene.remove(c.grp); c.grp.traverse(o => { if (o.geometry) o.geometry.dispose(); });
+  removeCrate(c);
   emit(c.x, c.y + 0.8, c.z, { count: 22, color: [def.tint, 0xffffff, 0x9fe8a0], size: 0.3, grow: 2.2, life: 0.6, speed: 7, up: 3 });
   flash(c.x, c.y + 1.2, c.z, 2.2);
   sfxTone(0.3, 520, 1040, 0.16, 'triangle');
@@ -295,7 +314,10 @@ function updateDrops(dt) {
         sfxTone(0.2, 180, 90, 0.14, 'square');
       }
     } else {
-      c.halo.material.opacity = 0.3 + Math.abs(Math.sin(clock * 3)) * 0.35;
+      if (phase === 'play') c.left -= dt;
+      if (c.left <= 0) { moveCrate(c); continue; }
+      setCrateAlpha(c, crateAlpha(c.left));
+      c.halo.material.opacity = (0.3 + Math.abs(Math.sin(clock * 3)) * 0.35) * c.alpha;
       c.box.position.y = 0.65 + Math.sin(clock * 2.2) * 0.07;
       c.icon.position.y = 2.3 + Math.sin(clock * 3) * 0.18;
       c.grp.rotation.y += dt * 0.35;

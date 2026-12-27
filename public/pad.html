@@ -469,11 +469,12 @@ input:focus{outline:none;border-color:var(--fg)}
 
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/core.js"></script>
+<script src="js/link.js"></script>
 <script>
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 3;
+const PAGE_BUILD = 4;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -482,7 +483,7 @@ let myId = store.get('tp_id');
 if (!myId) { myId = Math.random().toString(36).slice(2, 12); store.set('tp_id', myId); }
 $('#name').value = store.get('tp_name') || '';
 
-let ws = null, wantOpen = false, retry = 0, myName = '';
+let myName = '';
 // Was there ever a live session on this link, and how long has it been down?
 // A phone that joined before the big screen opened is in a different position
 // from one whose game vanished mid-round.
@@ -503,128 +504,47 @@ const live = { tr:0, hull:0, charge:0, ready:1, locked:0, aligned:0, cool:0, til
 
 // ---------- Networking ----------
 const params = new URLSearchParams(location.search);
-let mode = null;
-let room = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+let mode = null, room = cleanCode(params.get('room'));
 const viaScreen = (params.get('via') || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
-const modeReady = (async () => {
-  try {
-    const r = await fetch('/info', { cache: 'no-store' });
-    if (r.ok && (r.headers.get('content-type') || '').includes('json')) { mode = 'local'; return; }
-  } catch (e) {}
-  mode = 'peer';
-  if (!room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
-})();
-
-let lastErr = '';
-function noteErr(e){ lastErr = String(e).slice(0, 140); }
+const modeReady = findMode().then(found => {
+  mode = found.mode;
+  if (mode === 'online' && !room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
+});
+const link = makeLink({
+  id: myId, role: 'pad', onText: onMessage, say: t => setStatus(t, false),
+  onOpen(){ setStatus(link.quiet ? 'The game is not answering. Its screen may be asleep or in the background.' : 'Connected. Waiting for the screen...'); hello(); },
+  onDown(){ linkLost(); if (!giveUpIfLost()) setStatus('Reconnecting...', false); },
+});
 
 // Everything we know about why this phone is not talking to the big screen,
 // in one block that can be read out or screenshotted. Guessing at this from
 // the other end of a phone call does not work.
-async function showDiag(){
-  const el = $('#diag');
+async function showDiag(el){
   el.hidden = false;
   el.textContent = 'Checking the network...';
   const ice = await iceProbe(7000);
   el.textContent = [
-    'page     ' + location.host + location.pathname,
+    'page     ' + location.host + location.pathname + '   version ' + PAGE_BUILD,
     'mode     ' + (mode || 'deciding') + (room ? '   room ' + room : ''),
-    'library  ' + (window.Peer ? 'loaded' : 'MISSING'),
-    'webrtc   ' + (window.RTCPeerConnection ? 'yes' : 'NO'),
-    'ice cfg  #' + rtcPickName(),
+    ...link.info(),
+    'library  ' + (window.Peer ? 'loaded' : 'MISSING') + '   webrtc ' + (window.RTCPeerConnection ? 'yes' : 'NO') + '   ice cfg #' + rtcPickName(),
     'ice test ' + ice,
-    'peer     ' + (peer ? (peer.open ? 'open ' + peer.id : peer.destroyed ? 'destroyed' : 'connecting') : 'none'),
-    'link     ' + (mode === 'local'
-      ? (ws ? 'socket state ' + ws.readyState : 'no socket')
-      : (conn ? (conn.open ? 'open' : 'not open') : 'no connection')),
-    'session  ' + (everOpen ? 'was live' : 'never started'),
-    'last     ' + (lastErr || window.__fault || 'nothing reported'),
+    'session  ' + (everOpen ? 'was live' : 'never started') + (window.__fault ? '   fault ' + window.__fault : ''),
     'browser  ' + navigator.userAgent.slice(0, 100),
   ].join('\n');
 }
 
-function onLinkOpen(){ retry = 0; lostAt = 0; setStatus('Connected. Waiting for the screen...'); hello(); }
 function hello(){ if (!barred) raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined })); }
-function connect(){ wantOpen = true; if (mode === 'local') connectWs(); else connectPeer(); }
-
-function connectWs(){
-  if (ws && (ws.readyState === 0 || ws.readyState === 1)) return;
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  ws = new WebSocket(`${proto}://${location.host}/ws?role=pad&id=${myId}`);
-  ws.onopen = onLinkOpen;
-  ws.onmessage = e => onMessage(e.data);
-  ws.onclose = () => {
-    if (!wantOpen) return;
-    linkLost();
-    if (giveUpIfLost()) return;
-    setStatus('Reconnecting...', false);
-    setTimeout(connectWs, Math.min(2000, 300 + retry++ * 300));
-  };
-  ws.onerror = () => {};
-}
-
-let peer = null, conn = null, dialTimer = 0, openTimer = 0, signalTimer = 0;
-function connectPeer(){
-  if (!window.Peer) { setStatus('Could not load the connection library. Check your internet and reload.', false); return; }
-  if (!window.RTCPeerConnection) {
-    setStatus('This browser cannot make the connection. Open the link in Safari or Chrome rather than inside another app.', false);
-    return;
-  }
-  if (peer && !peer.destroyed) { if (peer.open) dial(); return; }
-  setStatus(`Joining room ${room}...`, false);
-  peer = new Peer({ debug: 1, config: rtcConfig() });
-  // PeerJS has no event for "the handshake simply never happened", so without a
-  // deadline the phone sits on "Joining..." for ever with nothing to go on.
-  clearTimeout(signalTimer);
-  signalTimer = setTimeout(() => {
-    if (!peer || peer.open) return;
-    noteErr('no answer from the matchmaking server in 9s');
-    setStatus('Cannot reach the matchmaking server. Trying again...', false);
-    try { peer.destroy(); } catch (e) {}
-    peer = null;
-    setTimeout(() => { if (wantOpen) connectPeer(); }, Math.min(5000, 600 + retry++ * 700));
-  }, 9000);
-  peer.on('open', () => { clearTimeout(signalTimer); dial(); });
-  peer.on('disconnected', () => setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500));
-  peer.on('error', err => {
-    const t = err && err.type;
-    noteErr((t || 'error') + ': ' + ((err && err.message) || ''));
-    if (t === 'peer-unavailable') { setStatus(`Room ${room} isn't open. Check the code on the big screen.`, false); redial(); }
-    else if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(t)) { setStatus('Connection problem. Retrying...', false); redial(); }
-    else if (t === 'browser-incompatible') setStatus("This browser can't do the connection. Open the link in Safari or Chrome.", false);
-    // Anything else used to fail in total silence. Say what it was.
-    else { setStatus(`Connection error: ${t || (err && err.message) || 'unknown'}. Retrying...`, false); redial(); }
-  });
-}
-function dial(){
-  const c = peer.connect('tankparty-v2-' + room, { metadata: { id: myId }, serialization: 'raw', reliable: true });
-  conn = c;
-  clearTimeout(openTimer);
-  openTimer = setTimeout(() => { if (conn === c && !c.open) { noteErr('dial did not open in 12s: ' + whyStuck(c)); setStatus(whyStuck(c), false); try { c.close(); } catch (e) {} redial(); } }, 12000);
-  c.on('open', () => { if (conn !== c) return; clearTimeout(openTimer); onLinkOpen(); });
-  c.on('data', d => textOf(d, onMessage));
-  c.on('close', () => { if (conn === c && wantOpen) { linkLost(); if (giveUpIfLost()) return; setStatus('Reconnecting...', false); redial(); } });
-  c.on('error', () => { if (conn === c) redial(); });
-}
-// Reaching the lobby and reaching the other phone fail in completely different
-// ways and need completely different answers, so say which one went wrong.
-function whyStuck(c){
-  const pc = c && c.peerConnection;
-  const ice = pc ? pc.iceConnectionState : '';
-  if (!pc) return `Room ${room} did not answer. Check the code on the big screen.`;
-  if (ice === 'failed' || ice === 'disconnected' || ice === 'checking' || ice === 'new')
-    return 'Found the screen, but this network will not let the phone reach it. Try Wi-Fi instead of mobile data.';
-  return `Still connecting (${ice || 'no route'}). Check the room code and your connection.`;
-}
-
-function redial(){
-  if (dialTimer) return;
-  dialTimer = setTimeout(() => { dialTimer = 0; if (giveUpIfLost()) return; if (peer && !peer.destroyed && peer.open) dial(); else { if (peer) try { peer.destroy(); } catch (e) {} peer = null; connectPeer(); } }, Math.min(4000, 800 + retry++ * 600));
-}
-function raw(s){
-  if (mode === 'local') { if (ws && ws.readyState === 1) ws.send(s); }
-  else if (conn && conn.open) { try { conn.send(s); } catch (e) {} }
-}
+let askedAt = 0;
+const connect = () => { askedAt = performance.now(); link.start(mode, room); };
+// Been at it for a while and still not in: say so, and offer a way back.
+setInterval(() => {
+  if (!link.wanted || everOpen || !inRoom() || performance.now() - askedAt < 12000) return;
+  const ov = panel('stuck', `<div class="prep"><header><h2>Still trying to get in</h2></header><div class="wait"></div>
+    <button type="button" class="btn" data-act="leave">Go back</button><button type="button" class="btn ghost" data-act="diag">Connection details</button><pre class="diag" hidden></pre></div>`);
+  ov.querySelector('.wait').textContent = $('#status').textContent;
+}, 1000);
+const raw = s => link.send(s);
 
 function pushInput(force){
   const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f},${input.lock}`;
@@ -638,18 +558,16 @@ setInterval(() => raw(`p,${performance.now().toFixed(1)}`), 1000);
 
 // Closing the tab gives up the slot straight away, so nobody is left as a ghost.
 function sayGoodbye(){
-  if (!wantOpen) return;
-  wantOpen = false;
-  clearTimeout(signalTimer);
+  if (!link.wanted) return;
   raw(JSON.stringify({ t:'bye' }));
-  try { if (ws) ws.close(); } catch(e){}
-  try { if (conn) conn.close(); } catch(e){}
+  link.close();
 }
 // iOS fires pagehide when the screen locks or you switch apps, with the page
 // kept alive to come back to. Only a real unload gives up the seat.
 addEventListener('pagehide', e => { if (!e.persisted) sayGoodbye(); });
 addEventListener('beforeunload', sayGoodbye);
-addEventListener('pageshow', e => { if (e.persisted && inRoom()) { wantOpen = true; retry = 0; connect(); } });
+addEventListener('pageshow', e => { if (e.persisted && inRoom()) wakeLink(); });
+function wakeLink(){ if (link.wanted) link.wake(); else connect(); }
 const inRoom = () => !!myName && !$('#pad').hidden;
 
 // This page and the big screen are different versions of the game: usually a tab
@@ -670,7 +588,6 @@ function outOfDate(theirs){
   a.textContent = mine ? 'Open the new version' : 'Join again';
   a.href = '/pad?' + q;
   sayGoodbye();
-  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
   Sight.close(); StrikeMap.close();
   $('#pad').hidden = true; $('#join').hidden = true; box.hidden = false;
 }
@@ -694,15 +611,15 @@ function onMessage(data){
     const el = $('#ping'); el.textContent = rtt + ' ms'; el.classList.toggle('bad', rtt > 80);
   } else if (m.t === 'end') {
     // The big screen closed its tab. There is nothing to reconnect to.
-    leaveRoom(mode === 'peer'
+    leaveRoom(mode === 'online'
       ? 'The game screen closed. Enter the code of the next room.'
       : 'The game screen closed. Tap Join game when it is back.');
   } else if (m.t === 'kick') {
     // Taken off the list on the big screen. Back to the start, name and all: the
     // room code gets them in again, but this phone does not go knocking by itself.
-    if (!wantOpen) return;
+    if (!link.wanted) return;
     buzz([60, 40, 60]);
-    leaveRoom(mode === 'peer' ? 'The big screen removed you from the game. Enter a room code to join again.'
+    leaveRoom(mode === 'online' ? 'The big screen removed you from the game. Enter a room code to join again.'
       : 'The big screen removed you from the game. Tap Join game to come back.');
   } else if (m.t === 'nohost') {
     if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
@@ -813,11 +730,9 @@ function leaveRoom(why){
   input.x = input.y = input.ax = input.ay = input.f = input.lock = 0;
   lobbing = null;
   $('#toast').hidden = true;
-  if (peer) { try { peer.destroy(); } catch(e){} peer = null; }
-  conn = null; ws = null;
   $('#pad').hidden = true; $('#join').hidden = false;
   panel('');
-  if (mode === 'peer') {
+  if (mode === 'online') {
     room = '';
     try { history.replaceState(null, '', location.pathname); } catch(e){}
     $('#room').hidden = false; $('#room').required = true; $('#room').value = '';
@@ -916,7 +831,8 @@ $('#overlay').addEventListener('click', e => {
   if (state.phase === 'play' && performance.now() - panelAt < 350) return;
   const d = b.dataset;
   if (d.act === 'practice') { lobbyHidden = true; render(); return; }
-  if (d.act === 'leave') { buzz(20); leaveRoom(); return; }
+  if (d.act === 'leave') { buzz(20); leaveRoom(b.closest('.resbox') ? '' : 'Check the room code and try again.'); return; }
+  if (d.act === 'diag') { showDiag($('#overlay .diag')); return; }
   if (d.wp) {
     raw(JSON.stringify({ t:'weapon', w: d.wp }));
     state.wp = d.wp;
@@ -933,12 +849,12 @@ $('#overlay').addEventListener('click', e => {
 });
 
 // ---------- Join ----------
-$('#diagBtn').addEventListener('click', showDiag);
+$('#diagBtn').addEventListener('click', () => showDiag($('#diag')));
 $('#joinForm').addEventListener('submit', async e => {
   e.preventDefault();
   await modeReady;
-  if (mode === 'peer' && !room) {
-    room = $('#room').value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  if (mode === 'online' && !room) {
+    room = cleanCode($('#room').value);
     if (!room) { $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; return; }
   }
   myName = $('#name').value.trim().slice(0, 12) || 'Player';
@@ -955,10 +871,7 @@ function keepAwake(){ try { navigator.wakeLock && navigator.wakeLock.request('sc
 document.addEventListener('visibilitychange', () => {
   if (document.hidden || !inRoom()) return;
   keepAwake();
-  // A phone that was asleep comes back with a dead link and no event to say so.
-  if (!wantOpen) { wantOpen = true; retry = 0; connect(); return; }
-  const linked = mode === 'local' ? (ws && ws.readyState === 1) : (conn && conn.open);
-  if (!linked) { retry = 0; connect(); }
+  wakeLink();
 });
 function goFullscreen(){
   const el = document.documentElement;

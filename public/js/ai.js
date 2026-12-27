@@ -33,6 +33,7 @@ function aiGoal(p) {
   for (const c of crates) {
     if (!c.landed) continue;
     const d = Math.hypot(c.x - p.x, c.z - p.z);
+    if (c.left < d / 5) continue;                            // it would be gone by then
     if (d < nearD) { nearD = d; near = c; }
   }
   if (near && Math.random() < (p.hp < 0.6 ? 0.85 : 0.4)) return (ai.goal = { x: near.x, z: near.z, y: near.y, hot: false });

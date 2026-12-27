@@ -99,6 +99,7 @@ function updateCrateTags() {
     const def = PICKUPS.find(q => q.key === c.kind) || PICKUPS[0];
     if (tag.dataset.k !== c.kind) { tag.dataset.k = c.kind; tag.style.setProperty('--c', def.css); tag.textContent = def.name; }
     pin(tag, c.grp.position.x, c.grp.position.y + 3.5, c.grp.position.z);
+    tag.style.opacity = c.alpha === undefined || c.alpha === 1 ? '' : c.alpha;
   });
 }
 

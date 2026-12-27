@@ -3,13 +3,15 @@
 // input, guest screens receive a stream of the match and draw it themselves. A
 // phone looking down its sniper scope gets that same stream while it does.
 
-const PEER_PREFIX = 'tankparty-v2-';
-const net = { mode: null, send: () => {} };
+// net.send: to one of them. net.cast: the same words to several, which anyone who
+// is falling behind may miss - there is another picture of the match right after.
+const net = { mode: null, send: () => {}, cast: (ids, s) => { for (const id of ids) net.send(id, s); } };
 const clients = new Map();         // client id -> { kind, name }
-let roomCodeNow = '', padBase = '';
+let roomCodeNow = '', padBase = '', joinPath = '/pad';
 let worldVer = 0, pendingEvents = [];
 
 function rawTo(id, s) { if (ROLE === 'host') net.send(id, s); }
+function castTo(ids, s) { if (ROLE === 'host') net.cast(ids, s); }
 function sendTo(p, obj) { if (p && p.kind === 'pad' && p.connected) rawTo(p.id, JSON.stringify(obj)); }
 function markAllOffline() { for (const p of players) if (p.kind === 'pad') { p.connected = false; p.goneAt = performance.now(); } refreshLobby(); }
 // Closing the big screen ends the session for everyone. Without this the phones
@@ -20,7 +22,7 @@ function announceEnd() {
   const s = JSON.stringify({ t: 'end' });
   try {
     if (net.mode === 'local') net.send('*', s);
-    else for (const id of clients.keys()) rawTo(id, s);
+    else for (const id of links.keys()) rawTo(id, s);
   } catch (e) {}
 }
 addEventListener('pagehide', e => { if (!e.persisted) announceEnd(); });
@@ -33,12 +35,8 @@ function streamIds() { const a = []; for (const [id, c] of clients) if (c.kind =
 
 async function initNet() {
   if (location.protocol === 'file:') { serverMsg('Start the server first: run  node server.js  in this folder, then open http://localhost:8080'); return; }
-  let info = null;
-  try {
-    const r = await fetch('/info', { cache: 'no-store' });
-    if (r.ok && (r.headers.get('content-type') || '').includes('json')) info = await r.json();
-  } catch (e) {}
-  if (info && info.padUrl) startLocal(info); else startPeer();
+  const { info } = await findMode();
+  if (info && info.padUrl) startLocal(info); else startOnline();
 }
 
 function showJoin(url, code) {
@@ -53,17 +51,33 @@ function showJoin(url, code) {
     : 'Another screen on this Wi-Fi: open this address and tap "Join another room as a screen".';
 }
 
+// Something only this tab knows, so that nobody else can take over its room.
+function hostKey() {
+  let k = null;
+  try { k = sessionStorage.getItem('tp_key'); } catch (e) {}
+  if (!k) { k = Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 12); try { sessionStorage.setItem('tp_key', k); } catch (e) {} }
+  return k;
+}
+
 function startLocal(info) {
   net.mode = 'local';
   showJoin(info.padUrl, '');
   if (info.ip === 'localhost') $('#padUrl').insertAdjacentHTML('afterend', '<p class="note warn">No Wi-Fi network found. Connect this PC to Wi-Fi so phones can reach it.</p>');
   let ws = null;
   net.send = (id, s) => { if (ws && ws.readyState === 1) ws.send(id + '|' + s); };
+  net.cast = (ids, s) => { if (ws && ws.readyState === 1 && ids.length) ws.send(`~${ids.join(',')}|${s}`); };
   const connect = () => {
-    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=host`);
+    ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=host&key=${hostKey()}`);
     ws.onopen = () => { serverMsg(''); markAllOffline(); };
-    ws.onmessage = e => { const d = e.data, bar = d.indexOf('|'); if (bar > 0) onClientMsg(d.slice(0, bar), d.slice(bar + 1)); };
-    ws.onclose = () => { serverMsg('Lost connection to the server. Retrying...'); setTimeout(connect, 1000); };
+    ws.onmessage = e => {
+      const d = e.data, bar = d.indexOf('|');
+      if (d[0] === '{') { for (const id of JSON.parse(d).ids || []) onClientMsg(id, '{"t":"open"}'); return; }
+      if (bar > 0) onClientMsg(d.slice(0, bar), d.slice(bar + 1));
+    };
+    ws.onclose = e => {
+      if (e.code === 4001) { serverMsg('The game has been opened in another tab. Close this one, or reload it to take over.'); return; }
+      serverMsg('Lost connection to the server. Retrying...'); setTimeout(connect, 1000);
+    };
   };
   connect();
 }
@@ -79,35 +93,146 @@ function roomCode(fresh) {
   return c;
 }
 
-function startPeer() {
-  net.mode = 'peer';
-  if (!window.Peer) { serverMsg('Could not load the connection library. Check the internet connection and reload.'); return; }
+// Over the internet. Everyone is reached by a direct link where that works, and
+// through the relay on this website where it does not (see link.js for the other
+// end of both). The relay is only used while somebody may need it: it has a
+// monthly allowance, and a game nobody is stuck outside of has no use for it.
+const links = new Map();            // client id -> { direct, relay, use }
+function startOnline() {
+  net.mode = 'online';
+  const code = { now: roomCode(false) };
+  const live = l => (l && l.use === 'direct' && l.direct && l.direct.open ? 'direct' : l && l.relay ? 'relay' : l && l.direct && l.direct.open ? 'direct' : '');
+  const linkOf = id => { let l = links.get(id); if (!l) links.set(id, l = { direct: null, relay: null, use: '' }); return l; };
+  net.send = (id, s) => {
+    const l = links.get(id), way = live(l);
+    if (way === 'direct') { try { l.direct.send(s); } catch (e) {} } else if (way === 'relay' && l.relay.readyState === 1) l.relay.send(`${id}|${s}`);
+  };
+  // One upload for everybody on the relay, however many they are.
+  net.cast = (ids, s) => {
+    const by = new Map();
+    for (const id of ids) {
+      const l = links.get(id), way = live(l);
+      if (way === 'direct') { const dc = l.direct.dataChannel; if (!dc || dc.bufferedAmount < 48e3) { try { l.direct.send(s); } catch (e) {} } }
+      else if (way === 'relay') { if (!by.has(l.relay)) by.set(l.relay, []); by.get(l.relay).push(id); }
+    }
+    for (const [ws, list] of by) if (ws.readyState === 1 && ws.bufferedAmount < 96e3) ws.send(`~${list.join(',')}|${s}`);
+  };
+  // Somebody's line opened or closed. With two of them, the newer is the one in use.
+  const opened = (id, way, what) => { const l = linkOf(id); l[way] = what; l.use = way; onClientMsg(id, '{"t":"open"}'); };
+  const closed = (id, way, what) => {
+    const l = links.get(id);
+    if (!l || l[way] !== what) return;
+    l[way] = null;
+    if (live(l)) { l.use = live(l); return; }
+    links.delete(id);
+    onClientMsg(id, '{"t":"close"}');
+  };
+
+  // ---- the relay ----
+  // Which copies of the relay this screen is connected to. It is one, unless the
+  // website happens to be running two and somebody came in through the other.
+  const socks = new Map();
+  let dialing = null, fails = 0, notBefore = 0, needUntil = 0, usedAt = performance.now(), off = false, matchmaking = false;
+  const needRelay = secs => { needUntil = Math.max(needUntil, performance.now() + secs * 1000); checkRelay(); };
+  function relayWanted() {
+    const now = performance.now();
+    if (off) return false;
+    if (now < needUntil) return true;
+    for (const l of links.values()) if (l.relay) return true;
+    if (now - usedAt > 10 * 60e3) return false;               // a tab somebody forgot about
+    // Without the matchmaking server it is the only way in. And around the time
+    // people join, it is already there when their phone looks for it.
+    return !matchmaking || (!document.hidden && phase !== 'play');
+  }
+  function checkRelay() {
+    const want = relayWanted();
+    if (want && !socks.size && !dialing && performance.now() > notBefore) dialRelay();
+    if (!want && socks.size) for (const ws of [...socks.values()]) { drop(ws); try { ws.close(); } catch (e) {} }
+  }
+  function dialRelay() {
+    let ws;
+    try { ws = new WebSocket(relayUrl({ role: 'host', room: code.now, key: hostKey() })); } catch (e) { off = true; return; }
+    dialing = ws;
+    ws.onmessage = e => {
+      const d = e.data;
+      if (d[0] === '{') { greeted(ws, JSON.parse(d)); return; }
+      const bar = d.indexOf('|');
+      if (bar < 1) return;
+      const id = d.slice(0, bar), body = d.slice(bar + 1);
+      if (body === '{"t":"open"}') opened(id, 'relay', ws);
+      else if (body === '{"t":"close"}') { closed(id, 'relay', ws); needRelay(120); }
+      else { if (!links.has(id)) opened(id, 'relay', ws); onClientMsg(id, body); }
+    };
+    ws.onclose = () => {
+      if (dialing === ws) { dialing = null; fails++; notBefore = performance.now() + Math.min(30000, 700 * 2 ** fails); }
+      else if (ws.tag) needRelay(20);
+      drop(ws);
+    };
+  }
+  function greeted(ws, m) {
+    if (m.t === 'taken') { off = true; ws.onclose = null; dialing = null; return; }
+    if (m.t !== 'relay') return;
+    if (dialing === ws) dialing = null;
+    fails = 0;
+    const old = socks.get(m.i);
+    ws.tag = m.i; socks.set(m.i, ws);
+    // The same people as a moment ago, on a newer connection: nothing to announce.
+    const here = new Set(m.ids || []);
+    if (old) for (const [id, l] of [...links]) if (l.relay === old) { if (here.has(id)) { l.relay = ws; here.delete(id); } else closed(id, 'relay', old); }
+    if (old) { old.onclose = old.onmessage = null; clearTimeout(old.next); try { old.close(); } catch (e) {} }
+    for (const id of here) opened(id, 'relay', ws);
+    // The website ends every connection after a few minutes, so the next one is
+    // open before this one goes.
+    if (m.life) ws.next = setTimeout(() => { if (relayWanted()) dialRelay(); }, m.life * 1000 * 0.8);
+  }
+  function drop(ws) {
+    clearTimeout(ws.next);
+    if (socks.get(ws.tag) === ws) socks.delete(ws.tag);
+    for (const [id, l] of [...links]) if (l.relay === ws) closed(id, 'relay', ws);
+  }
+  // Somebody is waiting at a copy of the relay we are not connected to: dial
+  // until we land on that one.
+  function goTo(tag, tries = 0) {
+    if (off || tries > 5 || socks.has(tag)) return;
+    if (!dialing) dialRelay();
+    setTimeout(() => goTo(tag, tries + 1), 900);
+  }
+  setInterval(checkRelay, 1000);
+  for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { usedAt = performance.now(); });
+
+  // ---- direct links ----
+  if (!window.Peer) { showJoin(`${location.origin}${joinPath}?room=${code.now}`, code.now); checkRelay(); return; }
   $('#padUrl').textContent = 'Opening a room...';
-  const conns = new Map();
-  net.send = (id, s) => { const c = conns.get(id); if (c && c.open) { try { c.send(s); } catch (e) {} } };
-  let code = roomCode(false), peer = null, retryT = 0;
+  let peer = null, retryT = 0;
   const open = () => {
-    peer = new Peer(PEER_PREFIX + code, { debug: 1, config: rtcConfig() });
-    peer.on('open', () => { serverMsg(''); showJoin(`${location.origin}/pad?room=${code}`, code); });
+    peer = new Peer(PEER_PREFIX + code.now, { debug: 1, config: rtcConfig() });
+    peer.on('open', () => { matchmaking = true; serverMsg(''); showJoin(`${location.origin}${joinPath}?room=${code.now}`, code.now); });
     peer.on('connection', conn => {
-      const id = String((conn.metadata && conn.metadata.id) || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
+      const meta = conn.metadata || {}, id = String(meta.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
       if (!id) { conn.close(); return; }
+      usedAt = performance.now();
+      // They found us, but that is no promise that the link will open. If it has
+      // not in a moment, or this phone knows it will not, meet them at the relay.
+      if (meta.relay) { needRelay(60); if (typeof meta.relay === 'string') goTo(meta.relay); }
+      else setTimeout(() => { if (!conn.open) needRelay(60); }, 1300);
       conn.on('open', () => {
-        const old = conns.get(id);
+        const l = linkOf(id), old = l.direct;
+        opened(id, 'direct', conn);
         if (old && old !== conn) { try { old.close(); } catch (e) {} }
-        conns.set(id, conn);
-        onClientMsg(id, '{"t":"open"}');
       });
       conn.on('data', d => textOf(d, m => onClientMsg(id, m)));
-      const gone = () => { if (conns.get(id) === conn) { conns.delete(id); onClientMsg(id, '{"t":"close"}'); } };
+      const gone = () => closed(id, 'direct', conn);
       conn.on('close', gone);
       conn.on('error', gone);
     });
-    peer.on('disconnected', () => { setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
+    peer.on('disconnected', () => { matchmaking = false; setTimeout(() => { if (!peer.destroyed && peer.disconnected) peer.reconnect(); }, 1500); });
     peer.on('error', err => {
-      if (err.type === 'unavailable-id') { code = roomCode(true); peer.destroy(); open(); return; }
+      if (err.type === 'unavailable-id') { code.now = roomCode(true); peer.destroy(); open(); return; }
       if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
-        serverMsg('Cannot reach the lobby service. Check the internet connection. Retrying...');
+        matchmaking = false;
+        // The room still opens: whoever comes in through the relay gets in.
+        if (!roomCodeNow) showJoin(`${location.origin}${joinPath}?room=${code.now}`, code.now);
+        checkRelay();
         clearTimeout(retryT);
         retryT = setTimeout(() => { if (peer.destroyed) open(); else if (peer.disconnected) peer.reconnect(); }, 3000);
       }
@@ -216,8 +341,9 @@ function onClientMsg(id, body) {
     // Closing the tab says goodbye, so the seat goes almost at once. A socket
     // that just died could be a phone switching cell, so that waits a little
     // longer - but it still frees the seat, because a shut tab looks the same.
-    p.byeAt = m.t === 'bye' ? now : 0;
-    p.freeAt = now + (m.t === 'bye' ? 2500 : 6000);
+    // (The line closing after a goodbye is not news.)
+    if (m.t === 'bye') p.byeAt = p.byeAt || now;
+    p.freeAt = p.byeAt ? p.byeAt + 2500 : now + 6000;
     refreshLobby();
     checkAbandoned();
     netWorld();
@@ -417,8 +543,7 @@ function netFrame(dt) {
   };
   if (zones.length) f.z = zones.map(z => [z.owner, r2(z.cap), z.capTeam, z.contest ? 1 : 0]);
   if (flagState.length) f.g = flagState.map(fl => [r2(fl.x), r2(fl.y), r2(fl.z), fl.state, fl.carrier ? players.indexOf(fl.carrier) : -1]);
-  if (crates.length) f.d = crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind)]);
+  if (crates.length) f.d = crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind), ...(c.left < DROP.fade ? [r2(c.left)] : [])]);
   if (pendingEvents.length) { f.e = pendingEvents; pendingEvents = []; }
-  const str = JSON.stringify(f);
-  for (const id of ids) rawTo(id, str);
+  castTo(ids, JSON.stringify(f));
 }

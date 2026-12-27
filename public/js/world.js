@@ -373,6 +373,14 @@ function makeCrate(kind = 'shield') {
   beam.position.y = 4; beam.visible = false; grp.add(beam);
   return { grp, box, chute, halo, band, icon, beam, paint, kind };
 }
+// See-through, while it is about to move on.
+function setCrateAlpha(c, a) {
+  if (c.alpha === a) return;
+  c.alpha = a;
+  for (const m of [c.box.material, c.paint]) { m.transparent = a < 1; m.opacity = a; }
+  c.beam.material.opacity = 0.14 * a;
+  c.box.castShadow = a > 0.7;
+}
 // Repaint a pooled crate as something else.
 function setCrateKind(c, kind) {
   if (c.kind === kind) return;

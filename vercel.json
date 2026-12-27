@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "outputDirectory": "public",
-  "cleanUrls": true
+  "cleanUrls": true,
+  "fluid": true,
+  "regions": ["dxb1"],
+  "functions": {
+    "api/relay.js": { "maxDuration": 300 }
+  }
 }
