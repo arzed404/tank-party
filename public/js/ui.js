@@ -2,6 +2,23 @@
 // Everything on the big screen that is DOM rather than 3D: lobby, setup, HUD, results.
 
 function serverMsg(t) { $('#serverMsg').textContent = t; $('#serverMsg').hidden = !t; }
+// Which of the three is up: the lobby, the score line of a match, or the table after it.
+function showStage(what) {
+  $('#lobby').hidden = what !== 'lobby'; $('#results').hidden = what !== 'results'; $('#hud').hidden = what !== 'match';
+}
+// How to get in. No address yet: the room is still opening. (null: no network at all.)
+function paintJoin(url, code) {
+  if (url === null) { $('#padUrl').insertAdjacentHTML('afterend', '<p class="note warn">No Wi-Fi network found. Connect this PC to Wi-Fi so phones can reach it.</p>'); return; }
+  $('#padUrl').textContent = url || 'Opening a room...';
+  if (!url) return;
+  const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+  $('#qrBox').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
+  $('#roomCode').textContent = code || '';
+  $('#roomRow').hidden = !code;
+  $('#screenHint').textContent = code
+    ? 'Friends far away: open the same link on their TV or laptop and type this code to watch and play on their own screen.'
+    : 'Another screen on this Wi-Fi: open this address and tap "Join another room as a screen".';
+}
 
 let bannerTimer = 0, bannerNow = null;
 function banner(t, s, color, dur) {
@@ -137,11 +154,6 @@ function updateLabels() {
   }
 }
 
-function ranking() {
-  return players.slice().sort((a, b) =>
-    b.kills - a.kills || b.caps - a.caps || a.deaths - b.deaths || b.wins - a.wins || (b.hits / (b.shots || 1)) - (a.hits / (a.shots || 1)));
-}
-
 function showResults() {
   const ranked = ranking();
   const top = ranked[0];
@@ -260,7 +272,7 @@ function refreshLobby() {
   for (let i = 0; i < CFG.maxPlayers; i++) {
     const p = players[i];
     if (!p) { html += `<div class="slot empty">Open: scan to join</div>`; continue; }
-    const kind = p.kind === 'pad' ? (p.connected ? (p.screen ? 'Remote screen' : 'Phone') : 'Phone (offline)') : p.kind === 'cpu' ? 'CPU' : KB_SCHEMES[p.kbScheme].label;
+    const kind = p.kind === 'pad' ? (p.connected ? (p.hand ? 'Own phone' : p.screen ? 'Remote screen' : 'Phone') : 'Phone (offline)') : p.kind === 'cpu' ? 'CPU' : KB_SCHEMES[p.kbScheme].label;
     html += `<div class="slot"><span class="sw" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${kind}</span><button class="x" data-rm="${p.colorIdx}" type="button" aria-label="Remove ${esc(p.name)}">✕</button></div>`;
   }
   $('#slots').innerHTML = html;
@@ -322,7 +334,7 @@ function choose(what, value) {
 
 function renderSetup() {
   $('#setupPlayers').innerHTML = players.map(p => `<span class="chip"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}
-    <span class="kind">${p.kind === 'pad' ? (p.screen ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
+    <span class="kind">${p.kind === 'pad' ? (p.screen && !p.hand ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
     + (players.length < CFG.maxPlayers ? '<span class="chip add"><button type="button" data-addcpu="1">+ CPU tank</button></span>' : '');
 
   $('#modeCards').innerHTML = MODE_KEYS.map(k => {

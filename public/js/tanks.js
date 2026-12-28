@@ -2,37 +2,124 @@
 // Tanks: how they look, how they drive over the terrain, and everything their guns do.
 
 // ---------------- Visuals ----------------
+// A tank is five meshes: hull, turret and gun, the first two split into what is
+// painted in its owner's colour and what is bare metal. Everybody shares the
+// shapes, which are welded together once out of simple parts. A part's shade is
+// a colour for metal, and for paint how much lighter or darker than the rest.
+const tankGeo = (() => {
+  const _pm = new THREE.Matrix4(), _pe = new THREE.Euler();
+  function weld(parts) {
+    const pos = [], col = [], c = new THREE.Color();
+    for (const { g, at = [0, 0, 0], turn = [0, 0, 0], size = [1, 1, 1], shade = 1 } of parts) {
+      const flat = g.index ? g.toNonIndexed() : g.clone();
+      _pm.compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(_pe.set(...turn)), new THREE.Vector3(...size));
+      flat.applyMatrix4(_pm);
+      if (shade > 2) c.setHex(shade); else c.setRGB(shade, shade, shade);
+      for (const v of flat.attributes.position.array) pos.push(v);
+      for (let i = 0; i < flat.attributes.position.count; i++) col.push(c.r, c.g, c.b);
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    out.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    out.computeVertexNormals();
+    return out;
+  }
+  const box3 = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  const tube = (r0, r1, len, n = 8) => { const g = new THREE.CylinderGeometry(r1, r0, len, n); g.rotateX(Math.PI / 2); return g; };    // along z, r0 at the back
+  // A side view, as [z, y] points going round, given a width.
+  function slab(points, width) {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([z, y]) => new THREE.Vector2(-z, y))), { depth: width, bevelEnabled: false });
+    g.rotateY(Math.PI / 2); g.translate(-width / 2, 0, 0);
+    return g;
+  }
+  const both = f => [-1, 1].flatMap(f);
+  const TRACK = 0x25292d, LINK = 0x33383d, WHEEL = 0x41474d, HUB = 0x6b737a, STEEL = 0x3a4046, SOOT = 0x1b1e21, GLASS = 0x8fc7d8, LAMP = 0xffe6a6;
+  const run = [[-1.44, 0.34], [-1.3, 0.1], [-1.02, 0], [1.02, 0], [1.32, 0.12], [1.5, 0.38], [1.46, 0.6], [1.26, 0.74], [-1.24, 0.74], [-1.42, 0.6]];
+  const links = [];
+  for (let i = 0; i < 11; i++) links.push({ at: [0, 0.755, -1.2 + i * 0.24], size: [0.57, 0.05, 0.13] });
+  for (const [z, y, r] of [[1.46, 0.5, 1.35], [1.43, 0.25, -1.05], [1.19, 0.06, -0.42], [-1.45, 0.47, 1.6], [-1.38, 0.22, 1.05], [-1.17, 0.05, 0.4]]) links.push({ at: [0, y, z], turn: [r, 0, 0], size: [0.57, 0.05, 0.13] });
+  const tracks = both(s => [
+    { g: slab(run, 0.54), at: [s * 1.04, 0, 0], shade: TRACK },
+    ...links.map(l => ({ g: box3(1, 1, 1), ...l, at: [s * 1.04, l.at[1], l.at[2]], shade: LINK })),
+    ...[-0.98, -0.49, 0, 0.49, 0.98].flatMap(z => [
+      { g: new THREE.CylinderGeometry(0.235, 0.235, 0.08, 10), at: [s * 1.335, 0.27, z], turn: [0, 0, Math.PI / 2], shade: WHEEL },
+      { g: new THREE.CylinderGeometry(0.09, 0.09, 0.05, 6), at: [s * 1.39, 0.27, z], turn: [0, 0, Math.PI / 2], shade: HUB }]),
+  ]);
+  return {
+    hull: weld([
+      { g: slab([[-1.38, 0.42], [-1.46, 0.98], [-1.2, 1.09], [0.62, 1.09], [1.6, 0.74], [1.5, 0.44]], 1.5) },
+      { g: slab([[-1.5, 0.8], [-1.5, 0.87], [1.42, 0.87], [1.66, 0.68], [1.62, 0.62], [1.38, 0.8]], 2.62), shade: 0.82 },        // the plate over the tracks
+      ...both(s => [{ g: box3(0.4, 0.17, 0.95), at: [s * 1.03, 0.95, 0.32], shade: 0.95 }, { g: box3(0.4, 0.2, 0.6), at: [s * 1.03, 0.96, -0.72], shade: 0.9 }]),   // stowage
+      { g: box3(1.02, 0.05, 0.13), at: [0, 0.955, 1.05], turn: [0.345, 0, 0], shade: 1.35 },
+      { g: box3(0.98, 0.1, 0.34), at: [0, 0.8, -1.47], turn: [0.14, 0, 0], shade: 0.7 },
+    ]),
+    hullMetal: weld([
+      ...tracks,
+      { g: box3(1.5, 0.4, 2.7), at: [0, 0.42, 0], shade: SOOT },
+      ...[-1.12, -0.99, -0.86, -0.73].map(z => ({ g: box3(1.05, 0.045, 0.075), at: [0, 1.1, z], shade: SOOT })),                 // the engine's grille
+      ...both(s => [
+        { g: tube(0.095, 0.085, 0.36), at: [s * 0.52, 0.94, -1.58], shade: STEEL }, { g: tube(0.065, 0.06, 0.04), at: [s * 0.52, 0.94, -1.77], shade: SOOT },
+        { g: box3(0.2, 0.13, 0.1), at: [s * 0.62, 0.93, 1.27], turn: [0.35, 0, 0], shade: LAMP },
+        { g: box3(0.13, 0.09, 0.05), at: [s * 0.62, 0.68, -1.45], shade: 0xc8402f },
+      ]),
+    ]),
+    turret: weld([
+      { g: new THREE.CylinderGeometry(0.66, 0.84, 0.42, 8), at: [0, 1.36, 0], turn: [0, Math.PI / 8, 0], size: [1, 1, 1.12] },
+      { g: new THREE.CylinderGeometry(0.52, 0.66, 0.08, 8), at: [0, 1.61, 0], turn: [0, Math.PI / 8, 0], size: [1, 1, 1.12], shade: 1.18 },
+      { g: slab([[-1.24, 1.22], [-1.2, 1.5], [-0.5, 1.54], [-0.5, 1.18]], 0.98), shade: 0.86 },                                   // the bin behind
+      { g: box3(0.52, 0.34, 0.3), at: [0, 1.37, 0.76], shade: 0.78 },                                                              // the mantlet
+    ]),
+    turretMetal: weld([
+      { g: new THREE.CylinderGeometry(0.8, 0.8, 0.08, 12), at: [0, 1.13, 0], shade: SOOT },
+      { g: new THREE.CylinderGeometry(0.24, 0.26, 0.13, 8), at: [0.24, 1.7, -0.16], shade: STEEL },
+      { g: new THREE.CylinderGeometry(0.19, 0.19, 0.04, 8), at: [0.24, 1.785, -0.16], shade: WHEEL },
+      { g: box3(0.17, 0.12, 0.2), at: [-0.27, 1.69, 0.24], shade: STEEL }, { g: box3(0.13, 0.07, 0.03), at: [-0.27, 1.7, 0.35], shade: GLASS },
+      { g: new THREE.CylinderGeometry(0.014, 0.022, 1.25, 4), at: [-0.42, 2.12, -0.82], turn: [-0.1, 0, 0], shade: SOOT },
+      ...both(s => [0, 0.17].map(z => ({ g: new THREE.CylinderGeometry(0.055, 0.055, 0.2, 6), at: [s * 0.78, 1.46, 0.2 + z], turn: [0.7, 0, -s * 0.75], shade: STEEL }))),
+    ]),
+    // Four guns to tell apart from across the arena. They hang off the trunnion.
+    guns: {
+      cannon: weld([
+        { g: tube(0.17, 0.15, 0.5), at: [0, 0, 0.98], shade: STEEL }, { g: tube(0.125, 0.115, 1.2), at: [0, 0, 1.45], shade: STEEL },
+        { g: tube(0.175, 0.175, 0.34), at: [0, 0, 1.4], shade: WHEEL }, { g: tube(0.2, 0.2, 0.16), at: [0, 0, 1.82], shade: SOOT }, { g: tube(0.2, 0.2, 0.12), at: [0, 0, 2.03], shade: SOOT },
+      ]),
+      shotgun: weld([
+        ...both(s => [{ g: tube(0.17, 0.165, 1.05), at: [s * 0.19, 0, 1.25], shade: STEEL }, { g: tube(0.21, 0.21, 0.2), at: [s * 0.19, 0, 1.74], shade: SOOT }]),
+        { g: box3(0.78, 0.2, 0.2), at: [0, 0, 1.12], shade: WHEEL }, { g: box3(0.24, 0.16, 0.7), at: [0, 0.17, 1.1], shade: SOOT },
+      ]),
+      sniper: weld([
+        { g: tube(0.14, 0.12, 0.55), at: [0, 0, 1.0], shade: STEEL }, { g: tube(0.085, 0.07, 1.5), at: [0, 0, 1.8], shade: STEEL },
+        { g: box3(0.24, 0.13, 0.3), at: [0, 0, 2.44], shade: SOOT }, { g: box3(0.05, 0.18, 0.42), at: [0.17, 0.14, 0.98], shade: SOOT },
+        { g: tube(0.075, 0.075, 0.62), at: [0.17, 0.26, 1.0], shade: WHEEL }, { g: tube(0.085, 0.085, 0.03), at: [0.17, 0.26, 1.32], shade: GLASS },
+      ]),
+      artillery: weld([
+        { g: tube(0.26, 0.24, 0.7), at: [0, 0, 0.98], shade: STEEL }, { g: tube(0.19, 0.19, 0.95), at: [0, 0, 1.42], shade: STEEL },
+        { g: tube(0.3, 0.3, 0.14), at: [0, 0, 1.2], shade: WHEEL }, { g: tube(0.26, 0.29, 0.34), at: [0, 0, 1.84], shade: SOOT },
+        ...both(s => [{ g: tube(0.06, 0.06, 0.8), at: [s * 0.24, 0.13, 1.02], shade: WHEEL }]),
+      ]),
+    },
+  };
+})();
+const metalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.75, metalness: 0.15, flatShading: true });
 function buildTank(hex) {
   const g = new THREE.Group();
-  const body = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.55, metalness: 0.1, flatShading: true });
-  const dark = new THREE.MeshStandardMaterial({ color: 0x2a2e33, roughness: 0.85, flatShading: true });
-  let parent = g;
-  const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-  add(new THREE.BoxGeometry(0.62, 0.72, 2.9), dark, -1.02, 0.42, 0);
-  add(new THREE.BoxGeometry(0.62, 0.72, 2.9), dark, 1.02, 0.42, 0);
-  for (const sx of [-1.02, 1.02]) for (let i = -1; i <= 1; i++) {
-    const w = add(new THREE.CylinderGeometry(0.3, 0.3, 0.66, 8), dark, sx, 0.33, i * 0.95);
-    w.rotation.z = Math.PI / 2;
-  }
-  add(new THREE.BoxGeometry(1.7, 0.62, 2.55), body, 0, 0.78, -0.05);
-  const nose = add(new THREE.BoxGeometry(1.7, 0.36, 0.6), body, 0, 0.66, 1.4); nose.rotation.x = -0.5;
+  const paint = new THREE.MeshStandardMaterial({ color: hex, vertexColors: true, roughness: 0.55, metalness: 0.1, flatShading: true });
+  const add = (to, geo, mat) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; to.add(m); return m; };
+  add(g, tankGeo.hull, paint); add(g, tankGeo.hullMetal, metalMat);
   // The turret pivots on its own so it can aim independently of the hull.
-  const turret = new THREE.Group(); turret.position.set(0, 0, -0.15); g.add(turret); parent = turret;
-  add(new THREE.CylinderGeometry(0.62, 0.78, 0.52, 8), body, 0, 1.35, 0).rotation.y = Math.PI / 8;
-  add(new THREE.CylinderGeometry(0.22, 0.22, 0.14, 8), dark, 0.22, 1.66, -0.2);
+  const turret = new THREE.Group(); turret.position.set(0, 0, -0.15); g.add(turret);
+  add(turret, tankGeo.turret, paint); add(turret, tankGeo.turretMetal, metalMat);
   // The barrel hangs off its own trunnion so it can be held level while the hull
   // leans. A stabilised gun shoots flat, and the barrel has to look like it.
-  const gun = new THREE.Group(); gun.position.set(0, 1.38, 0); turret.add(gun); parent = gun;
-  const barrel = add(new THREE.CylinderGeometry(0.13, 0.15, 1.7, 8), dark, 0, 0, 1.1); barrel.rotation.x = Math.PI / 2 - 0.08;
-  const brake = add(new THREE.CylinderGeometry(0.19, 0.19, 0.3, 8), dark, 0, 0.07, 1.9); brake.rotation.x = Math.PI / 2 - 0.08;
-  parent = turret;
+  const gun = new THREE.Group(); gun.position.set(0, 1.38, 0); turret.add(gun);
+  const barrel = add(gun, tankGeo.guns.cannon, metalMat);
   // A flat chevron on the ground, locked to the turret: the clearest possible
   // read on which way this tank is pointing its gun.
   const chev = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.5, 3),
     new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.62, depthWrite: false }));
   chev.rotation.set(-Math.PI / 2, 0, 0); chev.position.set(0, 0.09, 2.5);
   turret.add(chev);
-  return { group: g, bodyMat: body, turret, gun, barrel, brake, chev };
+  return { group: g, bodyMat: paint, turret, gun, barrel, chev };
 }
 
 const UP3 = new THREE.Vector3(0, 1, 0);
@@ -65,6 +152,7 @@ const beamGeo = (() => {
   return g;
 })();
 const BEAM_SEGS = 26;    // enough joints to read as one line while it bends
+const BEAM_WIDE = PHONE ? 0.1 : 0.28;       // from right behind the gun, a hair is plenty
 const bubbleGeo = new THREE.SphereGeometry(2.2, 20, 14);
 const GUIDE_DOTS = 56;
 
@@ -79,8 +167,8 @@ function makePlayer(kind, id, name, opts) {
   const botName = () => { const used = new Set(players.map(q => q.name)); return BOT_NAMES.find(n => !used.has(n)) || 'Bot ' + (colorIdx + 1); };
   const p = {
     kind, id, name: name || (kind === 'cpu' ? botName() : COLORS[colorIdx % COLORS.length].name), colorIdx,
-    color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null,
-    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false, elev: 0, shot: null }, kbScheme: null,
+    color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null, hand: !!opts.hand,
+    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false, elev: 0, shot: null, yaw: null, reach: 0 }, kbScheme: null,
     weapon: kind === 'cpu' ? WEAPON_KEYS[(Math.random() * WEAPON_KEYS.length) | 0] : 'cannon',
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
@@ -104,9 +192,9 @@ function makePlayer(kind, id, name, opts) {
 // The 3D body, labels and aim guide. Guest screens build the same avatar for a
 // streamed player, which is why this is split out from makePlayer.
 function attachAvatar(p) {
-  const { group, bodyMat, turret, gun, chev } = buildTank(p.color);
+  const { group, bodyMat, turret, gun, barrel, chev } = buildTank(p.color);
   scene.add(group);
-  p.group = group; p.bodyMat = bodyMat; p.turret = turret; p.gun = gun; p.chev = chev;
+  p.group = group; p.bodyMat = bodyMat; p.turret = turret; p.gun = gun; p.barrel = barrel; p.chev = chev;
   // Both artillery rings draw over the terrain: you aim by them, so a ramp or a
   // ledge must never swallow half of one.
   p.aimRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false }));
@@ -186,6 +274,7 @@ function resetTank(p) {
   p.shieldT = 0; p.shieldHold = false; p.next = null; p.elev = 0; p.vfall = 0;
   p.boostT = 0; p.strike = false; p.scope = null; p.dragAim = false; p.queuedShot = null; p.input.shot = null;
   p.hold = false; p.fresh = false;
+  p.input.yaw = null; p.born = (p.born || 0) + 1;           // whoever is looking out of it starts by facing forward
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
   p.group.visible = true; p.y = groundHeight(p.x, p.z);
   p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
@@ -363,20 +452,24 @@ function fire(p) {
   p.charge = 0; p.charging = false;
   p.cool = w.reload;
   p.shots++;
-  const fx = Math.sin(ang), fz = Math.cos(ang), kick = w.key === 'sniper' ? 3.2 : w.key === 'shotgun' ? 2.8 : 2.2;
-  p.vx -= fx * kick; p.vz -= fz * kick;
+  const fx = Math.sin(ang), fz = Math.cos(ang);
+  recoil(p, w, fx, fz);
   stopTone(p);
   const mx = p.x + fx * CFG.muzzleFwd, my = p.y + CFG.muzzleY, mz = p.z + fz * CFG.muzzleFwd;
-  emit(mx, my, mz, { count: n > 1 ? 10 : 6, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [fx, 0.3, fz], spread: 0.6 });
-  emit(mx, my, mz, { count: 4, color: [0xd9dde0], size: 0.4, grow: 2.2, life: 0.7, speed: 1.6, up: 1, opacity: 0.5 });
-  sfxFire(w.key);
-  netEvent({ e: 'f', x: +mx.toFixed(2), y: +my.toFixed(2), z: +mz.toFixed(2), d: [+fx.toFixed(2), +fz.toFixed(2)], w: w.key, n });
+  muzzleFx(mx, my, mz, fx, fz, w.key, n);
+  netEvent({ e: 'f', x: +mx.toFixed(2), y: +my.toFixed(2), z: +mz.toFixed(2), d: [+fx.toFixed(2), +fz.toFixed(2)], w: w.key, n, i: players.indexOf(p) });
 }
 
 // One tank caught by something of `owner`'s. It is shoved away from (x, z), and
 // then a shield takes the hit or its health does. Says how an enemy came out of
 // it: 'hit', 'down', or nothing if there was no harm done.
 function hurt(t, owner, team, dmg, push, ms) {
+  soundAt(t.x, t.z);
+  const got = harm(t, owner, team, dmg, push, ms);
+  soundAt();
+  return got;
+}
+function harm(t, owner, team, dmg, push, ms) {
   const friendly = match.teams && t.team === team && t !== owner;
   const shielded = t.shieldT > 0 || t.shieldHold;
   const dx = t.x - push.x, dz = t.z - push.z, by = push.by * (shielded ? 0.35 : 1) / (Math.hypot(dx, dz) || 1);
@@ -390,7 +483,7 @@ function hurt(t, owner, team, dmg, push, ms) {
     if (breaks) {
       t.shieldHold = false;
       t.shieldT = Math.max(t.shieldT, SHIELD_BREAK);
-      sendTo(t, { t: 'buzz', ms: 150 });
+      sendTo(t, { t: 'buzz', ms: 150, by: push.seen && t !== owner ? [r1(owner.x), r1(owner.z)] : 0, sh: 1 });
       sfxTone(0.3, 700, 180, 0.16, 'sawtooth');
     }
     emit(t.x, t.y + 1.4, t.z, { count: breaks ? 22 : 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: breaks ? 0.5 : 0.35, speed: breaks ? 9 : 6, up: 2 });
@@ -399,15 +492,21 @@ function hurt(t, owner, team, dmg, push, ms) {
   }
   if (phase !== 'play' || friendly) return '';      // lobby practice and teammates: knockback only
   t.hp -= dmg;
-  sendTo(t, { t: 'buzz', ms: Math.round(ms) });
+  // Where it came from, for somebody who only sees what is in front of them.
+  sendTo(t, { t: 'buzz', ms: Math.round(ms), by: push.seen && t !== owner ? [r1(owner.x), r1(owner.z)] : 0 });
   const down = t.hp <= 0;
   if (down) killTank(t, owner);
   return t === owner ? '' : down ? 'down' : 'hit';
 }
 
+// Say so to whoever fired, if they have the target in front of them rather than
+// on a big screen across the room: down a scope, or playing on their own phone.
+function tellHits(p, struck) {
+  if (p && (p.scope || p.hand || p.kind === 'touch')) sendTo(p, { t: 'hit', k: struck.some(r => r[2]) ? 1 : 0, r: struck });
+}
+
 function explode(s, x, y, z, spare) {
-  const owner = s.owner;
-  let hitEnemy = false, downed = false;
+  const owner = s.owner, struck = [];
   // Shotgun pellets bleed off with distance, so range still matters.
   let fall = 1;
   if (s.w.falloff) { const [a, b, min] = s.w.falloff; fall = lerp(1, min, c01((s.travel - a) / (b - a))); }
@@ -429,13 +528,12 @@ function explode(s, x, y, z, spare) {
     // than the shell itself gets a share of that, down to a fifth at the rim.
     const direct = d <= CFG.tankR + 0.6;
     const dmg = clamp(s.dmg * (direct ? 1 : 0.2 + 0.8 * f), 0, 1) * fall;
-    const got = hurt(t, owner, s.team, dmg, { x, z, by: s.knock * f }, 40 + 120 * f);
-    if (got) hitEnemy = true;
-    if (got === 'down') downed = true;
+    const got = hurt(t, owner, s.team, dmg, { x, z, by: s.knock * f, seen: true }, 40 + 120 * f);
+    if (got) struck.push([players.indexOf(t), Math.round(dmg * 100), got === 'down' ? 1 : 0]);
   }
-  if (hitEnemy) {
+  if (struck.length) {
     if (s.volley && !s.volley.hit) { s.volley.hit = true; owner.hits++; }
-    if (owner.scope) sendTo(owner, { t: 'hit', k: downed ? 1 : 0 });
+    tellHits(owner, struck);
   }
   blastFx(x, y, z, s.big ? 1.6 : (s.w.splash / 4 + 0.45), s.big);
   netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +(s.big ? 1.6 : (s.w.splash / 4 + 0.45)).toFixed(2), b: s.big ? 1 : 0 });
@@ -503,7 +601,7 @@ function useAbility(p, k) {
   if (p.hp >= 0.999) { sendTo(p, { t: 'buzz', ms: 15 }); return false; }
   p.hp = Math.min(1, p.hp + HEAL_AMOUNT);
   emit(p.x, p.y + 0.6, p.z, { count: 18, color: [0x6dff9a, 0xc8ffd6, 0x3ddc84], size: 0.22, grow: 1.4, life: 0.9, speed: 2.5, up: 4 });
-  sfxTone(0.12, 520, 780, 0.18, 'triangle'); setTimeout(() => sfxTone(0.18, 780, 1170, 0.16, 'triangle'), 110);
+  soundAt(p.x, p.z); sfxTone(0.12, 520, 780, 0.18, 'triangle'); sfxTone(0.18, 780, 1170, 0.16, 'triangle', 0.11); soundAt();
   p.cd[k] = AB[k].total;
   sendTo(p, { t: 'buzz', ms: 35 });
   syncPads(true);
@@ -605,10 +703,12 @@ function acquireLock(p) {
 }
 
 // ---------------- Simulation ----------------
+// The trigger pulled with nothing in the breech.
+function clunk(p) { soundAt(p.x, p.z); sfxTone(0.08, 300, 180, 0.08, 'square'); soundAt(); }
 function updateTank(p, dt, ctl, enabled) {
   const w = weaponOf(p);
   if (p.cool > 0) { p.cool -= dt; if (p.cool <= 0) { p.cool = 0; if (p.alive) sendTo(p, { t: 'buzz', ms: 12 }); } }
-  let move = 0, turn = 0;
+  let move = 0;
   if (enabled && p.alive) {
     for (const k in AB) if (p.cd[k] > 0) { p.cd[k] = Math.max(0, p.cd[k] - dt); if (p.cd[k] === 0) syncPads(true); }
     if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
@@ -630,13 +730,8 @@ function updateTank(p, dt, ctl, enabled) {
       if (want != null) p.elev = clamp(want, -CFG.elevMax, CFG.elevMax);
     }
 
-    move = ctl.move; turn = ctl.turn;
-    const h0 = p.h;
-    p.h = wrap(p.h + turn * CFG.turnRate * dt);
-    // The turret holds its own heading. Turning the hull swings the body around
-    // underneath the gun instead of dragging the gun along with it, so driving
-    // never costs you the angle you had lined up.
-    p.tr = wrap(p.tr - wrap(p.h - h0));
+    move = ctl.move;
+    swing(p, ctl.turn, dt);
 
     // No magnetism on artillery either: a lobbed shot is placed exactly.
     let want = p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat ? assistAngle(p, ctl.aim) : ctl.aim;
@@ -671,12 +766,28 @@ function updateTank(p, dt, ctl, enabled) {
         if (p.tone) p.tone.o.frequency.value = 180 + p.charge * 420;
       } else if (p.charging) {
         p.charging = false; stopTone(p);
-        if (p.cool <= 0) fire(p); else { p.charge = 0; sfxTone(0.08, 300, 180, 0.08, 'square'); }
+        if (p.cool <= 0) fire(p); else { p.charge = 0; clunk(p); }
       }
     } else if (ctl.fire && p.cool <= 0) fire(p);
   } else if (p.charging) { p.charging = false; p.charge = 0; p.dragAim = false; stopTone(p); }
 
-  // ---- driving over the height field ----
+  roll(p, move, dt);
+  if (p.alive && p.boostT > 0) boostTrail(p, dt);
+  fumes(p, dt);
+}
+
+// Driving, in two halves, so that a phone in somebody else's game can work out
+// where its own tank is going without waiting to be told.
+// The turret holds its own heading. Turning the hull swings the body around
+// underneath the gun instead of dragging the gun along with it, so driving
+// never costs you the angle you had lined up.
+function swing(p, turn, dt) {
+  const h0 = p.h;
+  p.h = wrap(p.h + turn * CFG.turnRate * dt);
+  p.tr = wrap(p.tr - wrap(p.h - h0));
+}
+// Over the height field, at whatever speed the slope and the load allow.
+function roll(p, move, dt) {
   const fx = Math.sin(p.h), fz = Math.cos(p.h);
   const k = 1 - Math.exp(-CFG.accelK * dt);
   const slope = slopeAlong(p.x, p.z, p.h) * Math.sign(move || 1);
@@ -686,12 +797,13 @@ function updateTank(p, dt, ctl, enabled) {
   p.vx += (fx * move * top - p.vx) * k;
   p.vz += (fz * move * top - p.vz) * k;
   stepPosition(p, dt);
-
+}
+// Dust off the tracks, and smoke out of one that is damaged or done for.
+function fumes(p, dt) {
   if (p.alive) {
-    if (p.boostT > 0) boostTrail(p, dt);
-    const sp = Math.hypot(p.vx, p.vz);
+    const fx = Math.sin(p.h), fz = Math.cos(p.h);
     p.dustT -= dt;
-    if (sp > 2 && p.dustT <= 0) {
+    if (Math.hypot(p.vx, p.vz) > 2 && p.dustT <= 0) {
       p.dustT = 0.07;
       for (const s of [-1, 1]) emit(p.x - fx * 1.4 + fz * s, p.y + 0.2, p.z - fz * 1.4 - fx * s, { count: 1, color: [0xc9cdc8, 0xb4b8b2], size: 0.3, grow: 2.4, life: 0.8, speed: 0.6, up: 0.6, opacity: 0.6 });
     }
@@ -699,6 +811,19 @@ function updateTank(p, dt, ctl, enabled) {
   } else if (phase === 'play' || phase === 'outro') {
     p.smokeT -= dt; if (p.smokeT <= 0) { p.smokeT = 0.1; emit(p.x, p.y + 1.2, p.z, { count: 1, color: [0x3d3f42, 0x2c2e31, 0xff7a2b], size: 0.5, grow: 3, life: 1.8, speed: 0.5, up: 2.2, opacity: 0.7 }); }
   }
+}
+// What a kick a gun has, pushing the tank back the way it came.
+function recoil(p, w, fx, fz) {
+  const kick = w.key === 'sniper' ? 3.2 : w.key === 'shotgun' ? 2.8 : 2.2;
+  p.vx -= fx * kick; p.vz -= fz * kick;
+}
+// The flash and the smoke at the muzzle, and the report.
+function muzzleFx(x, y, z, fx, fz, key, n) {
+  // Right in front of the camera - down a scope - there would be nothing but smoke.
+  if (Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z) < 1.5) { soundAt(x, z); sfxFire(key); soundAt(); return; }
+  emit(x, y, z, { count: n > 1 ? 10 : 6, color: [0xffd36b, 0xff9a3c], size: 0.35, grow: 1.6, life: 0.18, speed: 4, up: 1, dir: [fx, 0.3, fz], spread: 0.6 });
+  emit(x, y, z, { count: 4, color: [0xd9dde0], size: 0.4, grow: 2.2, life: 0.7, speed: 1.6, up: 1, opacity: 0.5 });
+  soundAt(x, z); sfxFire(key); soundAt();
 }
 
 // Artillery on a stick or a mouse. While it is held the ring is wherever it has
@@ -710,7 +835,7 @@ function dragAim(p, ctl) {
     p.queuedShot = null;
     if (p.cool <= 0) { layGun(p, shot); fire(p); }
     else if (p.cool < 0.3) p.queuedShot = shot;            // all but loaded: it goes the moment it is
-    else { sfxTone(0.08, 300, 180, 0.08, 'square'); sendTo(p, { t: 'buzz', ms: [20, 30, 20] }); }
+    else { clunk(p); sendTo(p, { t: 'buzz', ms: [20, 30, 20] }); }
   }
   if (ctl.lob) { layGun(p, ctl.lob); p.charging = true; p.dragAim = true; stopTone(p); }
   else if (p.dragAim) { p.charging = false; p.charge = 0; p.dragAim = false; }
@@ -764,43 +889,46 @@ function settle(p, dt) {
   }
 }
 
-function collide() {
+// One tank kept out of the scenery and inside the arena.
+function offWalls(p) {
   const A = ARENA - CFG.tankR, R = CFG.tankR;
-  const list = liveTanks();
-  for (const p of list) {
-    for (const o of obstacles) {
-      const far = o.br + R;
-      if (Math.abs(p.x - o.x) > far || Math.abs(p.z - o.z) > far) continue;
-      if (o.top < p.y + 0.35 || o.base > p.y + 2) continue;   // sunk below us, or up on a ledge above
-      let nx, nz, pen;
-      if (o.type === 'box') {
-        const dx = p.x - o.x, dz = p.z - o.z;
-        const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c;     // into the wall's own frame
-        const ex = lx - clamp(lx, -o.hw, o.hw), ez = lz - clamp(lz, -o.hd, o.hd), d = Math.hypot(ex, ez);
-        if (d >= R) continue;
-        let ux, uz;
-        if (d > 0.0001) { ux = ex / d; uz = ez / d; pen = R - d; }
-        else {
-          const ox = o.hw - Math.abs(lx), oz = o.hd - Math.abs(lz);
-          if (ox < oz) { ux = Math.sign(lx) || 1; uz = 0; pen = ox + R; } else { ux = 0; uz = Math.sign(lz) || 1; pen = oz + R; }
-        }
-        nx = ux * o.c + uz * o.s; nz = -ux * o.s + uz * o.c;
-      } else {
-        const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + R;
-        if (d >= min || d < 0.0001) continue;
-        nx = dx / d; nz = dz / d; pen = min - d;
+  for (const o of obstacles) {
+    const far = o.br + R;
+    if (Math.abs(p.x - o.x) > far || Math.abs(p.z - o.z) > far) continue;
+    if (o.top < p.y + 0.35 || o.base > p.y + 2) continue;   // sunk below us, or up on a ledge above
+    let nx, nz, pen;
+    if (o.type === 'box') {
+      const dx = p.x - o.x, dz = p.z - o.z;
+      const lx = dx * o.c - dz * o.s, lz = dx * o.s + dz * o.c;     // into the wall's own frame
+      const ex = lx - clamp(lx, -o.hw, o.hw), ez = lz - clamp(lz, -o.hd, o.hd), d = Math.hypot(ex, ez);
+      if (d >= R) continue;
+      let ux, uz;
+      if (d > 0.0001) { ux = ex / d; uz = ez / d; pen = R - d; }
+      else {
+        const ox = o.hw - Math.abs(lx), oz = o.hd - Math.abs(lz);
+        if (ox < oz) { ux = Math.sign(lx) || 1; uz = 0; pen = ox + R; } else { ux = 0; uz = Math.sign(lz) || 1; pen = oz + R; }
       }
-      p.x += nx * pen; p.z += nz * pen;
-      const vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; }
-    }
-    if (MAP.shape === 'circle') {
-      const d = Math.hypot(p.x, p.z);
-      if (d > A) { const nx = p.x / d, nz = p.z / d; p.x = nx * A; p.z = nz * A; const vn = p.vx * nx + p.vz * nz; if (vn > 0) { p.vx -= vn * nx; p.vz -= vn * nz; } }
+      nx = ux * o.c + uz * o.s; nz = -ux * o.s + uz * o.c;
     } else {
-      if (p.x < -A) { p.x = -A; p.vx = Math.max(0, p.vx); } if (p.x > A) { p.x = A; p.vx = Math.min(0, p.vx); }
-      if (p.z < -A) { p.z = -A; p.vz = Math.max(0, p.vz); } if (p.z > A) { p.z = A; p.vz = Math.min(0, p.vz); }
+      const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), min = o.r + R;
+      if (d >= min || d < 0.0001) continue;
+      nx = dx / d; nz = dz / d; pen = min - d;
     }
+    p.x += nx * pen; p.z += nz * pen;
+    const vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; }
   }
+  if (MAP.shape === 'circle') {
+    const d = Math.hypot(p.x, p.z);
+    if (d > A) { const nx = p.x / d, nz = p.z / d; p.x = nx * A; p.z = nz * A; const vn = p.vx * nx + p.vz * nz; if (vn > 0) { p.vx -= vn * nx; p.vz -= vn * nz; } }
+  } else {
+    if (p.x < -A) { p.x = -A; p.vx = Math.max(0, p.vx); } if (p.x > A) { p.x = A; p.vx = Math.min(0, p.vx); }
+    if (p.z < -A) { p.z = -A; p.vz = Math.max(0, p.vz); } if (p.z > A) { p.z = A; p.vz = Math.min(0, p.vz); }
+  }
+}
+
+function collide() {
+  const R = CFG.tankR, list = liveTanks();
+  for (const p of list) offWalls(p);
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j];
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = R * 2;
@@ -825,12 +953,13 @@ function poseTank(p) {
   _q2.setFromAxisAngle(UP3, p.h);
   p.group.quaternion.copy(_q1).multiply(_q2);
   p.turret.rotation.y = p.tr;
-  p.chev.visible = !p.scope;                                 // nothing on the ground gives a sniper away
+  p.chev.visible = !PHONE && !p.scope;                       // nothing on the ground gives a sniper away
   p.streaks.visible = p.alive && p.boostT > 0;
   if (p.streaks.visible) p.streaks.scale.z = 0.85 + Math.random() * 0.3;
   // Point the barrel where the shell actually goes: the hull leans with the
   // ground, so the trunnion takes that lean back out of the shot's own pitch.
   const w = weaponOf(p);
+  if (p.barrel.geometry !== tankGeo.guns[w.key]) p.barrel.geometry = tankGeo.guns[w.key];
   const lean = Math.atan(slopeAlong(p.x, p.z, p.h + p.tr));
   p.gun.rotation.x = clamp(lean - shotPitch(p, p.h + p.tr, w), -0.8, 0.8);
 }
@@ -862,6 +991,7 @@ function updateAimGuide(p, full) {
     return;
   }
   const hit = predictShot(p);
+  p.sighted = hit.hitTank;
 
   if (w.flat) {
     // One solid line from the muzzle to the end of the shot - no dots, no ring.
@@ -950,7 +1080,7 @@ function beamSeg(p, c, ax, ay, az, bx, by, bz) {
   const len = _bdir.length();
   if (len < 0.02) return c;
   _bq.setFromUnitVectors(Z3, _bdir.divideScalar(len));
-  _m4.compose(_bp.set(ax, ay, az), _bq, _bs.set(0.28, 0.1, len));
+  _m4.compose(_bp.set(ax, ay, az), _bq, _bs.set(BEAM_WIDE, 0.1, len));
   p.beam.setMatrixAt(c, _m4);
   return c + 1;
 }

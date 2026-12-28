@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 4;
+const BUILD = 5;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;

@@ -59,92 +59,54 @@ function sightedSpot(p) {
   }
   return best && { x: best.x, z: best.z };
 }
-// Artillery off a stick: the direction is the bearing, and how far out is how far.
-function stickLob(ax, ay) { return { ang: Math.atan2(ax, -ay), frac: c01((Math.hypot(ax, ay) - 0.2) / 0.8) }; }
-
-// Turn a stick or a keyboard into the same {move, turn, aim, fire, lock, use}.
-function controlFor(p, dt) {
-  if (p.kind === 'cpu') return aiControl(p, dt);
-  if (p.kind === 'kb') {
-    const s = KB_SCHEMES[p.kbScheme];
-    const tapped = code => { const down = !!keys[code], fresh = down && !p.keyPrev[code]; p.keyPrev[code] = down; return fresh; };
-    let use = null;
-    for (const k in s.ab) if (tapped(s.ab[k])) use = k;
-    WEAPON_KEYS.forEach((w, i) => { if (tapped('Digit' + (i + 1))) pickGun(p, w); });
-    const side = (tapped(s.right) ? 1 : 0) - (tapped(s.left) ? 1 : 0), calls = tapped(s.call);
-    if (side && phase === 'ready' && match.teams && !p.ready) pickSide(p, (p.team + side + match.teamCount) % match.teamCount);
-    // Fire doubles as START while the round is waiting, and as SPAWN when they are out.
-    let fire = s.fire.some(k => keys[k]) || !!(s.mouse && mouse.down);
-    const pressed = fire && !p.firePrev, released = !fire && p.firePrev;
-    p.firePrev = fire;
-    if (phase === 'ready' && pressed) setReady(p);
-    if (pressed && canSpawn(p) && p.outT > 0.35) { spawnNow(p); p.spent = true; }
-    // A press that brought them back is spent: it does not also fire the gun.
-    if (!fire) p.spent = false;
-    else if (p.spent) fire = false;
-    const tilt = (keys[s.raise] ? 1 : 0) - (keys[s.lower] ? 1 : 0), notches = s.mouse ? wheel : 0;
-    if (s.mouse) wheel = 0;
-    let elev;
-    if (tilt || notches) elev = clamp(p.elev + tilt * TILT_RATE * dt + notches * TILT_NOTCH, -CFG.elevMax, CFG.elevMax);
-    let aim;
-    if (s.mouse) aim = mouseAngleFrom(p);
-    else {
-      p.aimAbs = p.aimAbs == null ? p.h : p.aimAbs;
-      const dir = (keys.Comma ? -1 : 0) + (keys.Period ? 1 : 0);
-      p.aimAbs = wrap(p.aimAbs + dir * 2.4 * dt);
-      aim = p.aimAbs;
-    }
-    const out = {
-      use, aim, fire, elev,
-      move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0),
-      turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0),
-      lock: !!keys[s.lock],
-    };
-    // A strike goes where the pointer is; without one, onto whoever the gun is facing.
-    if (calls && p.strike) out.call = s.mouse ? mouseGround() : sightedSpot(p);
-    if (s.mouse && weaponOf(p).key === 'artillery') {
-      // Hold the button and the ring is under the pointer; let go to fire there.
-      const at = mouseLob(p);
-      out.lob = fire ? at : null;
-      out.shot = released && p.lobbing ? at : null;
-      out.fire = false;
-      p.lobbing = !!out.lob;
-    }
-    return out;
+// Somebody sitting at this screen with a keyboard, and perhaps the mouse.
+localSeats.kb = (p, dt) => {
+  const s = KB_SCHEMES[p.kbScheme];
+  const tapped = code => { const down = !!keys[code], fresh = down && !p.keyPrev[code]; p.keyPrev[code] = down; return fresh; };
+  let use = null;
+  for (const k in s.ab) if (tapped(s.ab[k])) use = k;
+  WEAPON_KEYS.forEach((w, i) => { if (tapped('Digit' + (i + 1))) pickGun(p, w); });
+  const side = (tapped(s.right) ? 1 : 0) - (tapped(s.left) ? 1 : 0), calls = tapped(s.call);
+  if (side && phase === 'ready' && match.teams && !p.ready) pickSide(p, (p.team + side + match.teamCount) % match.teamCount);
+  // Fire doubles as START while the round is waiting, and as SPAWN when they are out.
+  let fire = s.fire.some(k => keys[k]) || !!(s.mouse && mouse.down);
+  const pressed = fire && !p.firePrev, released = !fire && p.firePrev;
+  p.firePrev = fire;
+  if (phase === 'ready' && pressed) setReady(p);
+  if (pressed && canSpawn(p) && p.outT > 0.35) { spawnNow(p); p.spent = true; }
+  // A press that brought them back is spent: it does not also fire the gun.
+  if (!fire) p.spent = false;
+  else if (p.spent) fire = false;
+  const tilt = (keys[s.raise] ? 1 : 0) - (keys[s.lower] ? 1 : 0), notches = s.mouse ? wheel : 0;
+  if (s.mouse) wheel = 0;
+  let elev;
+  if (tilt || notches) elev = clamp(p.elev + tilt * TILT_RATE * dt + notches * TILT_NOTCH, -CFG.elevMax, CFG.elevMax);
+  let aim;
+  if (s.mouse) aim = mouseAngleFrom(p);
+  else {
+    p.aimAbs = p.aimAbs == null ? p.h : p.aimAbs;
+    const dir = (keys.Comma ? -1 : 0) + (keys.Period ? 1 : 0);
+    p.aimAbs = wrap(p.aimAbs + dir * 2.4 * dt);
+    aim = p.aimAbs;
   }
-  // A remote seat: a phone, or a keyboard on somebody else's screen. A press
-  // that arrived and let go since the last frame still counts, once.
-  const { x, y, ax, ay } = p.input;
-  // Down the scope: the hull stays where it is and the gun is on the crosshair.
-  if (p.scope) {
-    const fire = p.input.f || p.input.tap;
-    p.input.tap = false; p.input.lockTap = false; p.input.shot = null;
-    return { move: 0, turn: 0, aim: null, fire, lock: false };
+  const out = {
+    use, aim, fire, elev,
+    move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0),
+    turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0),
+    lock: !!keys[s.lock],
+  };
+  // A strike goes where the pointer is; without one, onto whoever the gun is facing.
+  if (calls && p.strike) out.call = s.mouse ? mouseGround() : sightedSpot(p);
+  if (s.mouse && weaponOf(p).key === 'artillery') {
+    // Hold the button and the ring is under the pointer; let go to fire there.
+    const at = mouseLob(p);
+    out.lob = fire ? at : null;
+    out.shot = released && p.lobbing ? at : null;
+    out.fire = false;
+    p.lobbing = !!out.lob;
   }
-  // Only a flat gun fires off a latched tap: a charged one is meant to be held,
-  // so a stray tap there would launch a dud shell nobody asked for.
-  const fire = p.input.f || (p.input.tap && !weaponOf(p).charge);
-  const lock = p.input.lock || p.input.lockTap;
-  p.input.tap = false; p.input.lockTap = false;
-  // The aim dial sends how far it is pushed as well as which way, and that
-  // distance is the turret's speed: barely out is a fine adjustment.
-  const push = Math.min(1, Math.hypot(ax, ay));
-  const rate = 0.26 + 0.74 * push;
-  const mag = Math.min(1, Math.hypot(x, y));
-  const elev = p.input.elev;
-  const shot = p.input.shot; p.input.shot = null;
-  let gun = { fire, aim: push > 0.12 ? Math.atan2(ax, -ay) : null };
-  if (weaponOf(p).key === 'artillery') {
-    gun = { fire: false, aim: null, lob: p.input.f && push > 0.1 ? stickLob(ax, ay) : null, shot: shot && stickLob(shot.ax, shot.ay) };
-  }
-  if (mag < 0.1) return { move: 0, turn: 0, ...gun, rate, lock, elev };
-  const want = Math.atan2(x, -y);
-  let diff = wrap(want - p.h);
-  if (p.rev ? Math.abs(diff) > 1.35 : Math.abs(diff) > 2.15) p.rev = true; else p.rev = false;
-  if (p.rev) diff = wrap(want + Math.PI - p.h);
-  const align = Math.max(0, Math.cos(diff));
-  return { move: (p.rev ? -1 : 1) * mag * align * align, turn: clamp(diff * 4, -1, 1), ...gun, rate, lock, elev };
-}
+  return out;
+};
 
 // On a guest screen the local player is simulated by the host, so the keyboard
 // and mouse are packed into exactly the same message a phone sends.
@@ -299,36 +261,7 @@ function frame(now) {
     return;
   }
 
-  syncT -= dt;
-  const active = phase === 'lobby' ? players : tanksInRound;
-  const enabled = phase === 'play' || phase === 'lobby';
-  for (const p of active) updateTank(p, dt, controlFor(p, dt), enabled);
-  collide();
-  updateShells(dt);
-  updateStrikes(dt);
-  respawnTick(dt);
-  updateObjectives(dt);
-  updateDrops(dt);
-  for (const p of active) {
-    poseTank(p);
-    p.bubble.visible = p.alive && (p.shieldHold || (p.shieldT > 0 && (p.shieldT > 1 || Math.floor(p.shieldT * 10) % 2 === 0)));
-    if (p.bubble.visible) p.bubble.scale.setScalar(1 + Math.sin(now / 90) * 0.03);
-    p.teamRing.visible = match.teams && p.alive;
-    if (match.teams && p.team != null) p.teamRing.material.color.set(TEAMS[p.team].hex);
-    updateAimGuide(p, p.alive && p.kind !== 'cpu' && !p.screen);
-  }
-  for (const p of players) if (!active.includes(p)) { p.group.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; p.guide.count = 0; }
-
-  // Seats that went away. Closing the tab frees the slot within a couple of
-  // seconds; a socket that simply died gets a few more in case the phone is
-  // switching cell; a silent phone that never said anything gets the longest.
-  for (const p of players.slice()) {
-    if (p.kind !== 'pad' || p.connected) continue;
-    if (p.freeAt && now > p.freeAt) { removePlayer(p); netWorld(); }
-    else if (!p.freeAt && p.goneAt && now - p.goneAt > 20000) { removePlayer(p); netWorld(); }
-  }
-
-  updateFlow(dt);
+  stepMatch(dt, now, p => updateAimGuide(p, p.alive && p.kind !== 'cpu' && !p.screen));
   updateParticles(dt);
   updateScorch(dt);
   flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
@@ -339,10 +272,7 @@ function frame(now) {
   if (phase === 'play' && scoreT <= 0) { scoreT = 0.25; renderScorebar(); }
   if (phase === 'ready') renderReady();
   renderSpawn();
-  syncPads(false);
-  syncAim(dt);
-  syncMaps(dt);
-  netFrame(dt);
+  sendMatch(dt);
   renderer.render(scene, camera);
 }
 

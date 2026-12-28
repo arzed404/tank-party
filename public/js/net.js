@@ -1,25 +1,34 @@
 'use strict';
 // Host networking. Phones and guest screens are both "clients": phones send
 // input, guest screens receive a stream of the match and draw it themselves. A
-// phone looking down its sniper scope gets that same stream while it does.
+// phone looking down its sniper scope gets that same stream while it does, and
+// somebody playing on their own phone (`hand`) is a guest screen with a seat.
 
 // net.send: to one of them. net.cast: the same words to several, which anyone who
 // is falling behind may miss - there is another picture of the match right after.
 const net = { mode: null, send: () => {}, cast: (ids, s) => { for (const id of ids) net.send(id, s); } };
 const clients = new Map();         // client id -> { kind, name }
+// Where the controllers of this room open, and where people it invites are sent:
+// the same page, unless the game is running on a phone and there is no big screen.
 let roomCodeNow = '', padBase = '', joinPath = '/pad';
 let worldVer = 0, pendingEvents = [];
+// The match a phone that hosts has lined up, for the others to see while they
+// wait: [mode, arena, length, teams]. A big screen has its own page for that.
+let nextUp = () => 0;
 
 function rawTo(id, s) { if (ROLE === 'host') net.send(id, s); }
 function castTo(ids, s) { if (ROLE === 'host') net.cast(ids, s); }
-function sendTo(p, obj) { if (p && p.kind === 'pad' && p.connected) rawTo(p.id, JSON.stringify(obj)); }
+// News for one player alone. Whoever is playing on this very page is told directly.
+let tellMe = () => {};
+function sendTo(p, obj) { if (p && p.kind === 'touch') tellMe(obj); else if (p && p.kind === 'pad' && p.connected) rawTo(p.id, JSON.stringify(obj)); }
 function markAllOffline() { for (const p of players) if (p.kind === 'pad') { p.connected = false; p.goneAt = performance.now(); } refreshLobby(); }
 // Closing the big screen ends the session for everyone. Without this the phones
 // are left holding a controller for a game that is not there any more, retrying
 // into the dark; a guest screen is left watching a frozen arena.
-function announceEnd() {
+function announceEnd() { tellAll({ t: 'end' }); }
+function tellAll(obj) {
   if (ROLE !== 'host') return;
-  const s = JSON.stringify({ t: 'end' });
+  const s = JSON.stringify(obj);
   try {
     if (net.mode === 'local') net.send('*', s);
     else for (const id of links.keys()) rawTo(id, s);
@@ -27,10 +36,13 @@ function announceEnd() {
 }
 addEventListener('pagehide', e => { if (!e.persisted) announceEnd(); });
 addEventListener('beforeunload', announceEnd);
+// A browser stops a game whose tab is in the background, and everybody's match
+// with it. They are told that it is only asleep, and when it is back.
+document.addEventListener('visibilitychange', () => tellAll({ t: 'nap', on: document.hidden ? 1 : 0 }));
 
-function viewerCount() { let n = 0; for (const c of clients.values()) if (c.kind === 'view') n++; return n; }
+function viewerCount() { let n = 0; for (const c of clients.values()) if (c.kind === 'view' && !c.hand) n++; return n; }
 // Everyone who needs the match streamed: the extra screens, and any open scope.
-const scoped = p => p.kind === 'pad' && p.connected && !!p.scope;
+const scoped = p => p.kind === 'pad' && p.connected && !!p.scope && p.screen !== p.id;
 function streamIds() { const a = []; for (const [id, c] of clients) if (c.kind === 'view') a.push(id); for (const p of players) if (scoped(p)) a.push(p.id); return a; }
 
 async function initNet() {
@@ -39,17 +51,12 @@ async function initNet() {
   if (info && info.padUrl) startLocal(info); else startOnline();
 }
 
+// The room is open. `url` is the address of its controllers.
 function showJoin(url, code) {
   padBase = url; roomCodeNow = code || '';
-  $('#padUrl').textContent = url;
-  const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
-  $('#qrBox').innerHTML = qr.createSvgTag({ cellSize: 8, margin: 2, scalable: true });
-  $('#roomCode').textContent = code || '';
-  $('#roomRow').hidden = !code;
-  $('#screenHint').textContent = code
-    ? 'Friends far away: open the same link on their TV or laptop and type this code to watch and play on their own screen.'
-    : 'Another screen on this Wi-Fi: open this address and tap "Join another room as a screen".';
+  paintJoin(joinPath === '/pad' ? url : url.replace(/\/pad\b/, joinPath) + (code ? '' : '?join'), roomCodeNow);
 }
+const roomUrl = code => `${location.origin}/pad?room=${code}`;
 
 // Something only this tab knows, so that nobody else can take over its room.
 function hostKey() {
@@ -62,7 +69,7 @@ function hostKey() {
 function startLocal(info) {
   net.mode = 'local';
   showJoin(info.padUrl, '');
-  if (info.ip === 'localhost') $('#padUrl').insertAdjacentHTML('afterend', '<p class="note warn">No Wi-Fi network found. Connect this PC to Wi-Fi so phones can reach it.</p>');
+  if (info.ip === 'localhost') paintJoin(null);
   let ws = null;
   net.send = (id, s) => { if (ws && ws.readyState === 1) ws.send(id + '|' + s); };
   net.cast = (ids, s) => { if (ws && ws.readyState === 1 && ids.length) ws.send(`~${ids.join(',')}|${s}`); };
@@ -201,12 +208,12 @@ function startOnline() {
   for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { usedAt = performance.now(); });
 
   // ---- direct links ----
-  if (!window.Peer) { showJoin(`${location.origin}${joinPath}?room=${code.now}`, code.now); checkRelay(); return; }
-  $('#padUrl').textContent = 'Opening a room...';
+  if (!window.Peer) { showJoin(roomUrl(code.now), code.now); checkRelay(); return; }
+  paintJoin('');
   let peer = null, retryT = 0;
   const open = () => {
     peer = new Peer(PEER_PREFIX + code.now, { debug: 1, config: rtcConfig() });
-    peer.on('open', () => { matchmaking = true; serverMsg(''); showJoin(`${location.origin}${joinPath}?room=${code.now}`, code.now); });
+    peer.on('open', () => { matchmaking = true; serverMsg(''); showJoin(roomUrl(code.now), code.now); });
     peer.on('connection', conn => {
       const meta = conn.metadata || {}, id = String(meta.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
       if (!id) { conn.close(); return; }
@@ -231,7 +238,7 @@ function startOnline() {
       if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(err.type)) {
         matchmaking = false;
         // The room still opens: whoever comes in through the relay gets in.
-        if (!roomCodeNow) showJoin(`${location.origin}${joinPath}?room=${code.now}`, code.now);
+        if (!roomCodeNow) showJoin(roomUrl(code.now), code.now);
         checkRelay();
         clearTimeout(retryT);
         retryT = setTimeout(() => { if (peer.destroyed) open(); else if (peer.disconnected) peer.reconnect(); }, 3000);
@@ -258,12 +265,12 @@ function turnedOut(id, back) {
   removed.delete(id);
   return false;
 }
-function seatFor(id, name, screenId) {
+function seatFor(id, name, screenId, hand) {
   if (players.length >= CFG.maxPlayers) {
     const bot = players.slice().reverse().find(q => q.kind === 'cpu' || q.kind === 'kb');
     if (bot && phase === 'lobby') removePlayer(bot); else return null;
   }
-  const p = makePlayer('pad', id, name, { screen: screenId || null });
+  const p = makePlayer('pad', id, name, { screen: screenId || null, hand });
   byId.set(id, p);
   if (phase === 'ready') joinBeforeStart(p);
   else if (phase !== 'lobby' && phase !== 'over') {
@@ -293,6 +300,16 @@ function onClientMsg(id, body) {
     if (a[7] !== undefined) p.input.elev = clamp(+a[7] / 10 * Math.PI / 180 || 0, -CFG.elevMax, CFG.elevMax);
     return;
   }
+  if (c0 === 106) {               // 'j' = input from a phone that plays: j,x,y,heading,f,how far out the artillery ring is
+    const p = byId.get(id); if (!p) return;
+    const a = body.split(','), q = p.input, yaw = +a[3] / 1000, f = a[4] === '1';
+    q.x = clamp(+a[1] / 100, -1, 1) || 0; q.y = clamp(+a[2] / 100, -1, 1) || 0;
+    if (Number.isFinite(yaw)) q.yaw = wrap(yaw);
+    q.reach = clamp(+a[5] / 10, 0, 99) || 0;
+    if (f && !q.f) q.tap = true;
+    q.f = f;
+    return;
+  }
   if (c0 === 112) { rawTo(id, `{"t":"p","ts":${+body.slice(2) || 0}}`); return; }   // 'p' = ping echo
   if (c0 === 122) {               // 'z' = the scope's crosshair: heading and tilt in thousandths of a radian
     const p = byId.get(id), a = body.split(','), yaw = +a[1] / 1000, pitch = +a[2] / 1000;
@@ -312,9 +329,12 @@ function onClientMsg(id, body) {
     const name = String(m.name || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 12);
     const kind = m.as === 'view' ? 'view' : 'pad';
     if (m.v !== BUILD) { turnAway(id, kind, m.v === undefined); return; }
-    clients.set(id, { kind, name });
+    // A controller needs a screen to look at. This game has none, unless somebody
+    // brought one along, so they are asked to play on their phone like the rest.
+    if (kind === 'pad' && joinPath !== '/pad' && !m.via && !p) { rawTo(id, '{"t":"play"}'); return; }
+    clients.set(id, { kind, name, hand: !!m.hand });
     if (kind === 'view') {
-      rawTo(id, JSON.stringify({ t: 'welcome', v: BUILD, room: roomCodeNow, pad: padBase }));
+      rawTo(id, JSON.stringify({ t: 'welcome', v: BUILD, room: roomCodeNow, pad: padBase, tv: joinPath === '/pad' ? 1 : 0 }));
       netWorld(id);
       refreshLobby();
       return;
@@ -327,7 +347,7 @@ function onClientMsg(id, body) {
   }
   if (m.t === 'seat') {           // a guest screen wants to play, not just watch
     if (p || !cl || turnedOut(id, m.back)) return;
-    if (!seatFor(id, String(m.name || '').trim().slice(0, 12) || null, id)) rawTo(id, '{"t":"full"}');
+    if (!seatFor(id, String(m.name || '').trim().slice(0, 12) || null, id, cl.hand)) rawTo(id, '{"t":"full"}');
     return;
   }
   if (m.t === 'need') { if (cl) netWorld(id); return; }
@@ -342,8 +362,10 @@ function onClientMsg(id, body) {
     // that just died could be a phone switching cell, so that waits a little
     // longer - but it still frees the seat, because a shut tab looks the same.
     // (The line closing after a goodbye is not news.)
-    if (m.t === 'bye') p.byeAt = p.byeAt || now;
-    p.freeAt = p.byeAt ? p.byeAt + 2500 : now + 6000;
+    // A phone that plays may only be reloading its page, which takes it longer
+    // than it takes a controller; `quit` is somebody who pressed Leave.
+    if (m.t === 'bye') { p.byeAt = p.byeAt || now; if (m.quit) p.byeAt = -1e9; }
+    p.freeAt = p.byeAt ? p.byeAt + (p.hand ? 5000 : 2500) : now + 6000;
     refreshLobby();
     checkAbandoned();
     netWorld();
@@ -354,7 +376,7 @@ function onClientMsg(id, body) {
   else if (m.t === 'spawn') spawnNow(p);
   else if (m.t === 'use') useAbility(p, String(m.k));
   // Artillery let go: the bearing and reach the ring was at.
-  else if (m.t === 'lob') p.input.shot = { ax: clamp(m.x / 100, -1, 1) || 0, ay: clamp(m.y / 100, -1, 1) || 0 };
+  else if (m.t === 'lob') p.input.shot = m.d === undefined ? { ax: clamp(m.x / 100, -1, 1) || 0, ay: clamp(m.y / 100, -1, 1) || 0 } : { ang: +m.a / 1000 || 0, dist: clamp(+m.d / 10, 0, 99) || 0 };
   // The strike map: open it, and call the jets in on a spot.
   else if (m.t === 'map') openMap(p, !!m.on, m.k);
   else if (m.t === 'call') callAirStrike(p, m.x, m.z);
@@ -421,7 +443,7 @@ function syncAim(dt) {
   if (aimT > 0) return;
   aimT = 0.05;
   for (const p of players) {
-    if (p.kind !== 'pad' || !p.connected) continue;
+    if (p.kind !== 'pad' || !p.connected || p.screen === p.id) continue;      // a screen has it in its stream
     const tr = Math.round(wrap(p.h + p.tr) * 100), hull = Math.round(p.h * 100);
     const ch = Math.round(p.charge * 100);
     const fl = (p.cool <= 0 ? 1 : 0) | (p.lockOn ? 2 : 0) | (p.aligned ? 4 : 0) | (p.charging ? 8 : 0);
@@ -512,7 +534,7 @@ function netWorld(onlyId) {
     t: 'w', v: worldVer, map: MAP ? MAP.key : 'quarry', mode: match.mode, teams: match.teams ? 1 : 0, tc: match.teamCount,
     target: match.target, time: match.time, rounds: match.rounds, round, phase, one: oneSided() ? 1 : 0,
     pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1, p.screen && p.screen === p.id ? 1 : 0]),
-    last: phase === 'ready' && round > 1 ? outroMsg : '',
+    last: phase === 'ready' && round > 1 ? outroMsg : '', nx: phase === 'lobby' || phase === 'over' ? nextUp() : 0,
     fin: phase === 'over' ? players.map(p => [p.best || 0, p.shots, p.hits]) : 0,
   };
   for (const id of ids) {
@@ -522,6 +544,12 @@ function netWorld(onlyId) {
 }
 
 let frameT = 0;
+// What only changes now and then - scores, points, flags, crates, the shout
+// across the screen - is sent when it does, and repeated twice a second for
+// anybody who missed it. (0: there is none.) Whoever is watching keeps the last
+// of each. On a phone's data, and on the relay's allowance, that is a third off.
+const slow = {}, SLOW_AGAIN = 10;
+let slowTurn = 0;
 function netFrame(dt) {
   if (ROLE !== 'host') return;
   const ids = streamIds();
@@ -532,18 +560,25 @@ function netFrame(dt) {
   const r2 = n => Math.round(n * 100) / 100;
   const f = {
     t: 'f', v: worldVer, ph: phase, cl: r2(clock), rd: round,
-    sc: match.teams ? score.slice(0, match.teamCount).map(r2) : null,
-    bn: bannerNow,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
       (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0),
       r2(p.charge), r2(p.elev), r2(p.cool), p.alive || !match.respawn ? 0 : p.hold ? -1 : r2(Math.max(0.01, p.respawnT))]),
-    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1)]),
-    st: players.map(p => [p.kills, p.deaths, p.caps, p.wins]),
-    c: [r2(cam.x), r2(cam.z), r2(cam.d)],
+    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1), players.indexOf(s.owner)]),
   };
-  if (zones.length) f.z = zones.map(z => [z.owner, r2(z.cap), z.capTeam, z.contest ? 1 : 0]);
-  if (flagState.length) f.g = flagState.map(fl => [r2(fl.x), r2(fl.y), r2(fl.z), fl.state, fl.carrier ? players.indexOf(fl.carrier) : -1]);
-  if (crates.length) f.d = crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind), ...(c.left < DROP.fade ? [r2(c.left)] : [])]);
+  const now = {
+    sc: match.teams ? score.slice(0, match.teamCount).map(r2) : 0,
+    bn: bannerNow || 0,
+    st: players.map(p => [p.kills, p.deaths, p.caps, p.wins]),
+    c: [Math.round(cam.x), Math.round(cam.z), Math.round(cam.d)],
+    z: zones.length ? zones.map(z => [z.owner, r2(z.cap), z.capTeam, z.contest ? 1 : 0]) : 0,
+    g: flagState.length ? flagState.map(fl => [r2(fl.x), r2(fl.y), r2(fl.z), fl.state, fl.carrier ? players.indexOf(fl.carrier) : -1]) : 0,
+    d: crates.length ? crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind), ...(c.left < DROP.fade ? [r2(c.left)] : [])]) : 0,
+  };
+  const all = ++slowTurn % SLOW_AGAIN === 0;
+  for (const k in now) {
+    const s = JSON.stringify(now[k]);
+    if (all || s !== slow[k]) { slow[k] = s; f[k] = now[k]; }
+  }
   if (pendingEvents.length) { f.e = pendingEvents; pendingEvents = []; }
   castTo(ids, JSON.stringify(f));
 }

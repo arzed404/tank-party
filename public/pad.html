@@ -55,6 +55,7 @@ input:focus{outline:none;border-color:var(--fg)}
 .btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--line)}
 .btn:disabled{opacity:.35}
 #joinStatus{min-height:1.3em;font-size:14px}
+#joinMore{display:flex;flex-direction:column;align-items:center;gap:18px}
 .btn.tiny{font-size:12px;padding:8px 12px;opacity:.6}
 #diag{margin:0;max-width:min(420px,96vw);max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-word;
   font:11px/1.45 ui-monospace,Menlo,Consolas,monospace;text-align:left;color:var(--dim);
@@ -67,6 +68,7 @@ input:focus{outline:none;border-color:var(--fg)}
   #join form .btn,#join #room[hidden]+#name{grid-column:1/-1}
   #join input#room,#join input#name{padding:10px 14px;min-width:0}
   #join form .btn{padding:13px 20px}
+  #joinMore{flex-direction:row;gap:22px}
 }
 @media (orientation:landscape) and (max-height:265px){ #join>p{display:none} }
 
@@ -388,7 +390,10 @@ input:focus{outline:none;border-color:var(--fg)}
     <button class="btn" type="submit">Join game</button>
   </form>
   <div id="joinStatus" class="muted"></div>
-  <button type="button" id="diagBtn" class="btn ghost tiny">Connection details</button>
+  <div id="joinMore">
+    <a id="playLink" class="muted" href="/play">No big screen near you? Play on this phone</a>
+    <button type="button" id="diagBtn" class="btn ghost tiny">Connection details</button>
+  </div>
   <pre id="diag" hidden></pre>
 </section>
 
@@ -474,7 +479,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 4;
+const PAGE_BUILD = 5;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -509,6 +514,7 @@ const viaScreen = (params.get('via') || '').replace(/[^a-z0-9]/gi, '').slice(0, 
 const modeReady = findMode().then(found => {
   mode = found.mode;
   if (mode === 'online' && !room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
+  if (mode === 'local' || room) $('#playLink').href = '/play' + (room ? '?room=' + room : '?join');
 });
 const link = makeLink({
   id: myId, role: 'pad', onText: onMessage, say: t => setStatus(t, false),
@@ -624,6 +630,13 @@ function onMessage(data){
   } else if (m.t === 'nohost') {
     if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
     else setStatus('Open the game on the big screen.', false);
+  }
+  else if (m.t === 'play') {
+    // It is a phone that runs this game, so there is no big screen to look at. The
+    // other page has the picture as well, and goes straight in.
+    try { sessionStorage.setItem('tp_in', room || 'here'); } catch (e) {}
+    link.close();
+    location.replace('/play' + (room ? '?room=' + room : '?join'));
   }
   else if (m.t === 'full') setStatus('The game is full.', false);
   else if (m.t === 'old') outOfDate(m.v);
@@ -1366,6 +1379,7 @@ document.addEventListener('gesturestart', e => e.preventDefault());
 document.addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { lobbing = null; input.x = input.y = input.ax = input.ay = input.f = 0; pushInput(true); } });
 </script>
+<script src="js/plan.js"></script>
 <script src="js/pad-map.js"></script>
 <script src="js/pad-scope.js"></script>
 <script>

@@ -32,6 +32,8 @@ const Scope = (() => {
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
+  // The phone took the graphics away while it was in the background, and gave them back.
+  canvas.addEventListener('webglcontextrestored', () => { baked = null; });
 
   // One message of the stream, exactly as the big screen sent it.
   function feed(data) {

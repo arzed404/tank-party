@@ -166,8 +166,10 @@ function launchStrike({ owner = null, team = null, x, z, dx, dz, color }) {
     });
   }
   strikes.push(k);
+  soundAt(x, z);
   sfxTone(0.45, 1250, 620, 0.1, 'sawtooth');
   sfxJet(0.35); sfxJet(0.8);
+  soundAt();
 }
 
 // Where a jet is: `along` metres past its target on the flight line, `off` to the side of it.
@@ -194,7 +196,7 @@ function updateStrikes(dt) {
         if (along > 150) { scene.remove(j.jet); j.jet = null; }
       }
       if (j.done || k.t < j.release) continue;
-      if (!j.dropped) { j.dropped = true; j.bomb.visible = true; sfxTone(0.6, 1900, 420, 0.07, 'sine'); }
+      if (!j.dropped) { j.dropped = true; j.bomb.visible = true; soundAt(j.tx, j.tz); sfxTone(0.6, 1900, 420, 0.07, 'sine'); soundAt(); }
       const s = clamp((k.t - j.release) / STRIKE_FALL, 0, 1);
       bombPoint(k, j, s, j.bomb.position);
       j.bomb.lookAt(bombPoint(k, j, s + 0.04, _bn));
@@ -236,7 +238,7 @@ function hullInside(p, x, z, r) {
 // the deepest it was in the circle. Only somebody right out of it by then has
 // escaped the second one.
 function strikeHit(k, j, last) {
-  let downed = false, struck = false;
+  const struck = [];
   for (const t of liveTanks()) {
     if (!t.alive) continue;
     const inside = hullInside(t, k.x, k.z, STRIKE_RADIUS);
@@ -248,10 +250,9 @@ function strikeHit(k, j, last) {
     was.sofar += dmg; k.taken.set(t, was);
     const d = Math.hypot(t.x - j.tx, t.z - j.tz);
     const got = hurt(t, k.owner, k.team, dmg, { x: j.tx, z: j.tz, by: STRIKE_KNOCK.speed * Math.max(0, 1 - d / STRIKE_KNOCK.reach) }, 160 * (0.4 + dmg));
-    if (got) struck = true;
-    if (got === 'down') downed = true;
+    if (got) struck.push([players.indexOf(t), Math.round(dmg * 100), got === 'down' ? 1 : 0]);
   }
-  if (struck && k.owner.scope) sendTo(k.owner, { t: 'hit', k: downed ? 1 : 0 });
+  if (struck.length) tellHits(k.owner, struck);
 }
 
 // ---------------- The big bang ----------------
@@ -269,7 +270,7 @@ function heavyImpact(x, y, z, cx, cz) {
   emit(x, y + 0.8, z, { count: 22, color: [0x4a4440, 0x6b6560, 0x2f2b29], size: 0.9, grow: 3.4, life: 2.2, speed: 2.2, up: 7, opacity: 0.8 });
   emit(x, y + 0.4, z, { count: 16, color: [0x6b5b45, 0x3a3632, 0xffb347], size: 0.24, grow: 0.9, life: 1.1, speed: 13, up: 11, gravity: 24 });
   flash(x, y + 3, z, 9);
-  shake(0.75);
+  shake(0.75, x, z);
 }
 function updateWaves(dt) {
   for (let i = waves.length - 1; i >= 0; i--) {

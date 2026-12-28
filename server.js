@@ -12,7 +12,7 @@ const PUBLIC = path.join(__dirname, 'public');
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.png': 'image/png',
-  '.svg': 'image/svg+xml', '.glb': 'model/gltf-binary', '.gltf': 'model/gltf+json',
+  '.svg': 'image/svg+xml', '.webp': 'image/webp', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json',
 };
 
 // Pick the address phones on the same Wi-Fi can reach.
@@ -46,7 +46,7 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ padUrl: `http://${HOST_IP}:${PORT}/pad`, ip: HOST_IP, port: PORT }));
   }
   if (p === '/') p = '/index.html';
-  if (p === '/pad' || p === '/pad/') p = '/pad.html';
+  else if (/^\/\w+\/?$/.test(p)) p = p.replace(/\/?$/, '.html');             // /pad and /play, as on the website
   const file = path.normalize(path.join(PUBLIC, p));
   if (!file.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
@@ -69,6 +69,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Tank Party is running.');
   console.log(`  Big screen:  http://localhost:${PORT}`);
   console.log(`  Phones join: http://${HOST_IP}:${PORT}/pad  (or scan the QR code on the screen)`);
+  console.log(`  No screen:   http://${HOST_IP}:${PORT}/play  (one phone hosts, everybody plays on their own)`);
   console.log(`  Extra screen: http://${HOST_IP}:${PORT}/?join`);
   console.log('');
   console.log('  If phones cannot connect, allow Node.js through Windows Firewall on Private networks,');
