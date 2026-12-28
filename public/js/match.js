@@ -574,7 +574,8 @@ function returnSpot(p) {
   for (const s of [...camp, ...camp.posts.flat()]) {
     if (live.some(t => Math.hypot(t.x - s.x, t.z - s.z) <= 3.4)) continue;
     const y = groundHeight(s.x, s.z) + 1;
-    let v = rand(0, 14) + Math.min(45, ...foes.map(t => Math.hypot(t.x - s.x, t.z - s.z)));
+    const near = Math.min(45, ...foes.map(t => Math.hypot(t.x - s.x, t.z - s.z)));
+    let v = rand(0, 14) + near - (near < 15 ? 30 : 0);
     if (foes.some(t => !lineBlocked(t.x, t.y + CFG.muzzleY, t.z, s.x, y, s.z))) v -= 18;
     if (v > top) { top = v; best = s; }
   }

@@ -1,9 +1,10 @@
 'use strict';
 // The air strike. Whoever picks it up holds on to it and plays on; CALL turns
 // their phone into a map, and wherever they put the mark two jets come over, one
-// behind the other, each dropping one heavy shell. Nothing on the big screen
-// says where: the jets are the only warning. The host decides where and when the
-// shells land, and every screen flies its own jets from the same few numbers.
+// behind the other, each dropping one heavy shell. Everybody is told that one is
+// inbound and whose it is, but nothing says where. The host decides where and
+// when the shells land, and every screen flies its own jets from the same few
+// numbers.
 
 const JET_SPEED = 92, JET_HEIGHT = 14;           // metres a second, and how far above the target
 const STRIKE_FIRST = 1.5, STRIKE_GAP = 0.45;     // from CALL to the first impact, and on to the second
@@ -29,8 +30,9 @@ function callAirStrike(p, tx, tz) {
   const side = p.x <= x ? 1 : -1, tilt = rand(-0.3, 0.3);
   const dx = +(Math.cos(tilt) * side).toFixed(3), dz = +(Math.sin(tilt) * side).toFixed(3);
   launchStrike({ owner: p, team: p.team, x, z, dx, dz, color: p.color });
-  netEvent({ e: 's', x: +x.toFixed(2), z: +z.toFixed(2), dx, dz, c: p.color });
-  feedText(`${p.name} called an air strike`, '#c77dff');
+  netEvent({ e: 's', x: +x.toFixed(2), z: +z.toFixed(2), dx, dz, c: p.color, by: players.indexOf(p) });
+  raid(p);
+  for (const q of players) if (q !== p) sendTo(q, { t: 'raid', foe: isEnemy(p, q) ? 1 : 0, by: p.name });
   sendTo(p, { t: 'buzz', ms: [80, 50, 80] });
   syncPads(true);
   return true;
@@ -168,7 +170,6 @@ function launchStrike({ owner = null, team = null, x, z, dx, dz, color }) {
   }
   strikes.push(k);
   soundAt(x, z);
-  sfxTone(0.45, 1250, 620, 0.1, 'sawtooth');
   sfxJet(0.35); sfxJet(0.8);
   soundAt();
 }

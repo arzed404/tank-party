@@ -16,7 +16,7 @@ function paintJoin(url, code) {
   $('#roomCode').textContent = code || '';
   $('#roomRow').hidden = !code;
   $('#screenHint').textContent = code
-    ? 'Friends far away: open the same link on their TV or laptop and type this code to watch and play on their own screen.'
+    ? 'Friends far away: open this link on their own TV or laptop and type the code.'
     : 'Another screen on this Wi-Fi: open this address and tap "Join another room as a screen".';
 }
 
@@ -29,6 +29,17 @@ function banner(t, s, color, dur) {
   if (dur) bannerTimer = setTimeout(bannerOff, dur * 1000);
 }
 function bannerOff() { clearTimeout(bannerTimer); bannerNow = null; $('#banner').hidden = true; }
+
+// An air strike is on its way: whose it is, but not where. A strip under the
+// score that is gone when the shells are down.
+let raidT = 0;
+function raid(p) {
+  const by = match.teams ? TEAMS[p.team] : { name: p.name, hex: p.color }, el = $('#raid');
+  el.querySelector('span').innerHTML = `from <i style="color:${by.hex}">${esc(by.name)}</i>`;
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(raidT); raidT = setTimeout(() => { el.hidden = true; }, 2600);
+  sfxSiren();
+}
 
 function feedText(text, color) {
   const el = document.createElement('div'); el.className = 'kf';
@@ -393,3 +404,7 @@ $('#again').addEventListener('click', openSetup);
 $('#toLobby').addEventListener('click', toLobby);
 $('#endBtn').addEventListener('click', () => { if (phase !== 'over' && phase !== 'lobby') endSession(); });
 $('#muteBtn').addEventListener('click', () => { muted = !muted; $('#muteBtn').textContent = muted ? 'Sound off' : 'Sound on'; if (muted) players.forEach(stopTone); else initAudio(); });
+
+// Voice chat: its button in the lobby, and in the corner of everything else.
+Voice.mount($('#lobVoice'), { cls: 'box', label: true, first: true });
+Voice.mount($('#talk'), { cls: 'box', label: true });

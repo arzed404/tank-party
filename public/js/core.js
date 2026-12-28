@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 6;
+const BUILD = 8;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -179,14 +179,14 @@ const WEAPONS = {
   // something.
   cannon: {
     key: 'cannon', name: 'Cannon', badge: 'CANNON', tint: '#ffd34d',
-    blurb: '25% a hit, flat to 22 m then down. The all-rounder.', hint: 'Line it up, then push out.',
+    blurb: '25% a hit, but it reloads in 0.8 s. The all-rounder.', hint: 'Line it up, then push out.',
     flat: true, charge: 0, v: 70, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
     dmg: 0.25, splash: 3.4, knock: 9, reload: gapFor(4), turret: 1.9, shellR: 1, trail: 0.014,
     life: 0.32, burst: true, hang: 0.25, drop: 1.45,
   },
   shotgun: {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
-    blurb: 'Seven pellets. 80% point blank, on the dirt by 12 m.', hint: 'Get right on top of them.',
+    blurb: 'Seven pellets, 80% point blank. Nothing past 12 m.', hint: 'Get right on top of them.',
     flat: true, charge: 0, v: 52, pitch: 0, grav: 0, tilt: 0, pellets: 7, spread: 0.1,
     dmg: 0.8 / 7, splash: 2.8, knock: 4, reload: gapFor(2), turret: 2.3, shellR: 0.72, trail: 0.03,
     life: 0.237, burst: true, hang: 0.25, drop: 1.45,
@@ -194,14 +194,14 @@ const WEAPONS = {
   },
   sniper: {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
-    blurb: '60% a hit, any range. Comes with a scope.', hint: 'Tap Scope and look down the barrel.',
+    blurb: '60% a hit from any range, slow to reload. Has a scope.', hint: 'Tap Scope and look down the barrel.',
     flat: true, elev: true, charge: 0, v: 170, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
     dmg: 0.6, splash: 1.6, knock: 12, reload: gapFor(2), turret: 1.15, shellR: 0.85, trail: 0.008,
     life: 99,
   },
   artillery: {
     key: 'artillery', name: 'Artillery', badge: 'ARTILLERY', tint: '#c6a2ff',
-    blurb: 'Lobs over walls. Drag the circle where you want it.', hint: 'Drag to place, let go to fire.',
+    blurb: '50% a hit, over walls. Drag the circle where you want it.', hint: 'Drag to place, let go to fire.',
     flat: false, charge: 1.15, v: [11, 31], pitch: 0.62, grav: 1, tilt: 0.6, pellets: 1, spread: 0,
     dmg: 0.5, splash: 5.2, knock: 15, reload: gapFor(2), turret: 1.7, shellR: 1.15, trail: 0.025,
     life: 8,

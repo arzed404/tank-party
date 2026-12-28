@@ -176,8 +176,8 @@ function buildSpots() {
   const s = ffaSpawn(0), at = navNearest(s.x, s.z, groundHeight(s.x, s.z));
   const out = navFlood(at, false), back = navFlood(at, true);
   NAV.home = out.map((v, k) => v & back[k]);
-  buildTeamSpots();
   buildStarts();
+  buildTeamSpots();
   buildDropSpots();
 }
 
@@ -209,8 +209,49 @@ function buildTeamSpots() {
     }
     return taken;
   };
-  for (const count in MAP.zones) NAV.spawns[count] = teamLayout(+count).bases.map(b =>
-    Object.assign(around(b, FAN.length), { posts: b.posts.map(([x, z]) => around({ x, z, a: b.a }, 4)) }));
+  for (const count in MAP.zones) {
+    const side = teamLayout(+count);
+    findPosts(side);
+    NAV.spawns[count] = side.bases.map(b => Object.assign(around(b, FAN.length), { posts: b.posts.map(([x, z]) => around({ x, z, a: b.a }, 4)) }));
+  }
+}
+// How many steps it is from `start` to everywhere else.
+function navSteps(start) {
+  const n = NAV.n, far = new Uint16Array(n * n).fill(65535);
+  let ring = [start];
+  far[start] = 0;
+  for (let s = 1; ring.length; s++) {
+    const next = [];
+    for (const k of ring) for (let d = 0; d < 8; d++) {
+      if (!(NAV.edge[k] & (1 << d))) continue;
+      const m = k + NAV_DIRS[d][0] + NAV_DIRS[d][1] * n;
+      if (far[m] === 65535) { far[m] = s; next.push(m); }
+    }
+    ring = next;
+  }
+  return far;
+}
+// Where the map names no other places for a side to come back to, they are looked
+// for: a short drive from its own camp and a long one from everybody else's, out
+// of the way of flags and points.
+function findPosts(side) {
+  const ask = side.bases.filter(b => b.found || !b.posts.length);
+  if (!ask.length) return;
+  const cell = q => navCell(q.z) * NAV.n + navCell(q.x), far = side.bases.map(b => navSteps(navNearest(b.x, b.z, groundHeight(b.x, b.z))));
+  const busy = [...side.flags, ...side.points], all = [];
+  for (const b of ask) { b.found = true; b.posts = []; }
+  for (let round = 0; round < 2; round++) for (const b of ask) {
+    const i = side.bases.indexOf(b);
+    let best = null, top = 0;
+    for (const s of NAV.starts) {
+      const k = cell(s), own = far[i][k], other = Math.min(...far.filter((_, j) => j !== i).map(f => f[k]));
+      if (own < 15 || own > 30 || other - own < 14 || busy.some(q => Math.hypot(q.x - s.x, q.z - s.z) < 10) || all.some(q => Math.hypot(q.x - s.x, q.z - s.z) < 15)) continue;
+      const seen = side.bases.some((o, j) => j !== i && !lineBlocked(o.x, groundHeight(o.x, o.z) + CFG.muzzleY, o.z, s.x, 1, s.z));
+      const v = Math.min(60, other) - (seen ? 15 : 0) + Math.min(24, Math.hypot(s.x - b.x, s.z - b.z));
+      if (v > top) { top = v; best = s; }
+    }
+    if (best) { all.push(best); b.posts.push([best.x, best.z]); }
+  }
 }
 
 // Open, level ground anywhere in the arena: where a free-for-all may begin.

@@ -191,21 +191,38 @@ function focusList() {
 // A marker under a mouse pointer is on screen by definition, and framing it
 // would chase the pointer: the camera moves, so the marker moves, so it moves.
 const mouseDriven = p => !!p.mouse || (p.kind === 'kb' && !!KB_SCHEMES[p.kbScheme]?.mouse);
+// The closest the camera can be with all of `pts` ([x, y, z]) in the picture: off
+// the edges a little, and clear of the score along the top. What is nearer to the
+// camera takes up more room, so the middle of the picture is not the middle of them.
+const FRAME = { side: 0.92, top: 0.76, bottom: 0.88 };
+function frameAll(pts, y0, least, most) {
+  const s = Math.sin(PITCH), c = Math.cos(PITCH), v = Math.tan(camera.fov * Math.PI / 360);
+  const a = FRAME.side * v * camera.aspect, t = FRAME.top * v, b = FRAME.bottom * v;
+  let right = -1e9, left = -1e9, top = -1e9, low = -1e9;
+  for (const [x, y, z] of pts) {
+    const near = s * y + c * z, up = c * y - s * z;
+    right = Math.max(right, x + a * near); left = Math.max(left, a * near - x);
+    top = Math.max(top, up + t * near); low = Math.max(low, b * near - up);
+  }
+  const at = D => { const z = (c * y0 - (top - low + (b - t) * D) / 2) / s; return { z, d: D - s * y0 - c * z }; };
+  let D = Math.max((right + left) / (2 * a), (top + low) / (t + b));
+  D += (clamp(at(D).d, least, most) - at(D).d) / (1 + c * (b - t) / (2 * s));
+  return { x: (right - left) / 2, ...at(D) };
+}
+const _pts = [];
 function updateCamera(dt) {
   let tx = 0, tz = 0, ty = 0, td = Math.max(ARENA * 1.7, DEEP * 2.3), hold = false;
   const list = focusList();
   if (list && list.length) {
-    let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
-    const take = (x, z, r = 0) => {
-      minX = Math.min(minX, x - r); maxX = Math.max(maxX, x + r); minZ = Math.min(minZ, z - r); maxZ = Math.max(maxZ, z + r);
-    };
+    _pts.length = 0;
+    const take = (x, y, z, r) => { _pts.push([x - r, y, z - r], [x + r, y, z - r], [x - r, y, z + r], [x + r, y, z + r]); };
     for (const t of list) {
-      take(t.x, t.z); ty += t.y;
+      take(t.x, t.y, t.z, list.length > 1 ? 5 : 14); ty += t.y;
       if (!t.alive) continue;
       // The artillery ring is what is being aimed, so it stays in the picture.
       const ring = t.aimRing && t.aimRing.visible ? t.aimRing : t.loadRing && t.loadRing.visible ? t.loadRing : null;
       if (ring) {
-        if (mouseDriven(t)) hold = true; else take(ring.position.x, ring.position.z, 3);
+        if (mouseDriven(t)) hold = true; else take(ring.position.x, ring.position.y, ring.position.z, 3);
       } else if (t.beam && t.beam.visible) {
         // Keep part of each player's aim line in frame - shooting at something off
         // the edge of the screen is no fun. Only part of it, though: pulling the
@@ -213,18 +230,14 @@ function updateCamera(dt) {
         // when every tank is in one corner.
         const dx = t.beamEnd.x - t.x, dz = t.beamEnd.z - t.z;
         const d = Math.hypot(dx, dz) || 1, reach = Math.min(d, 15);
-        take(t.x + dx / d * reach, t.z + dz / d * reach);
+        take(t.x + dx / d * reach, t.y, t.z + dz / d * reach, 2);
       }
     }
     ty /= list.length;
-    tx = (minX + maxX) / 2; tz = (minZ + maxZ) / 2;
-    const k = 2 * Math.tan(camera.fov * Math.PI / 360);
-    const pad = list.length > 1 ? 16 : 34;
-    const dW = (maxX - minX + pad) / (k * camera.aspect), dH = (maxZ - minZ + pad) / k * 1.04;
     // Wide enough to hold the whole arena when the round is spread across it,
     // because the point of framing everybody is that nobody falls off the edge -
     // and close enough to be worth watching when they are all in one corner.
-    td = clamp(Math.max(dW, dH), 26, ARENA * 3.6);
+    ({ x: tx, z: tz, d: td } = frameAll(_pts, ty, 26, ARENA * 3.6));
   } else if (ROLE === 'view') {
     tx = View.streamCam.x; tz = View.streamCam.z; td = View.streamCam.d;
   }

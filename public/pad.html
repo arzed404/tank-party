@@ -55,6 +55,16 @@ input:focus{outline:none;border-color:var(--fg)}
 .btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--line)}
 .btn:disabled{opacity:.35}
 #joinStatus{min-height:1.3em;font-size:14px}
+#join p{margin:0}
+#join.looking #joinStatus::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--fg);animation:turn .9s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+#ways{display:grid;gap:10px}
+.way{display:flex;align-items:center;gap:14px;min-height:84px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--fg);text-align:left;font-family:var(--body);touch-action:manipulation}
+.way:active{transform:scale(.98);border-color:var(--fg)}
+.way svg{width:42px;height:42px;flex:none;fill:var(--hot)}
+.way svg .o{fill:none;stroke:var(--hot);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.way b{display:block;font-size:18px;font-weight:800}
+.way i{display:block;margin-top:3px;font-style:normal;font-size:14px;line-height:1.25;color:var(--dim)}
 #joinMore{display:flex;flex-direction:column;align-items:center;gap:18px}
 .btn.tiny{font-size:12px;padding:8px 12px;opacity:.6}
 #diag{margin:0;max-width:min(420px,96vw);max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-word;
@@ -69,8 +79,13 @@ input:focus{outline:none;border-color:var(--fg)}
   #join input#room,#join input#name{padding:10px 14px;min-width:0}
   #join form .btn{padding:13px 20px}
   #joinMore{flex-direction:row;gap:22px}
+  #ways{grid-column:1/-1;grid-template-columns:1fr 1fr}
+  .way{min-height:78px;padding:10px 14px}
 }
-@media (orientation:landscape) and (max-height:265px){ #join>p{display:none} }
+@media (orientation:landscape) and (max-height:265px){
+  #join{gap:7px}
+  #join:not(.offered)>p,#join.offered h1,#joinStatus:empty{display:none}
+}
 
 /* Top bar */
 #pad{gap:6px}
@@ -214,7 +229,7 @@ input:focus{outline:none;border-color:var(--fg)}
 #mapDrop:not(:disabled){animation:abpulse 1.2s ease-in-out infinite}
 #mapBack{flex:none;height:48px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--fg);font:800 13px var(--body);letter-spacing:.06em;text-transform:uppercase;touch-action:manipulation}
 #mapDrop:active,#mapBack:active{transform:scale(.97)}
-.mapping #abil,.mapping #aimZone,.mapping #status{display:none}
+.mapping #abil,.mapping #aimZone,.mapping .line{display:none}
 @media (max-height:460px) and (orientation:landscape){ .mapping .bar{display:none} }
 
 /* Looking down the scope. The picture is the game itself, drawn from the end of
@@ -270,6 +285,12 @@ input:focus{outline:none;border-color:var(--fg)}
   padding:8px 18px;border-radius:14px;background:#12161a;border:2px solid var(--tc);box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
 #toast b{font:900 18px var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--tc)}
 #toast span{font-weight:700;font-size:13px}
+#toast.alarm{background:#a11d14;border-color:#ff8a7a;animation:raid .5s ease-in-out 3}
+@keyframes raid{50%{background:#e23524}}
+/* Down the scope it is one line at the top edge, clear of the crosshair. */
+#scope #toast{top:6px;padding:5px 14px}
+#scope #toast span{display:none}
+@media (orientation:portrait){ #scope #toast{top:64px} }
 
 /* Getting ready: the gun, the side and the button. The same panel serves the
    lobby, the start of a round and the way back in after being destroyed. */
@@ -293,7 +314,7 @@ input:focus{outline:none;border-color:var(--fg)}
   .prep>*,.prep .loadout>*{grid-column:2}
   .prep .pvslot{grid-column:1;grid-row:2/span 5;position:relative;min-height:84px}
   .prep .pv{position:absolute;inset:0;height:auto}
-  .covered #status{display:none}               /* the panel already says it */
+  .covered .line{display:none}                 /* the panel already says it */
   .prep h2{font-size:18px}
   .prep .last{font-size:11px}
   .prep .opt{padding:9px 5px;justify-content:center;min-height:42px}
@@ -355,6 +376,7 @@ input:focus{outline:none;border-color:var(--fg)}
 #fsBtn,#menuBtn{font-size:11px;padding:7px 9px}
 #fsBtn svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .sidebtns{display:flex;gap:6px}
+.line .vc{display:none}
 /* This page and the big screen are different versions of the game. */
 #stale{align-items:center;justify-content:center;gap:16px;text-align:center;z-index:30;background:var(--bg)}
 #stale p{margin:0;max-width:440px;line-height:1.5}
@@ -362,6 +384,13 @@ input:focus{outline:none;border-color:var(--fg)}
 @media (orientation:portrait){
   .bar{gap:8px}
   #ping:not(.bad){display:none}
+  /* The bar is full, so the microphone is on the line below it. */
+  .bar .vc{display:none}
+  .line{display:flex;align-items:center;gap:8px;height:38px}
+  .line .vc:not([hidden]){display:inline-flex}
+  .line .vcWho b{max-width:4.2em}
+  #status{flex:1;max-height:38px;overflow:hidden;line-height:1.15}
+  #status.big{font-size:17px}
   .controls{flex-direction:column}
   #mapZone{flex:3;flex-direction:column;order:-1}
   #mapCv{width:100%;height:0}
@@ -377,21 +406,28 @@ input:focus{outline:none;border-color:var(--fg)}
   #abil.scoped #buff{min-width:74px;padding:0 3px}
   #abil.scoped #lockBtn{width:64px}
 }
+@media (orientation:portrait) and (max-width:380px){ .bar{gap:6px} #ping{min-width:0} }
 </style>
+<link rel="stylesheet" href="voice.css">
 </head>
 <body>
 
 <section id="join" class="screen">
   <h1>Tank Party</h1>
-  <p class="muted" style="margin:0">Your phone is the controller.</p>
+  <p id="lead" class="muted">Your phone is the controller.</p>
   <form id="joinForm" autocomplete="off">
     <input id="room" maxlength="8" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" hidden>
     <input id="name" maxlength="12" placeholder="Your name" enterkeyhint="go" required>
-    <button class="btn" type="submit">Join game</button>
+    <button class="btn" type="submit" id="joinBtn">Join game</button>
+    <div id="ways" hidden>
+      <button type="button" class="way" id="wayPad"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M7.3 5.6h9.4a5 5 0 0 1 4.9 4.1l1 5.9a2.6 2.6 0 0 1-4.5 2.2l-2.4-2.6H8.3l-2.4 2.6a2.6 2.6 0 0 1-4.5-2.2l1-5.9a5 5 0 0 1 4.9-4.1zM8.2 8.4v4M6.2 10.4h4"/><circle cx="15.2" cy="11.7" r="1.25"/><circle cx="17.6" cy="9.2" r="1.25"/></svg><span><b>As the controller</b><i>Watch the big screen, steer from here</i></span></button>
+      <button type="button" class="way" id="wayHere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 1.5h8A2.5 2.5 0 0 1 18.5 4v16a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 20V4A2.5 2.5 0 0 1 8 1.5zM7.7 5v12.5h8.6V5zM12 18.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg><span><b>On this phone</b><i>See the battle right here</i></span></button>
+    </div>
   </form>
   <div id="joinStatus" class="muted"></div>
   <div id="joinMore">
     <a id="playLink" class="muted" href="/play">No big screen near you? Play on this phone</a>
+    <button type="button" id="otherBtn" class="btn ghost tiny" hidden>Another room</button>
     <button type="button" id="diagBtn" class="btn ghost tiny">Connection details</button>
   </div>
   <pre id="diag" hidden></pre>
@@ -409,7 +445,7 @@ input:focus{outline:none;border-color:var(--fg)}
       <button id="fsBtn" class="btn ghost" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
   </div>
-  <div id="status">Connecting...</div>
+  <div class="line"><div id="status">Connecting...</div></div>
   <div class="controls">
     <div id="stickZone" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Drive</div></div>
     <div id="abil">
@@ -475,11 +511,12 @@ input:focus{outline:none;border-color:var(--fg)}
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/link.js"></script>
+<script src="js/voice.js"></script>
 <script>
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 6;
+const PAGE_BUILD = 8;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -514,12 +551,11 @@ const viaScreen = (params.get('via') || '').replace(/[^a-z0-9]/gi, '').slice(0, 
 const modeReady = findMode().then(found => {
   mode = found.mode;
   if (mode === 'online' && !room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
-  if (mode === 'local' || room) $('#playLink').href = '/play' + (room ? '?room=' + room : '?join');
 });
 const link = makeLink({
   id: myId, role: 'pad', onText: onMessage, say: t => setStatus(t, false),
-  onOpen(){ setStatus(link.quiet ? 'The game is not answering. Its screen may be asleep or in the background.' : 'Connected. Waiting for the screen...'); hello(); },
-  onDown(){ linkLost(); if (!giveUpIfLost()) setStatus('Reconnecting...', false); },
+  onOpen(){ setStatus(link.quiet ? 'The game is not answering. Its screen may be asleep or in the background.' : 'Connected. Waiting for the screen...'); if (asking) ask(); else hello(); },
+  onDown(){ clearTimeout(askT); Voice.lost(); linkLost(); if (!giveUpIfLost()) setStatus('Reconnecting...', false); },
 });
 
 // Everything we know about why this phone is not talking to the big screen,
@@ -533,6 +569,7 @@ async function showDiag(el){
     'page     ' + location.host + location.pathname + '   version ' + PAGE_BUILD,
     'mode     ' + (mode || 'deciding') + (room ? '   room ' + room : ''),
     ...link.info(),
+    Voice.info(),
     'library  ' + (window.Peer ? 'loaded' : 'MISSING') + '   webrtc ' + (window.RTCPeerConnection ? 'yes' : 'NO') + '   ice cfg #' + rtcPickName(),
     'ice test ' + ice,
     'session  ' + (everOpen ? 'was live' : 'never started') + (window.__fault ? '   fault ' + window.__fault : ''),
@@ -540,9 +577,67 @@ async function showDiag(el){
   ].join('\n');
 }
 
-function hello(){ if (!barred) raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined })); }
+function hello(){
+  if (barred) return;
+  raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined }));
+  if (mode === 'online') Voice.up(raw, true);
+}
 let askedAt = 0;
 const connect = () => { askedAt = performance.now(); link.start(mode, room); };
+
+// What sort of game is this? It is asked before this phone takes a seat in it. On a
+// big screen there is a choice: the controller, or the whole game on this phone. One
+// that runs on somebody's phone has no screen to look at, so it goes straight on to
+// the page that has the picture. `asking` counts the times, and is 0 once it is settled.
+let asking = 0, askT = 0, offered = false, byItself = false;
+const saved = { get(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k,v); } catch(e){} } };
+function look(itself){
+  if (link.wanted) link.close();
+  asking = 1; clearTimeout(askT); byItself = !!itself;
+  offer(false); $('#join').classList.add('looking');
+  setStatus(room ? `Looking for room ${room}...` : 'Looking for the game...');
+  connect();
+}
+function ask(){
+  clearTimeout(askT);
+  raw('{"t":"who"}');
+  askT = setTimeout(() => { if (++asking > 2) enter(); else ask(); }, 2600);       // an older game does not know the question
+}
+function offer(on){
+  offered = on; $('#join').classList.toggle('offered', on);
+  $('#ways').hidden = !on; $('#joinBtn').hidden = on || byItself;
+  if (on) { $('#room').hidden = true; $('#room').required = false; $('#join').classList.remove('looking'); $('#joinStatus').textContent = ''; }
+  $('#lead').textContent = on ? 'This game is on a big screen. How do you want to play?' : 'Your phone is the controller.';
+  $('#lead').hidden = byItself && !on;
+  $('#otherBtn').hidden = mode === 'local' || !(on || byItself);
+  $('#playLink').hidden = on || mode === 'local' || !!room;
+}
+function answered(m){
+  clearTimeout(askT);
+  if (!asking) return;
+  if (m.v !== PAGE_BUILD) { outOfDate(m.v || 0); return; }
+  if (!m.tv && !viaScreen) { toPhone(); return; }
+  // The question can wait as long as it likes. The line to the game does not.
+  askT = setTimeout(() => { if (asking) link.close(); }, 60e3);
+  offer(true);
+}
+// The other page has the picture as well. If it knows who this is, it goes straight in.
+function toPhone(){
+  if (store.get('tp_name')) saved.set('tp_in', room || 'here');
+  sayGoodbye();
+  location.replace('/play' + (room ? '?room=' + room : '?join'));
+}
+// Settled: this phone is the controller, and takes its seat.
+function enter(){
+  clearTimeout(askT);
+  asking = 0; offer(false); $('#join').classList.remove('looking');
+  myName = myName || store.get('tp_name') || 'Player';
+  $('#join').hidden = true; $('#pad').hidden = false;
+  requestAnimationFrame(resetStick);
+  keepAwake();
+  askedAt = performance.now();
+  if (!link.wanted) connect(); else if (link.way) hello();
+}
 // Been at it for a while and still not in: say so, and offer a way back.
 setInterval(() => {
   if (!link.wanted || everOpen || !inRoom() || performance.now() - askedAt < 12000) return;
@@ -559,11 +654,12 @@ function pushInput(force){
   if (!force && now - lastSendAt < 8) { clearTimeout(sendTimer); sendTimer = setTimeout(() => pushInput(true), 8); return; }
   lastSent = s; lastSendAt = now; raw(s);
 }
-setInterval(() => pushInput(true), 250);
+setInterval(() => { if (!asking) pushInput(true); }, 250);
 setInterval(() => raw(`p,${performance.now().toFixed(1)}`), 1000);
 
 // Closing the tab gives up the slot straight away, so nobody is left as a ghost.
 function sayGoodbye(){
+  Voice.down();
   if (!link.wanted) return;
   raw(JSON.stringify({ t:'bye' }));
   link.close();
@@ -611,6 +707,7 @@ function onMessage(data){
     return;
   }
   if (/^\{"t":"[wf]"/.test(data)) { Sight.feed(data); return; }      // the match itself, for the scope's picture
+  if (c0 === 118 || c0 === 86) { Voice.hear(data); return; }         // 'v', 'V' = somebody talking
   let m; try { m = JSON.parse(data); } catch(e){ return; }
   if (m.t === 'p') {
     const rtt = Math.round(performance.now() - m.ts);
@@ -628,16 +725,13 @@ function onMessage(data){
     leaveRoom(mode === 'online' ? 'The big screen removed you from the game. Enter a room code to join again.'
       : 'The big screen removed you from the game. Tap Join game to come back.');
   } else if (m.t === 'nohost') {
+    clearTimeout(askT);                           // nobody to answer yet: they say hello when they are there
     if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
     else setStatus('Open the game on the big screen.', false);
   }
-  else if (m.t === 'play') {
-    // It is a phone that runs this game, so there is no big screen to look at. The
-    // other page has the picture as well, and goes straight in.
-    try { sessionStorage.setItem('tp_in', room || 'here'); } catch (e) {}
-    link.close();
-    location.replace('/play' + (room ? '?room=' + room : '?join'));
-  }
+  else if (m.t === 'vt' || m.t === 'vr') Voice.news(m);
+  else if (m.t === 'here') answered(m);
+  else if (m.t === 'play') toPhone();           // it is a phone that runs this game: there is no big screen to look at
   else if (m.t === 'full') setStatus('The game is full.', false);
   else if (m.t === 'old') outOfDate(m.v);
   else if (m.t === 's') {
@@ -648,21 +742,33 @@ function onMessage(data){
   else if (m.t === 'plan' || m.t === 'mp') StrikeMap.feed(m);
   else if (m.t === 'hit') Sight.hit(!!m.k);
   else if (m.t === 'got') showPickup(PICKUPS[m.k]);
+  else if (m.t === 'raid') showRaid(!!m.foe, m.by);
   else if (m.t === 'buzz') buzz(m.ms || 40);
-  else if (m.t === 'hello?') hello();
+  else if (m.t === 'hello?') { if (asking) ask(); else hello(); }
 }
 
 // ---------- UI ----------
 let toastT = 0;
 function showPickup(def){
   if (!def) return;
+  toast(def.name, def.does, def.css, 3200);
+}
+function toast(title, text, color, ms, alarm){
   const t = $('#toast');
-  t.style.setProperty('--tc', def.css);
-  t.firstElementChild.textContent = def.name;
-  t.lastElementChild.textContent = def.does;
+  t.style.setProperty('--tc', color);
+  t.classList.toggle('alarm', !!alarm);
+  t.firstElementChild.textContent = title;
+  t.lastElementChild.textContent = text;
   t.hidden = false;
   clearTimeout(toastT);
-  toastT = setTimeout(() => { t.hidden = true; }, 3200);
+  toastT = setTimeout(() => { t.hidden = true; }, ms);
+}
+// Somebody has called an air strike. Whether it is meant for you, but not where.
+function showRaid(foe, by){
+  if (!$('#overlay').hidden) return;                    // not in the fight right now
+  if (!foe) { toast('Friendly air strike', `Inbound, called by ${by}`, '#7cc4ff', 2600); return; }
+  toast('Enemy air strike inbound', 'Keep moving', '#fff', 2600, true);
+  buzz([140, 60, 140]);
 }
 // The two things a phone decides: which gun, and before a team match, which side.
 const GUNS = `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
@@ -712,7 +818,7 @@ function syncSides(box){
   warn.hidden = !s.one;
   if (s.one) warn.textContent = `Everyone is on ${TEAMS[s.team].name}. Somebody has to switch before it can start.`;
 }
-function setStatus(text, big){ const el = $('#status'); el.textContent = text; el.classList.toggle('big', !!big); }
+function setStatus(text, big){ const el = $(asking ? '#joinStatus' : '#status'); if (offered) return; el.textContent = text; el.classList.toggle('big', !!big); }
 
 // End of session: your rank, the full table, and a way out to another room.
 function resultsHtml(s){
@@ -737,6 +843,7 @@ function resultsHtml(s){
 // Hand the slot back and return to the code prompt, ready for a different room.
 function leaveRoom(why){
   sayGoodbye();
+  clearTimeout(askT); asking = 0; byItself = false;
   Sight.close(); StrikeMap.close();
   state = { phase:'lobby', alive:false, wp:'cannon' };
   seated = lobbyHidden = false;
@@ -753,6 +860,7 @@ function leaveRoom(why){
   } else {
     $('#joinStatus').textContent = why || 'Session finished. Tap Join game to come back.';
   }
+  offer(false); $('#join').classList.remove('looking');
 }
 
 function render(){
@@ -866,18 +974,29 @@ $('#diagBtn').addEventListener('click', () => showDiag($('#diag')));
 $('#joinForm').addEventListener('submit', async e => {
   e.preventDefault();
   await modeReady;
-  if (mode === 'online' && !room) {
+  keepName();
+  if (offered || byItself) return;              // Enter on the keyboard is the end of the name, and no choice
+  if (mode === 'online' && !$('#room').hidden) {
     room = cleanCode($('#room').value);
     if (!room) { $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; return; }
   }
+  look();
+});
+function keepName(){
+  $('#name').blur();
   myName = $('#name').value.trim().slice(0, 12) || 'Player';
   store.set('tp_name', myName);
-  $('#name').blur();
-  $('#join').hidden = true; $('#pad').hidden = false;
-  requestAnimationFrame(resetStick);
-  goFullscreen();
-  keepAwake();
-  connect();
+}
+$('#otherBtn').addEventListener('click', () => leaveRoom('Enter the room code shown on the big screen.'));
+$('#wayPad').addEventListener('click', () => { if (!$('#joinForm').reportValidity()) return; keepName(); goFullscreen(); enter(); });
+$('#wayHere').addEventListener('click', () => { if (!$('#joinForm').reportValidity()) return; keepName(); toPhone(); });
+// Opened by a QR code or a link: which game it is, is known, so go and find it. And
+// from the phone page, where they have just said that they want the controller.
+modeReady.then(() => {
+  if (mode !== 'local' && !room) return;
+  const sure = saved.get('tp_pad') === (room || 'here');
+  saved.set('tp_pad', null);
+  if (sure) { fullDue = true; enter(); } else look(true);
 });
 let wakeLock = null;
 function keepAwake(){ try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {} }
@@ -886,7 +1005,12 @@ document.addEventListener('visibilitychange', () => {
   keepAwake();
   wakeLink();
 });
+// Full screen has to be asked for with a tap. Whoever got in without one gets it
+// with the first thing they touch.
+let fullDue = false;
+for (const type of ['pointerup', 'click']) addEventListener(type, () => { if (fullDue && inRoom()) goFullscreen(); });
 function goFullscreen(){
+  fullDue = false;
   const el = document.documentElement;
   try {
     const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI:'hide' }) : el.webkitRequestFullscreen && el.webkitRequestFullscreen();
@@ -894,6 +1018,8 @@ function goFullscreen(){
   } catch(e){}
 }
 $('#fsBtn').addEventListener('click', goFullscreen);
+Voice.mount($('.sidebtns'), { cls: 'box', first: true });
+Voice.mount($('.line'), { cls: 'box' });
 $('#fsBtn').hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);      // iPhones have none
 
 // ---------- Power-ups ----------

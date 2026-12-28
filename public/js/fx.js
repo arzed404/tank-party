@@ -228,6 +228,21 @@ function sfxJet(delay) {
   const g = actx.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + 1.7);
   src.connect(bp); bp.connect(g); g.connect(out); src.start(t); src.stop(t + 1.75);
 }
+// The siren before an air strike: one long rise and fall. It comes from nowhere in
+// particular, so it says that something is coming and not where to.
+function sfxSiren() {
+  const out = actx && !muted && speaker(); if (!out) return;
+  const t = actx.currentTime, lp = actx.createBiquadFilter(), g = actx.createGain();
+  lp.type = 'lowpass'; lp.frequency.value = 1500;
+  g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.17, t + 0.12);
+  g.gain.setValueAtTime(0.17, t + 1.1); g.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
+  for (const f of [1, 1.26]) {
+    const o = actx.createOscillator(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(290 * f, t); o.frequency.linearRampToValueAtTime(640 * f, t + 0.7); o.frequency.linearRampToValueAtTime(320 * f, t + 1.55);
+    o.connect(lp); o.start(t); o.stop(t + 1.6);
+  }
+  lp.connect(g); g.connect(out);
+}
 function startTone(p) {
   soundAt(p.x, p.z);
   const out = actx && !muted && !p.tone && speaker();

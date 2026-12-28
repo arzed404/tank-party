@@ -122,7 +122,11 @@ const holeArt = (() => {
   });
   const glow = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false };
   const flat = new THREE.PlaneGeometry(2, 2); flat.rotateX(-Math.PI / 2);
-  return { halo, gloom, disc, swirl, glow, flat, ball: new THREE.SphereGeometry(1, 28, 20), black: new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }), ring: new THREE.RingGeometry(0.8, 1, 56) };
+  // The shock front: sharp on the outside, trailing off to nothing behind it.
+  const ring = new THREE.RingGeometry(0.62, 1, 64, 4), at = ring.getAttribute('position'), tint = [];
+  for (let i = 0; i < at.count; i++) { const v = Math.pow((Math.hypot(at.getX(i), at.getY(i)) - 0.62) / 0.38, 3); tint.push(v, v, v); }
+  ring.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
+  return { halo, gloom, disc, swirl, glow, flat, ball: new THREE.SphereGeometry(1, 28, 20), black: new THREE.MeshBasicMaterial({ color: 0x000000, fog: false }), ring };
 })();
 
 // `owner` is only known on the host.
@@ -146,7 +150,7 @@ function openHole({ owner = null, team = null, x, y, z }) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   h.floor = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: A.swirl, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3 }));
   h.floor.position.set(x, 0, z); h.floor.renderOrder = 1;
-  h.wave = new THREE.Mesh(A.ring, new THREE.MeshBasicMaterial({ color: 0xffd9a0, opacity: 0, ...A.glow }));
+  h.wave = new THREE.Mesh(A.ring, new THREE.MeshBasicMaterial({ color: 0xffc98a, vertexColors: true, opacity: 0, ...A.glow }));
   h.wave.rotation.x = -Math.PI / 2; h.wave.position.set(x, y + 0.4, z); h.wave.visible = false;
   scene.add(h.grp, h.floor, h.wave);
   holes.push(h);
@@ -178,7 +182,7 @@ function updateHoles(dt) {
       }
       const a = -left / 0.55;
       if (a >= 1) { dropHole(h); holes.splice(i, 1); continue; }
-      h.wave.scale.setScalar(1 + Math.sqrt(a) * (HOLE.blast + 1.5)); h.wave.material.opacity = 0.9 * (1 - a);
+      h.wave.scale.setScalar(1 + Math.sqrt(a) * (HOLE.blast + 1.5)); h.wave.material.opacity = 0.85 * (1 - a) * (1 - a);
       continue;
     }
     // Opens with a snap, breathes, and shrinks to a point right before the bang.
@@ -207,8 +211,8 @@ function holeFx(x, y, z) {
   emit(x, y + HOLE.up, z, { count: 34, color: [0xffffff, 0xffd08a, 0xff8a2a, 0x8a5cff], size: 0.42, grow: 0.5, life: 0.75, speed: 19, up: 2 });
   emit(x, y + 0.5, z, { count: 14, color: [0x3a3632, 0x6b6157, 0xffb347], size: 0.2, grow: 0.9, life: 1, speed: 12, up: 9, gravity: 24 });
   emit(x, y + 0.8, z, { count: 12, color: [0x4a4440, 0x6b6560], size: 0.8 * SMOKE.size, grow: 3.2 * SMOKE.grow, life: 1.5, speed: 3, up: 3, opacity: 0.7 * SMOKE.op });
-  scorch(x, z, 3.2);
-  flash(x, y + 2, z, 7);
+  scorch(x, z, 2.2);
+  flash(x, y + 2, z, 3.4);
   shake(0.7, x, z);
   soundAt(x, z); sfxBoom(1.5); sfxTone(0.5, 60, 24, 0.5, 'square'); soundAt();
 }

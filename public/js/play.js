@@ -26,18 +26,30 @@ const Play = (() => {
     UI.opened(''); refreshLobby();
     initNet();
   }
-  // Somebody else's is running it.
-  function join(code, name) {
+  // Somebody else's is running it. `sure`: they have been in it before, from here.
+  function join(code, name, sure) {
     if (Room.as) return;
-    goFull(); awake(); initAudio();
+    awake(); initAudio();
     Room.as = 'guest'; ROLE = 'view'; Room.code = code;
     Room.url = Room.local ? `${location.origin}/play?join` : `${location.origin}/play?room=${code}`;
     document.body.classList.add('guest');
-    keep.set('tp_in', code || 'here'); keep.set('tp_host', null);
+    keep.set('tp_host', null);
+    if (sure) settled();
     address(Room.local ? '?join' : `?room=${code}`);
     clearField();
     UI.waiting(Room.local ? 'Looking for the game' : `Joining ${code}`); UI.opened(Room.url);
-    View.enter(code);
+    View.enter(code, sure);
+  }
+  // It is this page they play on, so a reload comes straight back to it.
+  function settled() { keep.set('tp_in', Room.code || 'here'); goFull(); }
+  // In front of a big screen, and they would rather steer: over to the page for that.
+  function asPad() {
+    if (leaving) return;
+    leaving = true; document.body.classList.add('leaving');
+    keep.set('tp_in', null); keep.set('tp_pad', Room.code || 'here');
+    const to = '/pad' + (Room.code ? `?room=${Room.code}` : '');
+    View.hangUp(); Room.as = '';
+    setTimeout(() => location.replace(to), 60);
   }
   // Out of it, by starting this page over: nothing left behind, and everybody told.
   // The new page may take a moment to arrive, so this one stops and is covered up.
@@ -46,7 +58,7 @@ const Play = (() => {
     if (leaving) return;
     leaving = true; document.body.classList.add('leaving');
     keep.set('tp_host', null); keep.set('tp_in', null);
-    if (Room.as === 'guest') View.hangUp(); else if (Room.as === 'host') announceEnd();
+    if (Room.as === 'guest') View.hangUp(); else if (Room.as === 'host') { Voice.down(); announceEnd(); }
     Room.as = '';
     setTimeout(() => location.replace(location.pathname + (/[?&]here\b/.test(location.search) ? '?here' : '')), 60);
   }
@@ -67,10 +79,15 @@ const Play = (() => {
   }
 
   // ---------------- Looking after the phone ----------------
+  // Full screen has to be asked for with a tap. Whoever got in without one, by a
+  // link, gets it with the first thing they touch.
+  let fullDue = false, refused = 0;
   function goFull() {
     const el = document.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
+    fullDue = false;
     if (!ask || document.fullscreenElement || document.webkitFullscreenElement || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) { sideways(); return; }
-    try { const p = ask.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(sideways, () => {}); } catch (e) {}
+    if (navigator.userActivation && !navigator.userActivation.isActive) { fullDue = true; return; }
+    try { const p = ask.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(sideways, () => { fullDue = !refused++; }); } catch (e) {}
   }
   function sideways() { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p) p.catch(() => {}); } catch (e) {} }
   let lock = null;
@@ -82,7 +99,7 @@ const Play = (() => {
     if (Room.as === 'guest') View.wake();
   });
   // A phone lets a page make a sound once it has been touched, and forgets that easily.
-  for (const type of ['pointerup', 'click']) addEventListener(type, () => { if (Room.as) initAudio(); });
+  for (const type of ['pointerup', 'click']) addEventListener(type, () => { if (!Room.as) return; initAudio(); if (fullDue) goFull(); });
 
   // A canvas that has changed size is an empty one until something is drawn on it, so
   // whichever frame that happens in has to draw.
@@ -202,10 +219,13 @@ const Play = (() => {
     Room.local = found.mode === 'local';
     if (Room.local) UI.startWith('', q.has('join'));
     if (location.protocol === 'file:') { UI.startMsg('Start the server first: node server.js'); return; }
+    const name = memo.get('tp_name'), asked = room || (Room.local && q.has('join'));
     // The page was only reloaded: straight back to where it was.
-    if (keep.get('tp_host') && !room && !q.has('join')) host(memo.get('tp_name') || 'Player');
-    else if (keep.get('tp_in') && (keep.get('tp_in') === room || (Room.local && q.has('join')))) join(room, memo.get('tp_name') || 'Player');
+    if (keep.get('tp_host') && !room && !q.has('join')) host(name || 'Player');
+    else if (asked && keep.get('tp_in') === (room || 'here')) join(room, name || 'Player', true);
+    // Asked in, by a link or a QR code, and we know who they are: nothing left to type.
+    else if (asked && name) join(room, name);
   }
-  return { host, join, quit, again, preview, goFull, boot, ratio: Fine.ratio };
+  return { host, join, settled, asPad, quit, again, preview, goFull, boot, ratio: Fine.ratio };
 })();
 Play.boot();

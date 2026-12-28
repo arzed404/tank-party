@@ -52,8 +52,8 @@ a{color:inherit}
 .page>header,.sheet>header{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
 .tools{display:flex;gap:8px;flex:none}
 .card{background:var(--card);padding:12px;clip-path:var(--cut);min-height:0;min-width:0}
-body[data-at=start] #shade,body[data-at=wait] #shade{opacity:1;background:linear-gradient(90deg,rgba(7,11,14,.93) 0,rgba(7,11,14,.72) 38%,rgba(7,11,14,0) 74%)}
-body[data-at=lobby] #shade,body[data-at=over] #shade{opacity:1;background:rgba(7,11,14,.62)}
+body:is([data-at=start],[data-at=wait]) #shade{opacity:1;background:linear-gradient(90deg,rgba(7,11,14,.93) 0,rgba(7,11,14,.72) 38%,rgba(7,11,14,0) 74%)}
+body:is([data-at=lobby],[data-at=over],[data-at=ask]) #shade{opacity:1;background:rgba(7,11,14,.62)}
 body[data-at=ready] #shade{opacity:1;background:linear-gradient(0deg,rgba(7,11,14,.9) 0,rgba(7,11,14,.35) 48%,rgba(7,11,14,0) 66%,rgba(7,11,14,.5) 100%)}
 body[data-at=out] #shade{opacity:1;background:linear-gradient(0deg,rgba(7,11,14,.86) 0,rgba(7,11,14,0) 52%)}
 
@@ -61,7 +61,7 @@ body[data-at=out] #shade{opacity:1;background:linear-gradient(0deg,rgba(7,11,14,
 #start h1{font-size:clamp(50px,19vh,92px);letter-spacing:-.01em;line-height:.86;transform:skewX(-7deg);transform-origin:0 100%}
 #start h1 em{font-style:normal;color:var(--accent)}
 #tagline{margin-top:8px;color:var(--dim);font-size:17px}
-#start .forms{display:grid;gap:10px;width:min(400px,100%);justify-items:start}
+#start .forms{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;width:min(400px,100%);justify-items:start}
 #start .row{width:100%}
 #start .row .btn.big:not(.sq){flex:1;padding:0 12px}
 .field{display:flex;align-items:center;gap:12px;width:100%;height:46px;padding:0 14px;background:rgba(255,255,255,.1);clip-path:var(--cut)}
@@ -72,13 +72,22 @@ body[data-at=out] #shade{opacity:1;background:linear-gradient(0deg,rgba(7,11,14,
 #codeForm .btn.main{flex:0 0 auto!important}
 #startMsg{min-height:20px;color:var(--bad);font-size:16px}
 #startMsg:empty{display:none}
-#padLink,#homeTip{display:inline-flex;align-items:center;gap:8px;color:var(--dim);font-size:15px;line-height:1.1;text-decoration:none;min-height:36px}
-#padLink svg,#homeTip svg{width:18px;height:18px;flex:none}
+#tvTip,#homeTip{display:inline-flex;align-items:center;gap:8px;color:var(--dim);font-size:15px;line-height:1.1;text-decoration:none;min-height:36px}
+#tvTip svg,#homeTip svg{width:18px;height:18px;flex:none}
 body.typing #start{justify-content:flex-start}
-body.typing .brand,body.typing #padLink,body.typing #homeTip{display:none}
+body.typing .brand,body.typing #tvTip,body.typing #homeTip{display:none}
 
 #wait{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px}
 #waitS{color:var(--dim);max-width:380px;min-height:40px}
+#ask{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:clamp(10px,4vh,18px)}
+#askS{margin-top:4px;color:var(--dim)}
+#askS b{color:var(--fg);letter-spacing:.06em}
+.ways{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:min(660px,100%)}
+.way{display:flex;align-items:center;gap:14px;min-height:104px;padding:12px 16px;text-align:left;background:linear-gradient(180deg,#2a363f,#1d272e);clip-path:var(--cut);transition:transform .09s,filter .15s}
+.way:active{transform:scale(.975);filter:brightness(1.3)}
+.way svg{width:46px;height:46px;flex:none;color:var(--accent)}
+.way b{display:block;font-weight:800;font-size:22px;line-height:1.05;letter-spacing:.02em;text-transform:uppercase}
+.way i{display:block;margin-top:4px;font-style:normal;font-size:16px;line-height:1.15;color:var(--dim)}
 .spin{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.16);border-top-color:var(--accent);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 
@@ -273,7 +282,11 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 @keyframes blink{50%{opacity:.45}}
 #menuBtn{position:absolute;right:calc(var(--sr) - 4px);top:calc(var(--st) - 4px);width:44px;height:40px;display:grid;place-items:center;pointer-events:auto;color:rgba(255,255,255,.85);filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 #menuBtn svg{width:24px;height:24px}
-#feed{position:absolute;right:calc(var(--sr) + 42px);top:var(--st);display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:calc(50% - var(--sr) - 180px);font-size:14.5px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
+#hud .vc{position:absolute;right:calc(var(--sr) + 41px);top:calc(var(--st) - 4px)}
+#ready .vc{margin:6px 0 0 -10px}
+#crew{position:relative}
+#crew .vc{display:none}
+#feed{position:absolute;right:calc(var(--sr) + 4px);top:calc(var(--st) + 38px);display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:calc(50% - var(--sr) - 84px);font-size:14.5px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
 #feed div{max-width:100%;display:flex;align-items:center;gap:5px;padding:1px 8px;background:rgba(9,14,18,.5);white-space:nowrap;animation:feed 4.6s linear both}
 #feed svg{width:13px;height:13px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9))}
 #feed div:nth-child(n+4){display:none}
@@ -358,7 +371,8 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 @keyframes jets{50%{box-shadow:inset 0 0 0 1.5px rgba(230,200,255,.8),0 0 0 8px rgba(201,139,255,.26)}}
 #nope{background:rgba(10,15,19,.7)}
 #nope.over{background:var(--hot);transform:scale(1.18)}
-body.lobbing #fix,body.lobbing #ads,body.lobbing #jets,body.lobbing #menuBtn,body.lobbing #feed{opacity:0;pointer-events:none}
+body.lobbing #fix,body.lobbing #ads,body.lobbing #jets,body.lobbing #menuBtn,body.lobbing #feed,body.lobbing #hud .vc{opacity:0;pointer-events:none}
+body.lobbing #hud .vc button{pointer-events:none}
 #tip{position:absolute;left:50%;top:calc(var(--st) + 60px);transform:translateX(-50%);padding:5px 14px;background:var(--glass);font-size:16px;color:#e9f0f4;white-space:nowrap}
 
 /* ---------- the scope ---------- */
@@ -380,7 +394,7 @@ body.lobbing #fix,body.lobbing #ads,body.lobbing #jets,body.lobbing #menuBtn,bod
 #pinchTip{position:absolute;left:0;right:0;top:14%;text-align:center;font-size:17px;text-shadow:0 1px 4px rgba(0,0,0,.9);opacity:0}
 #glass.new #pinchTip{animation:tip 4s ease-out both}
 @keyframes tip{0%,100%{opacity:0}10%,75%{opacity:1}}
-body.scoped #sight,body.scoped #fix,body.scoped #ads,body.scoped #jets,body.scoped #menuBtn,body.scoped #labels .tag,body.scoped #feed,body.scoped #radar,body.scoped #top,body.scoped #tip{display:none!important}
+body.scoped #sight,body.scoped #fix,body.scoped #ads,body.scoped #jets,body.scoped #menuBtn,body.scoped #hud .vc,body.scoped #labels .tag,body.scoped #feed,body.scoped #radar,body.scoped #top,body.scoped #tip{display:none!important}
 body.scoped #vital{z-index:1;left:calc(var(--sl) + 8px);top:calc(var(--st) + 8px);bottom:auto;transform:none}
 body.scoped #vital .hp{width:clamp(80px,14vw,130px);background:rgba(255,255,255,.2)}
 body.scoped #chips{order:1}
@@ -404,6 +418,26 @@ body.planning #toast,body.planning #hud,body.planning #labels,body.planning .tb,
 #line{position:absolute;left:50%;top:calc(var(--st) + 56px);transform:translateX(-50%);max-width:80%;padding:7px 16px;background:rgba(150,40,24,.92);font-size:16px;text-align:center;clip-path:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%)}
 #toast{position:absolute;left:50%;top:calc(var(--st) + 66px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 18px;background:var(--glass);font-size:17px;white-space:nowrap;border-left:4px solid var(--c,var(--accent));animation:toast .2s ease-out}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,-10px)}}
+/* An air strike on its way: above everything, the scope and the strike map too. */
+#raid{position:absolute;left:50%;top:calc(var(--st) + 62px);transform:translateX(-50%);z-index:6;display:flex;align-items:center;gap:10px;padding:7px 18px 7px 12px;background:#a11d14;color:#fff;white-space:nowrap;pointer-events:none;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);animation:raid .5s ease-in-out 3}
+#raid svg{width:26px;height:26px;fill:#ffd9a0;flex:none;margin-left:6px}
+#raid .cut{stroke:#a11d14;stroke-width:2.6;stroke-linecap:round}
+#raid p{margin:0;display:grid;line-height:1.1}
+#raid b{font-weight:800;font-size:19px;text-transform:uppercase;letter-spacing:.02em}
+#raid span{font-size:15px;color:#ffe0db}
+#raid.ours{background:#164a68;animation:none}
+#raid.ours svg{fill:#bfe3ff}
+#raid.ours .cut{stroke:#164a68}
+@keyframes raid{50%{background:#e23524}}
+#raid:not([hidden])~#toast{top:calc(var(--st) + 122px)}
+#banner:not([hidden])~#raid{top:calc(var(--st) + 150px)}
+#banner:not([hidden])~#raid:not([hidden])~#toast{top:calc(var(--st) + 206px)}
+/* Down the scope at the top edge, and beside the strike map rather than on it. */
+body.scoped #raid{top:calc(var(--st) + 6px)!important}
+#raid:not([hidden])~#glass #pinchTip{visibility:hidden}
+body.planning #raid{left:auto;right:calc(var(--sr) + 6px);top:calc(var(--st) + 38px)!important;width:190px;transform:none;white-space:normal;padding:7px 12px 7px 10px}
+body.planning #raid b{font-size:17px}
+@media (max-height:300px){ body.planning #raid span{display:none} #raid:not([hidden])~#plan #planTip{visibility:hidden} }
 #toast b{font-weight:800;text-transform:uppercase;color:var(--c)}
 #toast svg{width:18px;height:18px;color:var(--c);flex:none}
 #banner:not([hidden])~#toast{top:calc(var(--st) + 150px)}
@@ -414,8 +448,9 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
 
 /* ---------- held upright ---------- */
 @media (orientation:portrait){
-  body[data-at=start] #shade,body[data-at=wait] #shade{background:linear-gradient(0deg,rgba(7,11,14,.96) 0,rgba(7,11,14,.8) 42%,rgba(7,11,14,0) 76%)}
-  #start,#wait{justify-content:flex-end;padding-bottom:calc(var(--sb) + 26px)}
+  body:is([data-at=start],[data-at=wait]) #shade{background:linear-gradient(0deg,rgba(7,11,14,.96) 0,rgba(7,11,14,.8) 42%,rgba(7,11,14,0) 76%)}
+  #start,#wait,#ask{justify-content:flex-end;padding-bottom:calc(var(--sb) + 26px)}
+  .ways{grid-template-columns:1fr}
   #start h1{font-size:clamp(56px,20vw,92px)}
   #start .forms{width:100%}
   #lobby{grid-template:auto auto minmax(0,1fr) auto/1fr}
@@ -429,6 +464,12 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #menu,#menu.bare{width:100%}
   #menu .scroll{grid-template-columns:1fr}
   #warmBtn i{display:none}
+  #lobby .vc.flat{display:none}
+  #crew .vc:not([hidden]){display:inline-flex;position:absolute;right:12px;top:8px}
+  #crew>h3{line-height:30px}
+  #over .vcWho.talks :is(b,i){display:none}
+  #hud .vc{right:auto;left:calc(var(--sl) - 12px);top:calc(var(--st) + 90px);flex-direction:row-reverse}
+  #hud .vc::before,#hud .vc::after{right:auto!important;left:14px}
   #over header{flex-wrap:wrap}
   #over header>div:first-child{flex:1 1 100%}
   #over .tools{flex:1}
@@ -457,9 +498,14 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #top{left:calc(var(--sl) + 96px);right:calc(var(--sr) + 40px);transform:none}
   #tip{top:calc(var(--st) + 146px)}
   #toast{top:calc(var(--st) + 126px)}
+  #raid{top:calc(var(--st) + 126px)}
+  #raid:not([hidden])~#toast{top:calc(var(--st) + 184px)}
   body.scoped #toast{bottom:auto;top:calc(var(--st) + 72px)}
   body.planning #stick{display:none}
-  #banner:not([hidden])~#toast{top:calc(var(--st) + 200px)}
+  body.scoped #raid{top:calc(var(--st) + 68px)!important}
+  body.planning #raid{left:50%;right:auto;top:calc(var(--st) + 4px)!important;width:auto;transform:translateX(-50%);white-space:nowrap}
+  #banner:not([hidden])~#toast,#banner:not([hidden])~#raid{top:calc(var(--st) + 200px)}
+  #banner:not([hidden])~#raid:not([hidden])~#toast{top:calc(var(--st) + 258px)}
   #warmOut{left:var(--sl);top:calc(var(--st) + 100px)}
   #score{font-size:17px}
   #score .s{min-width:32px;padding:0 7px}
@@ -522,6 +568,7 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
 }
 /* And the smallest there are. */
 @media (orientation:landscape) and (max-width:600px){
+  #hud .vcWho b{max-width:3.8em}
   .gun dl div:nth-child(3){display:none}
   .guns.slim .gun{padding:0 9px}
   .guns.slim .gun b{font-size:15.5px}
@@ -537,6 +584,7 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   body.scoped #toast span{display:none}
 }
 @media (orientation:landscape) and (max-height:265px){
+  #feed div:nth-child(n+3){display:none}
   #rWho li{height:17px;font-size:13px}
   #matchBtn em{display:none}
   #tip{top:calc(var(--st) + 54px);font-size:15px}
@@ -547,4 +595,4 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #matchBtn{min-height:68px}
   #slots{grid-auto-rows:32px;gap:5px}
 }
-@media (prefers-reduced-motion:reduce){ #banner,#jets,#fix.need,.goal.con>div::before,#objs>div.con{animation:none} }
+@media (prefers-reduced-motion:reduce){ #banner,#raid,#jets,#fix.need,.goal.con>div::before,#objs>div.con{animation:none} }

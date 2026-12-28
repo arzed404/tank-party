@@ -79,6 +79,22 @@ function banner(t, s, color, dur) {
 }
 function bannerOff() { clearTimeout(bannerTimer); if (!bannerNow) return; bannerNow = null; $('#banner').hidden = true; }
 
+// An air strike is on its way: whether it is meant for you, but never where. Your
+// own needs no telling.
+let raidT = 0;
+function raid(p) {
+  const me = mine();
+  if (!Room.as || !me || p === me) return;
+  const foe = isEnemy(p, me), el = $('#raid');
+  el.classList.toggle('ours', !foe);
+  el.querySelector('b').textContent = foe ? 'Enemy air strike inbound' : 'Friendly air strike inbound';
+  el.querySelector('span').textContent = foe ? 'Keep moving' : `Called by ${p.name}`;
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(raidT); raidT = setTimeout(() => { el.hidden = true; }, 2600);
+  if (foe && me.alive) buzz([140, 60, 140]);
+  sfxSiren();
+}
+
 // The feed is short lines in a corner of a small screen. Crates coming down and
 // being picked up can be seen, so they are left out.
 function feedText(text, color) {
@@ -109,15 +125,16 @@ function popup(p, def) {
 
 // ---------------- Pages ----------------
 const UI = (() => {
-  const GUN_LINE = { cannon: 'The all-rounder', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
+  const GUN_LINE = { cannon: 'Fires the fastest', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
   const ON = {                               // what is up when
-    '#start': ['start'], '#wait': ['wait'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
+    '#start': ['start'], '#wait': ['wait'], '#ask': ['ask'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
     '#hud': ['warm', 'play', 'dead', 'out', 'watch'], '#touch': ['warm', 'play'], '#warmOut': ['warm'],
   };
   let was = '', due = 0, outFor = 0, by = null, sheet = '', noted = false;
 
   function at() {
     if (!Room.as) return 'start';
+    if (offer) return 'ask';
     const p = mine();
     if (!p || !MAP) return 'wait';
     if (phase === 'lobby') return Room.warm ? 'warm' : 'lobby';
@@ -215,7 +232,20 @@ const UI = (() => {
   // ---- on the way in ----
   function waiting(title) { $('#waitT').textContent = title; $('#waitS').textContent = ''; }
   $('#waitNo').addEventListener('click', () => Play.quit());
+  // Found it. A game on a big screen can be played two ways, and it is for whoever
+  // holds the phone to say which. One that runs on a phone leaves nothing to ask.
+  let offer = null;
+  function found(m, go) {
+    Room.tv = !!m.tv;
+    if (m.tv) { offer = go; put('#askS', Room.code ? `Room <b>${esc(Room.code)}</b> is on a big screen` : 'This game is on a big screen'); return; }
+    if (m.by) $('#waitT').innerHTML = `Joining ${own(m.by)} game`;
+    Play.settled(); go();
+  }
+  $('#askPad').addEventListener('click', () => { buzz(10); Play.asPad(); });
+  $('#askHere').addEventListener('click', () => { const go = offer; if (!go) return; buzz(10); offer = null; Play.settled(); go(); });
+  $('#askNo').addEventListener('click', () => Play.quit());
   function status(t) {
+    if (at() === 'ask') return;                  // no line to the game is needed to make up one's mind
     if (at() === 'wait') $('#waitS').textContent = t || '';
     else line(t);
   }
@@ -453,6 +483,15 @@ const UI = (() => {
     Play.quit();
   });
 
+  // ---- voice chat ----
+  // The button is over the picture and on every page round a match. In the lobby of a phone
+  // held upright there is no room for it at the top, so it is with the players there.
+  Voice.mount($('#hud'), { cls: 'air' });
+  Voice.mount($('#ready .title'), { cls: 'air left' });
+  Voice.mount($('#lobby .tools'), { cls: 'tool flat', first: true });
+  Voice.mount($('#crew'), { cls: 'tool tall' });
+  Voice.mount($('#over .tools'), { cls: 'tool', first: true });
+
   // ---- a word ----
   // One question or one piece of news, over everything else.
   let onGo = null, onNo = null;
@@ -491,7 +530,7 @@ const UI = (() => {
 
   function stale() { due = 0; }
   return {
-    at, update, stale, line, status, waiting, opened, startWith, startMsg, choice, fell, watched, news, note, toast, hush, close,
+    at, update, stale, line, status, waiting, found, opened, startWith, startMsg, choice, fell, watched, news, note, toast, hush, close,
     busy: () => !!sheet || noted, sheet: () => sheet, sens: () => Opt.sens / 100, killer: () => by, now: () => was,
   };
 })();
@@ -502,6 +541,7 @@ const PhoneFace = {
   status(t) { UI.status(t); },
   ping() {},
   news(what, v) { UI.news(what, v); },
+  here(m, go) { UI.found(m, go); },
   welcome(m) { Room.tv = !!m.tv; if (m.room) { Room.code = m.room; Room.url = `${location.origin}/play?room=${m.room}`; } UI.opened(Room.url); },
   seat(m) { heard(m); },
   world() { UI.stale(); Hud.stale(); },

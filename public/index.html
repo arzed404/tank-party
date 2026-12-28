@@ -105,10 +105,22 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     @keyframes clkpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 #topRight{position:absolute;top:12px;right:14px;display:flex;gap:8px;pointer-events:auto}
 #topRight .btn{background:var(--panel)}
+#lobVoice{display:flex;align-items:center;gap:12px}
+#lobVoice .vc:not([data-now=off]) .vcMic span{display:none}
+#lobVoice .vcWho b{max-width:4em}
+#talk{position:fixed;right:14px;top:54px;z-index:4;display:none}
+#hud:not([hidden])~#talk,#results:not([hidden])~#talk,#vhud:not([hidden])~#talk{display:block}
 #banner{position:absolute;left:0;right:0;top:38%;text-align:center;transform:translateY(-50%);pointer-events:none}
 #banner h2{font-size:clamp(40px,7vw,92px);color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 40px rgba(0,0,0,.35)}
 #banner p{margin:10px 0 0;font-weight:700;font-size:20px;color:#fff;text-shadow:0 2px 6px #000}
-#feed{position:absolute;right:16px;top:62px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#raid{display:flex;align-items:center;gap:10px;margin-top:4px;padding:9px 20px 9px 14px;border-radius:10px;background:#a11d14;border:1px solid #ff8a7a;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:raid .5s ease-in-out 3}
+#raid svg{width:24px;height:24px;fill:#ffd9a0;flex:none}
+#raid .cut{stroke:#a11d14;stroke-width:2.6;stroke-linecap:round}
+#raid b{font:900 21px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;color:#fff}
+#raid span{font-weight:800;font-size:15px;color:#ffe3df;white-space:nowrap}
+#raid i{font-style:normal;background:#12161a;padding:2px 8px;border-radius:6px;margin-left:3px}
+@keyframes raid{50%{background:#e23524}}
+#feed{position:absolute;right:16px;top:98px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .kf{padding:6px 10px;border-radius:8px;background:var(--panel);font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;animation:kfin .2s ease-out}
 .kf .v{opacity:.7;font-weight:600}
 @keyframes kfin{from{transform:translateX(20px);opacity:0}}
@@ -248,6 +260,14 @@ body.viewer #topRight,body.viewer #results .row{display:none}      /* the main s
 #hud:not([hidden])~#vmsg{top:auto;bottom:18px;left:18px;transform:none}
 body.readying #vPair,body.spawning #vPair,#results:not([hidden])~#vhud #vPair{display:none}
 
+/* A laptop with its browser's bars leaves about 650 of these. */
+@media (max-height:800px){
+  #lobby>.panel{gap:8px}
+  #lobby h1{font-size:30px}
+  #lobby .steps li:nth-child(2){display:none}
+  #lobby .steps,#lobby .note{font-size:13px;line-height:1.4}
+}
+@media (max-height:640px){ #lobby .steps{display:none} #lobby{padding-block:14px} }
 @media (max-width:1000px){
   #lobby{grid-template-columns:1fr 1fr;grid-template-rows:auto;overflow:auto}
   #lobby .spacer{display:none}
@@ -256,6 +276,7 @@ body.readying #vPair,body.spawning #vPair,#results:not([hidden])~#vhud #vPair{di
 body.scope>:not(#c){display:none!important}
 @media (prefers-reduced-motion:reduce){ .kf{animation:none} .zc.con{animation:none} #roundTag .clk.hot{animation:none} }
 </style>
+<link rel="stylesheet" href="voice.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -269,7 +290,7 @@ body.scope>:not(#c){display:none!important}
     <div><div class="eyebrow" style="margin-bottom:4px">Or open on your phone</div><div id="padUrl">loading...</div></div>
     <div id="roomRow" hidden><div class="eyebrow" style="margin-bottom:4px">Room code</div><div id="roomCode"></div></div>
     <ol class="steps">
-      <li><b>Scan the code</b>, type a name, tap Join.</li>
+      <li><b>Scan the code</b> and choose how to play.</li>
       <li>Your tank drops in. Practice while you wait.</li>
       <li>Press <b>Start session</b> and pick the mode.</li>
     </ol>
@@ -278,7 +299,7 @@ body.scope>:not(#c){display:none!important}
   </div>
   <div class="spacer"></div>
   <div class="panel">
-    <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Players</h2><span class="eyebrow" id="countTag">0 / 8</span></div>
+    <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Players</h2><div id="lobVoice"><span class="eyebrow" id="countTag">0 / 8</span></div></div>
     <div id="slots"></div>
     <div class="row">
       <button class="btn ghost small" id="addCpu" type="button">+ CPU tank</button>
@@ -292,7 +313,8 @@ body.scope>:not(#c){display:none!important}
 
 <section id="hud" hidden>
   <div id="roundTag"></div>
-  <div id="topMid"><div id="scorebar"></div><div id="objbar" hidden></div></div>
+  <div id="topMid"><div id="scorebar"></div><div id="objbar" hidden></div>
+    <div id="raid" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1.6 21h20.8L12 2z"/><path class="cut" d="M12 9v6M12 17.4v.6"/></svg><b>Air strike inbound</b><span></span></div></div>
   <div id="topRight"><button class="btn ghost small" id="muteBtn" type="button">Sound on</button><button class="btn ghost small" id="endBtn" type="button">End session</button></div>
   <div id="feed"></div>
 </section>
@@ -359,6 +381,7 @@ body.scope>:not(#c){display:none!important}
   </div>
 </section>
 
+<div id="talk"></div>
 <div id="serverMsg" hidden></div>
 <div id="vmsg" hidden></div>
 
@@ -369,6 +392,7 @@ body.scope>:not(#c){display:none!important}
 <script src="js/link.js"></script>
 <script src="js/world.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/voice.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
@@ -378,6 +402,7 @@ body.scope>:not(#c){display:none!important}
 <script src="js/ai.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/net.js"></script>
+<script src="js/voice-hub.js"></script>
 <script src="js/view.js"></script>
 <script src="js/step.js"></script>
 <script src="js/scope.js"></script>
