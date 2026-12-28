@@ -28,6 +28,7 @@ function aiGoal(p) {
   ai.goalT -= 1 / 60;
   if (ai.goal && ai.goalT > 0) return ai.goal;
   ai.goalT = rand(2.5, 5);
+  const last = ai.goal;
   ai.goal = null;
   // A crate already on the ground is worth a detour, and more so when hurt.
   let near = null, nearD = 40;
@@ -50,18 +51,26 @@ function aiGoal(p) {
     }
     // Ours is out there somewhere: nobody scores until it is back.
     if (ours.state !== 'home' && Math.random() < 0.4) return (ai.goal = { x: ours.x, z: ours.z, y: ours.y, hot: true });
+    // With enough of them about, one stays behind to look after it.
+    const side = liveTanks().filter(t => t.alive && t.team === p.team);
+    if (side.length > 2 && side[side.length - 1] === p && ours.state === 'home' && Math.random() < 0.7)
+      return (ai.goal = { x: ours.home.x + rand(-5, 5), z: ours.home.z + rand(-5, 5), y: ours.home.y, hot: false });
     // The nearest enemy flag that is not already on a teammate's back.
     const far = f => Math.hypot(f.x - p.x, f.z - p.z);
     const ef = flagState.filter(f => f !== ours && f.state !== 'off' && !(f.carrier && f.carrier.team === p.team)).sort((a, b) => far(a) - far(b))[0];
-    if (ef && Math.random() < 0.55) return (ai.goal = { x: ef.x, z: ef.z, y: ef.y, hot: true });
+    if (ef && Math.random() < 0.65) return (ai.goal = { x: ef.x, z: ef.z, y: ef.y, hot: true });
   }
   if (zones.length) {
-    // Go for the cheapest point to take first, the way a person would.
-    const want = zones.filter(z => z.owner !== p.team).sort((a, b) => a.effort[p.team] - b.effort[p.team]);
-    const pick = want.length
-      ? want[Math.random() < 0.6 ? 0 : (Math.random() * want.length) | 0]
-      : zones[(Math.random() * zones.length) | 0];
-    if (pick && Math.random() < 0.75) return (ai.goal = { x: pick.x + rand(-2, 2), z: pick.z + rand(-2, 2), y: pick.y, hot: true });
+    // On the way to a point that is still not ours: see it through. They are a
+    // long drive apart, and turning back halfway takes nothing.
+    if (last && last.zone && last.zone.owner !== p.team && zones.includes(last.zone) && Math.random() < 0.85) return (ai.goal = last);
+    // The cheapest one to take: a short drive and a quick capture, and not one a
+    // teammate is already on the way to.
+    const mates = liveTanks().filter(t => t !== p && t.alive && t.team === p.team);
+    const cost = z => Math.hypot(z.x - p.x, z.z - p.z) + z.effort[p.team] * 14 + 24 * mates.filter(t => (t.ai && t.ai.goal && t.ai.goal.zone === z) || Math.hypot(t.x - z.x, t.z - z.z) < z.r).length + rand(0, 18);
+    const want = zones.filter(z => z.owner !== p.team).map(z => [cost(z), z]).sort((a, b) => a[0] - b[0]);
+    const pick = want.length ? want[0][1] : zones[(Math.random() * zones.length) | 0];
+    if (Math.random() < 0.8) return (ai.goal = { x: pick.x + rand(-2, 2), z: pick.z + rand(-2, 2), y: pick.y, hot: true, zone: pick });
   }
   return null;
 }
@@ -131,7 +140,7 @@ function aiCover(p, tg, reach, dt) {
   for (let i = 0; i < 64; i++) {
     const r = Math.sqrt(i) * 3, a = i * 2.4 + p.colorIdx;
     const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, k = navCell(z) * NAV.n + navCell(x);
-    if (Math.abs(x) > ARENA || Math.abs(z) > ARENA || !NAV.open[k] || !NAV.home[k]) continue;
+    if (edgeDist(x, z) > 0 || !NAV.open[k] || !NAV.home[k]) continue;
     const q = { x, z, y: NAV.h[k] }, cost = r + Math.abs(Math.hypot(x - tg.x, z - tg.z) - 22) * 0.4;
     if (cost < best && good(q)) { best = cost; ai.hide = q; }
   }
@@ -175,7 +184,7 @@ function aiControl(p, dt) {
     moveWant = d > 3 ? 1 : 0;
   } else if (!tg) {
     ai.wander += dt * 0.4;
-    goalH = navHeading(p, { x: Math.sin(ai.wander) * ARENA * 0.4, z: Math.cos(ai.wander) * ARENA * 0.4, y: 0 }, dt);
+    goalH = navHeading(p, { x: Math.sin(ai.wander) * ARENA * 0.4, z: Math.cos(ai.wander) * DEEP * 0.4, y: 0 }, dt);
     moveWant = 0.5;
   } else {
     const hide = w.flat ? null : aiCover(p, tg, reach, dt);

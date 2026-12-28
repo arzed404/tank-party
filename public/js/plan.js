@@ -6,10 +6,10 @@
 // Paint it into a canvas of its own: `k` pixels to a metre, the middle of the
 // arena at (ox, oy). It never changes, so it is done once per arena and size.
 function paintPlan(cv, plan, k, ox, oy, dpr = 1) {
-  const c = cv.getContext('2d'), { a, col } = plan;
+  const c = cv.getContext('2d'), { a, b, col } = plan;
   const X = x => ox + x * k, Y = z => oy + z * k;
   const box = ([x0, z0, x1, z1], fill) => { c.fillStyle = fill; c.fillRect(X(x0), Y(z0), (x1 - x0) * k, (z1 - z0) * k); };
-  const outline = () => { c.beginPath(); if (plan.c) c.arc(ox, oy, a * k, 0, TAU); else c.rect(X(-a), Y(-a), 2 * a * k, 2 * a * k); };
+  const outline = () => { c.beginPath(); if (plan.c) c.arc(ox, oy, a * k, 0, TAU); else c.rect(X(-a), Y(-b), 2 * a * k, 2 * b * k); };
   c.clearRect(0, 0, cv.width, cv.height);
   c.save();
   outline();

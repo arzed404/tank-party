@@ -99,7 +99,7 @@ function feedLine(html) {
   $('#feed').prepend(el);
   setTimeout(() => el.remove(), 4600);
 }
-const zoneLetter = z => 'ABCD'[zones.indexOf(z)] || '';
+const zoneLetter = z => 'ABCDEF'[zones.indexOf(z)] || '';
 
 // Something out of a crate. Only your own is worth a line across the screen, and
 // not over the menu.

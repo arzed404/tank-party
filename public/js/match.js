@@ -149,7 +149,7 @@ function updateObjectives(dt) {
     paintZone(z, clock);
     const w = z.owner >= 0 ? z.worth[z.owner] : 1;
     z.banner.scale.x = w; z.banner.position.x = z.x + 1.2 * w;   // a long streamer = a zone paying double
-    if (z.owner >= 0) score[z.owner] += ZONE_SCORE_RATE * w * dt;
+    if (z.owner >= 0) score[z.owner] += ZONE_SCORE_RATE * 3 / zones.length * w * dt;
   }
   // --- Capture the flag ---
   for (const f of flagState) {
@@ -215,7 +215,7 @@ transientClears.push(() => resetDrops());
 function dropSpot(from) {
   const keep = crates.map(c => [c.x, c.z, 10]);
   if (from) keep.push([from.x, from.z, ARENA * 0.6]);          // a crate that moves on really goes somewhere else
-  if (match.teams) for (const b of teamLayout().bases) keep.push([b.x, b.z, 14]);
+  if (match.teams) for (const b of teamLayout().bases) { keep.push([b.x, b.z, 14]); for (const [x, z] of b.posts) keep.push([x, z, 9]); }
   for (const z of zones) keep.push([z.x, z.z, 3]);
   for (const f of flagState) keep.push([f.home.x, f.home.z, 5]);
   let free = NAV.drops.filter(s => keep.every(([x, z, d]) => Math.hypot(s.x - x, s.z - z) >= d));
@@ -437,10 +437,8 @@ function nextRound() {
   tanksInRound = players.slice();
   if (match.teams) lineUp();
   else {
-    // Spawns are listed in opposite pairs, so whichever pair a duel gets, the two
-    // start facing each other across the map.
-    const rot = 2 * ((Math.random() * 4) | 0), flip = (Math.random() * 2) | 0;
-    tanksInRound.forEach((p, i) => { p.slot = ((i ^ flip) + rot) % MAP.spawns.length; placeAtSpawn(p, p.slot, 0); resetTank(p); });
+    const at = scatterStarts(tanksInRound.length);
+    tanksInRound.forEach((p, i) => { placeAt(p, at[i]); resetTank(p); });
   }
   for (const p of tanksInRound) for (const k in AB) p.cd[k] = AB[k].total;
   endDelay = -1;
@@ -467,10 +465,7 @@ function joinBeforeStart(p) {
   p.ready = false;
   tanksInRound.push(p);
   if (match.teams) { settleSides(); lineUp(); return; }
-  let slot = 0;
-  while (slot < 7 && tanksInRound.some(q => q !== p && q.slot === slot)) slot++;
-  p.slot = slot;
-  placeAtSpawn(p, slot, 0);
+  placeAt(p, scatterStarts(1, tanksInRound.filter(q => q !== p))[0]);
   resetTank(p);
 }
 // Someone who turns up in the middle of a match with respawns gets a moment to
@@ -570,17 +565,24 @@ function respawnTick(dt) {
   }
 }
 const canSpawn = p => !p.alive && !p.waiting && match.respawn && phase === 'play' && tanksInRound.includes(p);
+// Back at the camp or at another of their side's places, wherever is quietest:
+// not under the gun of somebody who is waiting there, and never twice the same.
+function returnSpot(p) {
+  const live = tanksInRound.filter(t => t.alive), foes = live.filter(t => isEnemy(p, t));
+  const camp = NAV.spawns[match.teamCount][p.team];
+  let best = camp[0], top = -1e9;
+  for (const s of [...camp, ...camp.posts.flat()]) {
+    if (live.some(t => Math.hypot(t.x - s.x, t.z - s.z) <= 3.4)) continue;
+    const y = groundHeight(s.x, s.z) + 1;
+    let v = rand(0, 14) + Math.min(45, ...foes.map(t => Math.hypot(t.x - s.x, t.z - s.z)));
+    if (foes.some(t => !lineBlocked(t.x, t.y + CFG.muzzleY, t.z, s.x, y, s.z))) v -= 18;
+    if (v > top) { top = v; best = s; }
+  }
+  return best;
+}
 function spawnNow(p) {
   if (!canSpawn(p)) return;
-  // Their usual place in the line, or the next one along with nobody in it.
-  const live = tanksInRound.filter(t => t.alive);
-  const mine = tanksInRound.filter(t => t.team === p.team).indexOf(p);
-  let i = mine;
-  for (let n = 0; n < FAN.length; n++) {
-    const s = teamSpawn(p.team, mine + n);
-    if (live.every(t => Math.hypot(t.x - s.x, t.z - s.z) > 3.4)) { i = mine + n; break; }
-  }
-  placeAtSpawn(p, i, 0);
+  placeAt(p, returnSpot(p));
   resetTank(p);
   p.shieldT = CFG.spawnShield;
   emit(p.x, p.y + 1, p.z, { count: 16, color: [0xffffff, 0x8eeaff], size: 0.3, grow: 2, life: 0.5, speed: 6, up: 2 });

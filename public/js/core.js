@@ -298,7 +298,7 @@ const MODE_KEYS = Object.keys(MODES);
 const ZONE_EFFORT = [1, 1.9, 3];          // how much longer the capture bar takes
 const ZONE_WORTH = [1, 1.5, 2];           // points per second multiplier while held
 const ZONE_TIER = ['near', 'middle', 'deep'];
-const ZONE_SCORE_RATE = 1.5;              // base points a second for one zone
+const ZONE_SCORE_RATE = 1.5;              // base points a second for one zone out of three
 
 // ---------------- Supply drops ----------------
 // `count` crates come down together, never more than `max` on the field at once.

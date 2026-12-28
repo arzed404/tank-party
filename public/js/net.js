@@ -460,14 +460,14 @@ function arenaPlan() {
   // The ground's own colour, near enough: the average of what it is painted with.
   const mean = new THREE.Color(0), c = new THREE.Color();
   let n = 0;
-  for (let x = -ARENA; x <= ARENA; x += 4) for (let z = -ARENA; z <= ARENA; z += 4) {
+  for (let x = -ARENA; x <= ARENA; x += 4) for (let z = -DEEP; z <= DEEP; z += 4) {
     if (edgeDist(x, z) > -2 || groundHeight(x, z) < CFG.floor) continue;
     MAP.paint(c, x, z, 0, edgeDist(x, z), 0.5);
     mean.add(c); n++;
   }
   mean.multiplyScalar(1 / Math.max(1, n));
   return {
-    t: 'plan', k: MAP.key, n: MAP.name, a: ARENA, c: MAP.shape === 'circle' ? 1 : 0,
+    t: 'plan', k: MAP.key, n: MAP.name, a: ARENA, b: DEEP, c: MAP.shape === 'circle' ? 1 : 0,
     col: { ground: css(mean), pit: MAP.water ? css(MAP.water[1]) : '#2a211c', deck: css(MAP.look.top), ramp: css(MAP.look.ramp), bridge: css(MAP.look.deck || 0x8a6a45) },
     pits: terrain.pits.map(area), isles: terrain.islands.map(area), bridges: terrain.bridges.map(area),
     decks: terrain.decks.map(q => [...area(q), r1(q.h)]), ramps: terrain.ramps.map(q => [...area(q), q.axis === 'x' ? 1 : 0, r1(q.h0), r1(q.h1)]),

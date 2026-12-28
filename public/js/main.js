@@ -192,7 +192,7 @@ function focusList() {
 // would chase the pointer: the camera moves, so the marker moves, so it moves.
 const mouseDriven = p => !!p.mouse || (p.kind === 'kb' && !!KB_SCHEMES[p.kbScheme]?.mouse);
 function updateCamera(dt) {
-  let tx = 0, tz = 0, ty = 0, td = ARENA * 2.3, hold = false;
+  let tx = 0, tz = 0, ty = 0, td = Math.max(ARENA * 1.7, DEEP * 2.3), hold = false;
   const list = focusList();
   if (list && list.length) {
     let minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;

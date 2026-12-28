@@ -78,7 +78,7 @@ const Radar = (() => {
 // it still drives where you push it.
 const Plan = (() => {
   const box = $('#plan'), cv = $('#plan canvas'), g = cv.getContext('2d'), tip = $('#planTip');
-  let on = false, ground = null, of = null, size = '', turn = 0, dpr = 1, k = 1, ox = 0, oy = 0, mark = null, finger = null;
+  let on = false, ground = null, of = null, size = '', turn = 0, dpr = 1, k = 1, ox = 0, oy = 0, wideHalf = 1, mark = null, finger = null;
   const at = (x, z) => { const c = Math.cos(turn), s = Math.sin(turn); return [ox + (x * c - z * s) * k, oy + (x * s + z * c) * k]; };
 
   function open() {
@@ -97,11 +97,12 @@ const Plan = (() => {
   function fit() {
     const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
     if (!w || !h) return false;
-    const key = `${w} ${h} ${d}`;
+    const on = Math.round(turn / (Math.PI / 2)) % 2 !== 0, key = `${w} ${h} ${d} ${on}`;      // turned onto its side?
     if (size === key && of === thePlan()) return true;
     size = key; of = thePlan(); dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d);
     const wide = w > h, x0 = wide ? Safe.l + 128 : Safe.l, x1 = w - Safe.r - (wide ? 208 : 0), y0 = wide ? 8 : Safe.t, y1 = wide ? h - 8 : h - Safe.b - 190;
-    k = Math.min(x1 - x0, y1 - y0) / (2 * of.a + 1) * d; ox = (x0 + x1) / 2 * d; oy = (y0 + y1) / 2 * d;
+    wideHalf = on ? of.b : of.a;
+    k = Math.min((x1 - x0) / (2 * wideHalf + 1), (y1 - y0) / (2 * (on ? of.a : of.b) + 1)) * d; ox = (x0 + x1) / 2 * d; oy = (y0 + y1) / 2 * d;
     ground = document.createElement('canvas'); ground.width = ground.height = Math.ceil((2 * of.a + 4) * k);
     paintPlan(ground, of, k, ground.width / 2, ground.height / 2, d);
     return true;
@@ -112,7 +113,7 @@ const Plan = (() => {
   }
   cv.addEventListener('pointerdown', e => {
     // Beside the map it is still the drive stick.
-    if (Safe.w > Safe.h && e.clientX * dpr < ox - of.a * k && Thumbs.stickFree()) { Thumbs.take(e, cv, 'stick'); return; }
+    if (Safe.w > Safe.h && e.clientX * dpr < ox - wideHalf * k && Thumbs.stickFree()) { Thumbs.take(e, cv, 'stick'); return; }
     e.preventDefault();
     if (finger !== null) return;
     finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (err) {}

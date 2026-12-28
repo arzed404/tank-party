@@ -296,10 +296,8 @@ function removePlayer(p) {
   checkAbandoned();
 }
 
-function placeAtSpawn(p, i, n) {
-  const s = match.teams ? teamSpawn(p.team || 0, i) : ffaSpawn(i);
-  p.x = s.x; p.z = s.z; p.h = s.h; p.y = groundHeight(p.x, p.z); p.vx = p.vz = 0;
-}
+function placeAt(p, s) { p.x = s.x; p.z = s.z; p.h = s.h; p.y = groundHeight(p.x, p.z); p.vx = p.vz = 0; }
+const placeAtSpawn = (p, i) => placeAt(p, match.teams ? teamSpawn(p.team || 0, i) : ffaSpawn(i));
 function resetTank(p) {
   p.tr = 0; p.turret.rotation.y = 0; p.lockOn = null;
   for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
@@ -949,7 +947,7 @@ function settle(p, dt) {
 
 // One tank kept out of the scenery and inside the arena.
 function offWalls(p) {
-  const A = ARENA - CFG.tankR, R = CFG.tankR;
+  const R = CFG.tankR, A = ARENA - R, D = DEEP - R;
   for (const o of obstacles) {
     const far = o.br + R;
     if (Math.abs(p.x - o.x) > far || Math.abs(p.z - o.z) > far) continue;
@@ -980,7 +978,7 @@ function offWalls(p) {
     if (d > A) { const nx = p.x / d, nz = p.z / d; p.x = nx * A; p.z = nz * A; const vn = p.vx * nx + p.vz * nz; if (vn > 0) { p.vx -= vn * nx; p.vz -= vn * nz; } }
   } else {
     if (p.x < -A) { p.x = -A; p.vx = Math.max(0, p.vx); } if (p.x > A) { p.x = A; p.vx = Math.min(0, p.vx); }
-    if (p.z < -A) { p.z = -A; p.vz = Math.max(0, p.vz); } if (p.z > A) { p.z = A; p.vz = Math.min(0, p.vz); }
+    if (p.z < -D) { p.z = -D; p.vz = Math.max(0, p.vz); } if (p.z > D) { p.z = D; p.vz = Math.min(0, p.vz); }
   }
 }
 

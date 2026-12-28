@@ -16,7 +16,8 @@ const STRIKE_SPREAD = 1.1, STRIKE_SIDE = 0.4;
 function clampSpot(x, z) {
   const lim = ARENA - CFG.tankR;
   if (MAP.shape === 'circle') { const d = Math.hypot(x, z); if (d > lim) { x *= lim / d; z *= lim / d; } return { x, z }; }
-  return { x: clamp(x, -lim, lim), z: clamp(z, -lim, lim) };
+  const deep = DEEP - CFG.tankR;
+  return { x: clamp(x, -lim, lim), z: clamp(z, -deep, deep) };
 }
 
 // ---------------- Calling it in ----------------

@@ -48,7 +48,9 @@ addEventListener('resize', resize); resize();
 const mapGroup = new THREE.Group(); scene.add(mapGroup);
 const obstacles = [];
 const terrain = { decks: [], ramps: [], pits: [], islands: [], bridges: [], rim: null };
-let MAP = null, ARENA = CFG.arena;
+// Half the arena's width and half its depth. Most are square; the big ones are
+// wider than they are deep, the way a TV is.
+let MAP = null, ARENA = CFG.arena, DEEP = CFG.arena;
 
 function clearTerrain() {
   for (const k of ['decks', 'ramps', 'pits', 'islands', 'bridges']) terrain[k].length = 0;
@@ -57,7 +59,7 @@ function clearTerrain() {
 const rect = (x0, z0, x1, z1, extra) => Object.assign({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }, extra);
 const inRect = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
 
-function edgeDist(x, z) { return MAP.shape === 'circle' ? Math.hypot(x, z) - ARENA : Math.max(Math.abs(x), Math.abs(z)) - ARENA; }
+function edgeDist(x, z) { return MAP.shape === 'circle' ? Math.hypot(x, z) - ARENA : Math.max(Math.abs(x) - ARENA, Math.abs(z) - DEEP); }
 
 // A ramp runs along one axis, from `h0` at its low-coordinate end to `h1`.
 function rampAt(r, x, z) {
@@ -407,8 +409,8 @@ function setCrateKind(c, kind) {
 // The floor, the scenery beyond it, and the holes cut in both. Grid lines are
 // laid exactly on the edges of every pit, so banks come out straight.
 function buildGround(colorAt, bankColor = 0x4a3f35) {
-  const inner = ARENA + 7, far = ARENA + 150;
-  const lines = (a, b) => {
+  const far = ARENA + 150;
+  const lines = (a, b, inner) => {
     const edges = [];
     for (const r of [...terrain.pits, ...terrain.islands]) edges.push(r[a], r[b]);
     const v = [];
@@ -419,7 +421,7 @@ function buildGround(colorAt, bankColor = 0x4a3f35) {
     for (const e of edges) if (Math.abs(e) < far) keep.push(e);
     return [...new Set(keep.map(t => +t.toFixed(3)))].sort((m, n) => m - n);
   };
-  const xs = lines('x0', 'x1'), zs = lines('z0', 'z1'), nx = xs.length - 1, nz = zs.length - 1;
+  const xs = lines('x0', 'x1', ARENA + 7), zs = lines('z0', 'z1', DEEP + 7), nx = xs.length - 1, nz = zs.length - 1;
   const deep = new Float32Array(nx * nz);
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) deep[j * nx + i] = pitDepth((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2);
   const base = (x, z) => { const d = edgeDist(x, z); return d > 0 && terrain.rim ? terrain.rim(x, z, d) : 0; };
@@ -547,8 +549,8 @@ function buildBoundary(color, opacity) {
   const n = MAP.shape === 'circle' ? 128 : 4;
   const at = i => {
     if (MAP.shape === 'circle') { const a = i / n * TAU; return [Math.sin(a) * (ARENA - 0.6), Math.cos(a) * (ARENA - 0.6)]; }
-    const A = ARENA - 0.6;
-    return [[-A, -A], [A, -A], [A, A], [-A, A]][i % 4];
+    const A = ARENA - 0.6, D = DEEP - 0.6;
+    return [[-A, -D], [A, -D], [A, D], [-A, D]][i % 4];
   };
   const idx = [];
   for (let i = 0; i <= n; i++) {
