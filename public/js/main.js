@@ -1,174 +1,5 @@
 'use strict';
-// Boot, local input, camera and the frame loop (the host's, a guest screen's, and a scope's).
-
-// ---------------- Local input ----------------
-const keys = {};
-addEventListener('keydown', e => {
-  if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Quote', 'Slash'].includes(e.code) && document.activeElement?.tagName !== 'INPUT') e.preventDefault();
-  keys[e.code] = true;
-});
-addEventListener('keyup', e => { keys[e.code] = false; });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; mouse.down = false; });
-
-const mouse = { px: 0, py: 0, down: false, seen: false, ang: null };
-addEventListener('pointermove', e => { mouse.px = e.clientX; mouse.py = e.clientY; mouse.seen = true; });
-canvas.addEventListener('pointerdown', e => { if (e.button === 0) { mouse.down = true; initAudio(); } });
-addEventListener('pointerup', e => { if (e.button === 0) mouse.down = false; });
-canvas.addEventListener('contextmenu', e => e.preventDefault());
-// The mouse wheel tilts a sniper's barrel, same as the raise and lower keys.
-let wheel = 0;
-canvas.addEventListener('wheel', e => { wheel -= Math.sign(e.deltaY); e.preventDefault(); }, { passive: false });
-const TILT_RATE = 12 * Math.PI / 180, TILT_NOTCH = Math.PI / 180;
-
-// Where the mouse is pointing on the battlefield, as a world angle from a tank.
-const _ray = new THREE.Raycaster(), _plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), _hit = new THREE.Vector3(), _ndc = new THREE.Vector2();
-function mouseAngleFrom(p) {
-  if (!mouse.seen) return null;
-  _ndc.set(mouse.px / innerWidth * 2 - 1, -(mouse.py / innerHeight * 2 - 1));
-  _ray.setFromCamera(_ndc, camera);
-  _plane.constant = -(p.y + 1.1);
-  if (!_ray.ray.intersectPlane(_plane, _hit)) return null;
-  return Math.atan2(_hit.x - p.x, _hit.z - p.z);
-}
-// The spot on the ground under the pointer, decks and all: walk down the ray
-// until it meets the first surface.
-function mouseGround() {
-  if (!mouse.seen) return null;
-  _ndc.set(mouse.px / innerWidth * 2 - 1, -(mouse.py / innerHeight * 2 - 1));
-  _ray.setFromCamera(_ndc, camera);
-  const o = _ray.ray.origin, d = _ray.ray.direction;
-  if (d.y > -1e-3) return null;
-  for (let y = 12; y > -0.1; y -= 0.1) {
-    const t = (y - o.y) / d.y, x = o.x + d.x * t, z = o.z + d.z * t;
-    if (y <= Math.max(0, groundHeight(x, z))) return { x, z };
-  }
-  return null;
-}
-// The same spot for artillery: bearing and distance from the tank.
-function mouseLob(p) {
-  const g = mouseGround();
-  return g && { ang: Math.atan2(g.x - p.x, g.z - p.z), dist: Math.hypot(g.x - p.x, g.z - p.z) };
-}
-// Where a strike called without a pointer goes: onto the enemy nearest the gun's line.
-function sightedSpot(p) {
-  let best = null, score = 1e9;
-  for (const q of liveTanks()) {
-    if (!q.alive || !isEnemy(p, q)) continue;
-    const s = Math.abs(wrap(angleTo(p, q) - p.h - p.tr)) * 20 + Math.hypot(q.x - p.x, q.z - p.z) * 0.1;
-    if (s < score) { score = s; best = q; }
-  }
-  return best && { x: best.x, z: best.z };
-}
-// Somebody sitting at this screen with a keyboard, and perhaps the mouse.
-localSeats.kb = (p, dt) => {
-  const s = KB_SCHEMES[p.kbScheme];
-  const tapped = code => { const down = !!keys[code], fresh = down && !p.keyPrev[code]; p.keyPrev[code] = down; return fresh; };
-  let use = null;
-  for (const k in s.ab) if (tapped(s.ab[k])) use = k;
-  WEAPON_KEYS.forEach((w, i) => { if (tapped('Digit' + (i + 1))) pickGun(p, w); });
-  const side = (tapped(s.right) ? 1 : 0) - (tapped(s.left) ? 1 : 0), calls = tapped(s.call);
-  if (side && phase === 'ready' && match.teams && !p.ready) pickSide(p, (p.team + side + match.teamCount) % match.teamCount);
-  // Fire doubles as START while the round is waiting, and as SPAWN when they are out.
-  let fire = s.fire.some(k => keys[k]) || !!(s.mouse && mouse.down);
-  const pressed = fire && !p.firePrev, released = !fire && p.firePrev;
-  p.firePrev = fire;
-  if (phase === 'ready' && pressed) setReady(p);
-  if (pressed && canSpawn(p) && p.outT > 0.35) { spawnNow(p); p.spent = true; }
-  // A press that brought them back is spent: it does not also fire the gun.
-  if (!fire) p.spent = false;
-  else if (p.spent) fire = false;
-  const tilt = (keys[s.raise] ? 1 : 0) - (keys[s.lower] ? 1 : 0), notches = s.mouse ? wheel : 0;
-  if (s.mouse) wheel = 0;
-  let elev;
-  if (tilt || notches) elev = clamp(p.elev + tilt * TILT_RATE * dt + notches * TILT_NOTCH, -CFG.elevMax, CFG.elevMax);
-  let aim;
-  if (s.mouse) aim = mouseAngleFrom(p);
-  else {
-    p.aimAbs = p.aimAbs == null ? p.h : p.aimAbs;
-    const dir = (keys.Comma ? -1 : 0) + (keys.Period ? 1 : 0);
-    p.aimAbs = wrap(p.aimAbs + dir * 2.4 * dt);
-    aim = p.aimAbs;
-  }
-  const out = {
-    use, aim, fire, elev,
-    move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0),
-    turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0),
-    lock: !!keys[s.lock],
-  };
-  // A strike goes where the pointer is; without one, onto whoever the gun is facing.
-  if (calls && p.strike) out.call = s.mouse ? mouseGround() : sightedSpot(p);
-  if (s.mouse && weaponOf(p).key === 'artillery') {
-    // Hold the button and the ring is under the pointer; let go to fire there.
-    const at = mouseLob(p);
-    out.lob = fire ? at : null;
-    out.shot = released && p.lobbing ? at : null;
-    out.fire = false;
-    p.lobbing = !!out.lob;
-  }
-  return out;
-};
-
-// On a guest screen the local player is simulated by the host, so the keyboard
-// and mouse are packed into exactly the same message a phone sends.
-let viewInputT = 0, lastViewInput = '', viewElev = 0;
-let viewDown = false, viewSpent = false, viewLobbing = false, viewCallKey = false;
-function sendViewInput(dt) {
-  viewInputT -= dt;
-  if (viewInputT > 0) return;
-  viewInputT = 1 / 30;
-  const tanks = View.ownTanks();
-  const own = tanks.find(t => t.mouse) || tanks[0];           // the seat this screen's mouse plays, else a phone's
-  const move = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const strafe = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
-  // The drive stick is "point where you want to go", so build that vector in world space.
-  let ix = 0, iy = 0;
-  if (move || strafe) {
-    const len = Math.hypot(move, strafe) || 1;
-    ix = Math.round(strafe / len * 100); iy = Math.round(move / len * 100);
-  }
-  let ax = 0, ay = 0, fire = (mouse.down || keys.Space) ? 1 : 0;
-  const pressed = fire && !viewDown, released = !fire && viewDown;
-  viewDown = !!fire;
-  if (!fire) viewSpent = false;
-  const callKey = !!keys.KeyE, callPressed = callKey && !viewCallKey;
-  viewCallKey = callKey;
-  if (callPressed && own && own.strike) {
-    const at = mouseGround();                                 // the jets go where the pointer is
-    if (at) View.sendInput(JSON.stringify({ t: 'call', x: +at.x.toFixed(2), z: +at.z.toFixed(2) }));
-  }
-  if (own && own.mouse && !own.alive && pressed && own.respawnT) { View.sendInput('{"t":"spawn"}'); viewSpent = true; }
-  if (own && own.weapon === 'artillery') {
-    const at = mouseLob(own);
-    if (at) {
-      const [near, far] = lobReach(), m = 0.2 + 0.8 * c01((at.dist - near) / (far - near));
-      ax = Math.round(Math.sin(at.ang) * m * 100); ay = Math.round(-Math.cos(at.ang) * m * 100);
-    }
-    if (viewSpent) fire = 0;
-    if (released && viewLobbing) View.sendInput(JSON.stringify({ t: 'lob', x: ax, y: ay }));
-    viewLobbing = !!fire;
-  } else if (own) {
-    const a = mouseAngleFrom(own);
-    if (a != null) { ax = Math.round(Math.sin(a) * 100); ay = Math.round(-Math.cos(a) * 100); }
-    if (viewSpent) fire = 0;
-  }
-  const lock = keys.ShiftLeft || keys.ShiftRight ? 1 : 0;
-  if (phase === 'ready') viewElev = 0;
-  viewElev = clamp(viewElev + ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 12 / 30 + wheel, -15, 15);
-  wheel = 0;
-  const s = `i,${ix},${iy},${ax},${ay},${fire},${lock},${Math.round(viewElev * 10)}`;
-  if (s !== lastViewInput) { lastViewInput = s; View.sendInput(s); }
-  for (const k in KB_SCHEMES[0].ab) {
-    const down = !!keys[KB_SCHEMES[0].ab[k]];
-    if (down && !viewAbPrev[k]) View.sendInput(JSON.stringify({ t: 'use', k }));
-    viewAbPrev[k] = down;
-  }
-  for (let i = 0; i < WEAPON_KEYS.length; i++) {
-    const down = !!keys['Digit' + (i + 1)];
-    if (down && !viewWpPrev[i]) View.sendInput(JSON.stringify({ t: 'weapon', w: WEAPON_KEYS[i] }));
-    viewWpPrev[i] = down;
-  }
-}
-const viewAbPrev = {}, viewWpPrev = {};
+// Boot, camera and the frame loop (the host's, a guest screen's, and a scope's).
 
 // ---------------- Camera ----------------
 // Each screen frames the tanks it is responsible for: the host frames the players
@@ -192,7 +23,8 @@ function focusList() {
 // would chase the pointer: the camera moves, so the marker moves, so it moves.
 const mouseDriven = p => !!p.mouse || (p.kind === 'kb' && !!KB_SCHEMES[p.kbScheme]?.mouse);
 // The closest the camera can be with all of `pts` ([x, y, z]) in the picture: off
-// the edges a little, and clear of the score along the top. What is nearer to the
+// the edges a little, clear of the score along the top and of the key bar (keyboard.js)
+// if there is one. What is nearer to the
 // camera takes up more room, so the middle of the picture is not the middle of them.
 const FRAME = { side: 0.92, top: 0.76, bottom: 0.88 };
 function frameAll(pts, y0, least, most) {
@@ -263,7 +95,8 @@ function frame(now) {
   if (ROLE === 'scope') { Scope.draw(dt); return; }
   if (ROLE === 'view') {
     View.apply(dt);
-    if (View.seated()) sendViewInput(dt);
+    if (View.seated()) sendViewInput(dt); else Keys.done();
+    Keys.update(dt);
     updateStrikes(dt); updateHoles(dt);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
@@ -275,6 +108,7 @@ function frame(now) {
   }
 
   stepMatch(dt, now, p => updateAimGuide(p, p.alive && (p.kind === 'cpu' ? p.laser : !p.screen)));
+  Keys.done(); Keys.update(dt);
   updateParticles(dt);
   updateScorch(dt);
   flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);

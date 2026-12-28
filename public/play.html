@@ -5,12 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Tank Party</title>
 <script>
-// This page is played with thumbs. With nothing to touch it on, the same room is
-// better watched and played on the big-screen page.
+// This page is played with thumbs. At a computer the same room is better watched and
+// played on the big-screen page, which has keys and a mouse. A laptop whose screen can
+// be touched as well is still a computer: what it is mostly worked with is a mouse.
 (function () {
   try {
     if (/[?&]here(=|&|$)/.test(location.search)) return;
-    if (!(navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches)) location.replace('/' + location.search);
+    var phone = /iPhone|iPod|Android|Mobi/i.test(navigator.userAgent || '') || Math.min(screen.width, screen.height) < 600;
+    var touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+    if (!touch || (!phone && matchMedia('(hover: hover) and (pointer: fine)').matches)) location.replace('/' + location.search);
   } catch (e) {}
 })();
 </script>

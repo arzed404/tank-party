@@ -388,7 +388,7 @@ function onClientMsg(id, body) {
   else if (m.t === 'map') openMap(p, !!m.on, m.k);
   else if (m.t === 'call') callAirStrike(p, m.x, m.z);
   else if (m.t === 'scope') openScope(p, !!m.on);
-  else if (m.t === 'weapon') pickGun(p, m.w);
+  else if (m.t === 'weapon') pickGun(p, m.w, !!m.q);
   else if (m.t === 'team') pickSide(p, m.v);
   else if (m.t === 'name') { const n = String(m.name || '').trim().slice(0, 12); if (n) { p.name = n; p.tagName.textContent = n; refreshLobby(); netWorld(); } }
   // Mode, arena, length and the player list are the big screen's business.

@@ -109,7 +109,7 @@ A phone and the screen or phone that hosts first try to talk **directly** (WebRT
 
 Local mode always needs everyone on the same Wi-Fi, and never uses the relay.
 
-Opening the site on a phone gives you the phone version (`/play`). A big screen's QR code opens the controller page (`/pad`). It makes no difference which of the two a player starts from: the QR code, a link and a typed code all lead to the same question for a game on a big screen, and straight into a game on a phone. Add `?screen` to the URL to force the big-screen view, for example on a tablet.
+Opening the site on a phone gives you the phone version (`/play`). At a computer, one with a touch screen included, you get the big screen's page with keys and a mouse, whichever link you follow. A big screen's QR code opens the controller page (`/pad`). It makes no difference which of the two a player starts from: the QR code, a link and a typed code all lead to the same question for a game on a big screen, and straight into a game on a phone. Add `?screen` to the URL to force the big-screen view, for example on a tablet.
 
 ## Playing far from the screen
 
@@ -333,10 +333,26 @@ That is for the two shells together, half of it each. A shield stops the first o
 - Nothing else: the session's mode, number of teams, arena and length are chosen where the game is hosted.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
-**Keyboard** (testing, or extra players on the screen)
-- WASD to drive, mouse to aim, click or Space to fire, left Shift to lock, Q to repair, 1–4 to pick a gun, R / F or the mouse wheel to tilt the sniper ±15° (a keyboard has no scope). With artillery, hold the button to place the circle under the pointer and release to fire. E sends an air strike to the spot under the pointer.
-- Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair, `'` / `;` to tilt the sniper. L sends an air strike to the enemy your gun is closest to pointing at.
-- Before a match, left and right pick your side. Press fire to say you are ready, and to go back in after being destroyed.
+**Keyboard.** Press **+ Keyboard player** on the main screen (twice for two people at one keyboard), or **Watch & play** on a second screen. A bar along the bottom shows every key, what it does and what is ready: the gun you have and its reload, how long Repair still takes, and any power-up you are holding.
+
+| | Playing alone, or first at the keyboard | Second at the same keyboard |
+|---|---|---|
+| Drive | `W` `A` `S` `D` | arrow keys |
+| Aim | mouse | `,` and `.` turn the gun |
+| Fire | click or `Space` | `Enter` |
+| Pick a gun | `1` `2` `3` `4` | `7` `8` `9` `0`, or `1` to `4` on the number pad |
+| Repair | `Q` | `/` |
+| Air strike | `E`, to the spot under the pointer | `L`, to the enemy your gun is closest to pointing at |
+| Lock | left `Shift` | right `Shift` |
+| Tilt the sniper | `R` and `F`, or the mouse wheel | `'` and `;` |
+
+<img src="docs/screenshots/keyboard.jpg" alt="The bar with the keys, and an air strike being placed" width="640">
+
+- Before a match, left and right pick your side. `Space` or `Enter` is **Start**, and **Spawn** after you have been destroyed. All of it can be clicked as well.
+- A gun picked in the middle of a fight is marked **next**: you come back with it, after you are destroyed or in the next round.
+- Hold `E` to see the circle where the jets will strike and let go to send them; `Esc` calls it off. The circle only shows when nobody else is playing on that screen.
+- With artillery, hold the button to place the circle under the pointer and let go to fire. A keyboard has no scope, so the sniper's barrel tilts ±15° instead.
+- Shield and Speed Boost work by themselves. Kill Shot and Black Hole go off with your next shot.
 
 **CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank. They aim the way people do: they need a moment to line up, they are less exact the further away you are and the faster you move, and they miss. One with a sniper keeps its line on you for a second before it fires, so you can see it coming and get out of the way.
 
@@ -379,7 +395,8 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/scope.js` | The picture inside the controller's scope, drawn there from the same stream |
 | `public/js/pad-scope.js` | The scope's controls on the controller |
 | `public/js/pad-map.js` | The air strike map on the controller |
-| `public/js/main.js` | The big screen's input, camera framing and frame loop |
+| `public/js/keyboard.js` | Playing at a computer: keys, mouse and the bar that shows them |
+| `public/js/main.js` | The big screen's camera framing and frame loop |
 | `public/img/` | Pictures of the arenas for the phone's set-up page, and the app icon |
 | `public/vendor/` | Three.js r128, qrcode-generator, PeerJS 1.5.4 and the Saira Condensed font, stored locally |
 | `server.js` | Local mode only: static server and relay (Node built-ins only) |

@@ -33,7 +33,7 @@ const View = (() => {
         : v > BUILD ? 'This page is out of date. Reload it to join.' : 'The main screen is running an older version. Reload it there, then join again.');
     },
     welcome() { showPair(); },
-    seat() {},                             // the controllers' own messages: this screen has it all in the stream
+    seat(m) { Keys.told(m); },             // the controllers' own messages: this screen has nearly all of it in the stream
     world() {
       $('#vhud').hidden = false;
       $('#seatBtn').hidden = seated;
@@ -410,7 +410,7 @@ const View = (() => {
   function hangUp() { leave(true); stopped = true; wantSeat = seated = false; clearInterval(pinger); link.close(); }
 
   // What the ready panel needs to know about everyone in the room.
-  const roster = () => players.map((p, i) => ({ name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', needs: !!needs[i], ready: p.ready, own: p.own, kb: p.kind === 'kb', team: p.team }));
+  const roster = () => players.map((p, i) => ({ name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', needs: !!needs[i], ready: p.ready, own: p.own, team: p.team }));
 
   return { boot, join, enter, apply, ownTanks, allTanks, streamCam, requestSeat, sendInput, leave, hangUp, roster, id: () => myId, seated: () => seated,
     ping: () => pingMs, wake: () => link.wake(), info: () => link.info(),
