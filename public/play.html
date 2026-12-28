@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Tank Party</title>
+<script>
+// This page is played with thumbs. With nothing to touch it on, the same room is
+// better watched and played on the big-screen page.
+(function () {
+  try {
+    if (/[?&]here(=|&|$)/.test(location.search)) return;
+    if (!(navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches)) location.replace('/' + location.search);
+  } catch (e) {}
+})();
+</script>
+<meta name="theme-color" content="#0b1014">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Tank Party">
+<link rel="manifest" href="play.webmanifest">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="preload" href="vendor/fonts/SairaCondensed-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="play.css">
+</head>
+<body data-at="start">
+
+<!-- Every icon on the page, drawn on a 24 by 24 grid. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-fire" viewBox="0 0 24 24"><path d="M15.2 3.2c2.3-.9 4.3-1 5.4-.8.2 1.1.1 3.1-.8 5.4L17 10.6 13.4 7z"/><path d="M12.5 7.9 6.4 14l3.6 3.6 6.1-6.1z"/><path d="M5.4 15 3 17.4 6.6 21 9 18.6z"/></symbol>
+  <symbol id="i-fix" viewBox="0 0 24 24"><path d="M21.3 7.2a5.6 5.6 0 0 1-7.4 6.6l-6.6 6.6a2.4 2.4 0 0 1-3.4 0l-.3-.3a2.4 2.4 0 0 1 0-3.4l6.6-6.6a5.6 5.6 0 0 1 6.6-7.4l-3.2 3.2.6 2.9 3.2.7z"/></symbol>
+  <symbol id="i-scope" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" d="M12 4.2a7.8 7.8 0 1 0 0 15.6 7.8 7.8 0 0 0 0-15.6zM12 1.6v6M12 16.4v6M1.6 12h6M16.4 12h6"/><circle cx="12" cy="12" r="1.5"/></symbol>
+  <symbol id="i-jet" viewBox="0 0 24 24"><path d="M12 1.4c.9 0 1.5 1.9 1.6 4.2l.1 3.2 8.1 6.3v2.4l-8.1-2.4-.3 4.3 2.7 2v1.4L12 21.7l-4.1 1.1v-1.4l2.7-2-.3-4.3-8.1 2.4v-2.4l8.1-6.3.1-3.2C10.5 3.3 11.1 1.4 12 1.4z"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" d="M4 6.5h16M4 12h16M4 17.5h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="M5.5 5.5l13 13M18.5 5.5l-13 13"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M15 4.5 7.5 12l7.5 7.5"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M9 4.5l7.5 7.5L9 19.5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" d="M12 15V3.5M7.5 7.5 12 3l4.5 4.5M6 11.5H5v9h14v-9h-1"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.24 4.24 0 0 0-6-6L12 6M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.24 4.24 0 0 0 6 6L12 18"/></symbol>
+  <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M11 1.8h2v3h4.2A2.8 2.8 0 0 1 20 7.6v8.6a2.8 2.8 0 0 1-2.8 2.8H6.8A2.8 2.8 0 0 1 4 16.2V7.6a2.8 2.8 0 0 1 2.8-2.8H11zM8.6 9.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zm6.8 0a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM8.5 20.6h7v1.8h-7z"/></symbol>
+  <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 1.5h8A2.5 2.5 0 0 1 18.5 4v16a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 20V4A2.5 2.5 0 0 1 8 1.5zM7.7 5v12.5h8.6V5zM12 18.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24"><path d="M3.5 3.5h17A1.5 1.5 0 0 1 22 5v11a1.5 1.5 0 0 1-1.5 1.5h-6.3v1.8H17v2H7v-2h2.8v-1.8H3.5A1.5 1.5 0 0 1 2 16V5a1.5 1.5 0 0 1 1.5-1.5zm.7 2.2v9.6h15.6V5.7z"/></symbol>
+  <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4.5 2h2.2v1.2c4.3-1.7 7 1.9 12.8.2v10.4c-5.8 1.7-8.5-1.9-12.8-.2V22H4.5z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.8l5 5L19.5 7"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zM12 14.7V21M9.5 11 3.6 9.2M14.5 11l5.9-1.8"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1.8 20.5 5v6.4c0 5.2-3.5 9-8.5 10.9-5-1.9-8.5-5.7-8.5-10.9V5z"/></symbol>
+  <symbol id="i-triple" viewBox="0 0 24 24"><path d="M12 2c1.5 1.3 2.3 3 2.3 5v10H9.7V7c0-2 .8-3.7 2.3-5zM5 6.5c1.3 1.1 2 2.6 2 4.3V19H3v-8.2c0-1.7.7-3.2 2-4.3zM19 6.5c1.3 1.1 2 2.6 2 4.3V19h-4v-8.2c0-1.7.7-3.2 2-4.3zM9.7 18.5h4.6V21H9.7z"/></symbol>
+  <symbol id="i-big" viewBox="0 0 24 24"><path d="M12 1.5c3 2.3 4.6 5.3 4.6 9v5.2H7.4v-5.2c0-3.7 1.6-6.7 4.6-9zM7.4 17.2h9.2v2H7.4zM6 20.7h12v2H6z"/></symbol>
+  <symbol id="i-speed" viewBox="0 0 24 24"><path d="M14.5 1.5 4.5 13.7h6L8.8 22.5 19.5 9.6h-6.4z"/></symbol>
+  <symbol id="i-kill" viewBox="0 0 24 24"><path d="M12 2c-5.3 0-9 3.6-9 8.4 0 3 1.5 5.4 3.8 6.7V20a1.5 1.5 0 0 0 1.5 1.5h7.4a1.5 1.5 0 0 0 1.5-1.5v-2.9c2.3-1.3 3.8-3.7 3.8-6.7C21 5.6 17.3 2 12 2zM8.3 9.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm7.4 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM12 13.9l1.3 2.7h-2.6z"/></symbol>
+  <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 8.7h4.2L13 4v16l-5.8-4.7H3z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.3 8.8a4.5 4.5 0 0 1 0 6.4M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 8.7h4.2L13 4v16l-5.8-4.7H3z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></symbol>
+  <symbol id="i-turn" viewBox="0 0 24 24"><rect x="2.5" y="7" width="8" height="13.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13.5 20.5h6A1.5 1.5 0 0 0 21 19v-5a1.5 1.5 0 0 0-1.5-1.5h-6M13 4c3.3 0 5.3 1.5 5.7 4.5M16.5 6.8l2.3 2 2-2.3"/></symbol>
+  <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2.5 7.5 7.3 11 12 4l4.7 7 4.8-3.5L19.7 18H4.3zM4.3 19.5h15.4v2H4.3z"/></symbol>
+</svg>
+
+<canvas id="c"></canvas>
+<div id="shade"></div>
+<div id="labels" aria-hidden="true"></div>
+
+<!-- ============ In the fight ============ -->
+<div id="hud" hidden>
+  <div id="hurt"></div>
+  <svg id="arcs" viewBox="-100 -100 200 200" aria-hidden="true"></svg>
+  <svg id="sight" viewBox="-40 -40 80 80" aria-hidden="true">
+    <circle class="load" r="19" pathLength="100"/>
+    <g class="cross"><path class="edge" d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><path d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><circle class="edge" r="2.1"/><circle class="dot" r="1.5"/></g>
+    <path class="no" d="M-8-8 8 8M8-8-8 8"/>
+    <path class="mark" d="M-15-15l7 7M15-15l-7 7M-15 15l7-7M15 15l-7-7"/>
+  </svg>
+  <canvas id="radar"></canvas>
+  <div id="top"><div id="score"></div><div id="objs"></div></div>
+  <button id="menuBtn" type="button" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+  <div id="feed"></div>
+  <div id="vital"><div id="chips"></div><div class="hp"><i></i><b></b></div><span id="hpNum"></span></div>
+</div>
+<div id="banner" hidden><b id="bannerT"></b><span id="bannerS"></span></div>
+
+<!-- ============ Down the sniper's scope ============ -->
+<div id="glass" hidden>
+  <div class="rim"></div>
+  <svg viewBox="-200 -200 400 400" aria-hidden="true">
+    <g class="edge"><path d="M-190 0H-26M26 0H190M0-190V-26M0 26V190"/></g>
+    <path class="hair" d="M-190 0H-26M26 0H190M0-190V-26M0 26V190"/>
+    <path class="bold" d="M-190 0h-1M-190 0H-88M190 0H88M0 190V88"/>
+    <path class="tick" d="M-60-4v8M-43-4v8M43-4v8M60-4v8M-4 43h8M-6 60h12M-4 77h8"/>
+    <circle class="dot" r="2.2"/>
+    <path class="mark" d="M-24-24l12 12M24-24l-12 12M-24 24l12-12M24 24l-12-12"/>
+  </svg>
+  <div class="read"><b></b><span></span></div>
+  <button id="zoomBtn" class="pill" type="button" aria-label="Zoom">1×</button>
+  <button id="adsOut" class="tb" type="button" aria-label="Close the scope"><svg><use href="#i-x"/></svg></button>
+  <p id="pinchTip">Pinch to zoom</p>
+</div>
+
+<!-- ============ Thumbs ============ -->
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button id="fix" class="tb" type="button" aria-label="Repair"><svg class="ring"><circle pathLength="100"/></svg><svg><use href="#i-fix"/></svg><b></b></button>
+  <button id="ads" class="tb" type="button" aria-label="Scope" hidden><svg><use href="#i-scope"/></svg></button>
+  <button id="jets" class="tb" type="button" aria-label="Air strike" hidden><svg><use href="#i-jet"/></svg></button>
+  <button id="nope" class="tb" type="button" aria-label="Do not fire" hidden><svg><use href="#i-x"/></svg></button>
+  <button id="fire" type="button" aria-label="Fire"><svg class="ring"><circle pathLength="100"/></svg><svg class="ic"><use href="#i-fire"/></svg></button>
+  <div id="tip" hidden></div>
+</div>
+
+<!-- ============ The strike map ============ -->
+<div id="plan" hidden>
+  <canvas></canvas>
+  <div class="side"><h2><svg><use href="#i-jet"/></svg>Air strike</h2><p id="planTip"></p><button id="drop" class="btn main" type="button">Drop</button><button id="planBack" class="btn ghost" type="button">Not now</button></div>
+</div>
+
+<!-- ============ Start ============ -->
+<section id="start" class="page" hidden>
+  <div class="brand"><h1>Tank <em>Party</em></h1><p id="tagline">Everybody plays on their own phone. No big screen needed.</p></div>
+  <div class="forms">
+    <label class="field" for="name"><span>Your name</span><input id="name" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Player"></label>
+    <div class="row" id="pick"><button id="hostBtn" class="btn main big" type="button">Host a game</button><button id="joinBtn" class="btn big" type="button">Join a game</button></div>
+    <form class="row" id="codeForm" hidden><button id="codeBack" class="btn ghost big sq" type="button" aria-label="Back"><svg><use href="#i-left"/></svg></button><input id="code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="CODE" aria-label="Room code"><button class="btn main big" type="submit">Join</button></form>
+    <p id="startMsg" role="status"></p>
+    <a id="padLink" href="pad"><svg><use href="#i-screen"/></svg>Playing on a TV or laptop? Use this phone as the controller</a>
+    <p id="homeTip" hidden><svg><use href="#i-share"/></svg>For full screen, tap Share, then Add to Home Screen</p>
+  </div>
+</section>
+
+<section id="wait" class="page" hidden><div class="spin"></div><h2 id="waitT"></h2><p id="waitS" role="status"></p><button id="waitNo" class="btn ghost" type="button">Cancel</button></section>
+
+<!-- ============ Lobby ============ -->
+<section id="lobby" class="page" hidden>
+  <header><h2 id="lobT"></h2><div class="tools"><button id="warmBtn" class="btn ghost small" type="button"><svg><use href="#i-wheel"/></svg><span>Drive<i> around</i></span></button><button id="lobOut" class="btn ghost small" type="button"></button></div></header>
+  <div class="card" id="invite">
+    <div id="qr"></div>
+    <div class="how"><span class="k" id="codeK">Room code</span><b id="roomCode"></b><p id="inviteS"></p><div class="row"><button id="shareBtn" class="btn small" type="button"><svg><use href="#i-share"/></svg>Invite</button><button id="copyBtn" class="btn ghost small sq" type="button" aria-label="Copy the link"><svg><use href="#i-link"/></svg></button></div></div>
+  </div>
+  <div class="card" id="crew"><h3>Players <span id="count"></span></h3><ul id="slots" class="scroll"></ul></div>
+  <div class="card" id="match">
+    <button id="matchBtn" type="button"><span class="art"></span><span class="k" id="mMode"></span><b id="mMap"></b><span id="mLen"></span><em>Change</em></button>
+    <button id="goBtn" class="btn main big" type="button">Start</button><p id="goHint"></p>
+  </div>
+</section>
+
+<section id="setup" class="sheet" hidden>
+  <header><h2>Set up the match</h2><button id="setupDone" class="btn main small" type="button">Done</button></header>
+  <div class="scroll">
+    <h3>Mode<small id="modeHint"></small></h3><div id="modeCards"></div>
+    <h3>Arena</h3><div id="mapCards"></div>
+    <div class="duo"><div><h3 id="lenK"></h3><div class="seg" id="lenSeg"></div></div><div id="teamRow"><h3>Teams</h3><div class="seg" id="teamSeg"></div><p id="teamHint"></p></div></div>
+  </div>
+</section>
+
+<!-- ============ Before a round, out of it, and after it ============ -->
+<section id="ready" hidden>
+  <div class="title"><span class="k" id="rLast"></span><h2 id="rT"></h2><p id="rS"></p></div>
+  <ul id="rWho"></ul>
+  <div class="foot"><div class="seg" id="rSides"></div><div class="guns" id="rGuns"></div><button id="rGo" class="btn main big" type="button">Start</button></div>
+  <button id="rForce" class="btn ghost small" type="button"></button>
+</section>
+
+<section id="out" hidden>
+  <h2 id="oT"></h2>
+  <div class="foot"><div class="guns slim" id="oGuns"></div><button id="oGo" class="btn main big" type="button">Spawn <b></b></button></div>
+</section>
+
+<section id="watch" hidden><p id="wS"></p><div class="who"><button id="wPrev" class="tb" type="button" aria-label="Previous"><svg><use href="#i-left"/></svg></button><b id="wN"></b><button id="wNext" class="tb" type="button" aria-label="Next"><svg><use href="#i-right"/></svg></button></div></section>
+
+<section id="over" class="page" hidden>
+  <header><div><span class="k" id="ovS"></span><h2 id="ovT"></h2></div><div class="tools"><button id="ovOut" class="btn ghost small" type="button"></button><button id="ovGo" class="btn main small" type="button"></button></div></header>
+  <div class="scroll"><table><thead id="ovH"></thead><tbody id="ovB"></tbody></table></div>
+  <p id="ovW"></p>
+</section>
+
+<section id="menu" class="sheet" hidden>
+  <header><h2 id="meT"></h2><button id="meGo" class="btn main small" type="button">Resume</button></header>
+  <div class="scroll">
+    <div>
+    <label class="set"><span>Aim speed</span><input id="sens" type="range" min="50" max="180" step="5"><output id="sensN"></output></label>
+    <div class="set"><span>Sound</span><button id="muteBtn" class="btn ghost small" type="button"></button></div>
+    <div class="set" id="meCode"><span></span><button id="meShare" class="btn ghost small" type="button"><svg><use href="#i-share"/></svg>Invite</button></div>
+    <button id="meOut" class="btn ghost small bad" type="button"></button>
+    </div>
+    <table id="meTable"></table>
+  </div>
+</section>
+
+<section id="note" class="page" hidden><h2 id="nT"></h2><p id="nS"></p><div class="row"><button id="nNo" class="btn ghost" type="button"></button><button id="nGo" class="btn main" type="button"></button></div></section>
+
+<button id="warmOut" class="btn small" type="button" hidden><svg><use href="#i-left"/></svg>Lobby</button>
+<p id="line" role="status" hidden></p>
+<p id="toast" role="status" hidden></p>
+<div id="turnMe" hidden><svg><use href="#i-turn"/></svg><span>Better on its side</span></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/qrcode.min.js"></script>
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/link.js"></script>
+<script src="js/world.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/nav.js"></script>
+<script src="js/match.js"></script>
+<script src="js/tanks.js"></script>
+<script src="js/airstrike.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/plan.js"></script>
+<script src="js/play-ui.js"></script>
+<script src="js/net.js"></script>
+<script src="js/view.js"></script>
+<script src="js/step.js"></script>
+<script src="js/play-cam.js"></script>
+<script src="js/play-own.js"></script>
+<script src="js/play-touch.js"></script>
+<script src="js/play-map.js"></script>
+<script src="js/play-hud.js"></script>
+<script src="js/play.js"></script>
+</body>
+</html>

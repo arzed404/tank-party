@@ -1,0 +1,517 @@
+'use strict';
+// A phone that plays (play.html): its pages and panels. The start page, the
+// lobby, choosing a gun, being out of it, the table at the end. Which of them is
+// up follows from how the match stands, looked at afresh every frame, so there is
+// nothing to keep in step. The engine calls some of these functions by name, the
+// way it calls the big screen's in ui.js.
+
+// ---------------- Who and where ----------------
+const Room = {
+  as: '',                      // '' on the start page, 'host' running a game, 'guest' in somebody else's
+  code: '', url: '',           // how the others get in, once it is open
+  local: false,                // served from a PC on this Wi-Fi: one game, and no code
+  tv: false,                   // somebody else's game, on a big screen
+  warm: false,                 // driving around while the lobby waits
+};
+// This player's own tank.
+function mine() { return Room.as === 'host' ? players.find(p => p.kind === 'touch') : Room.as === 'guest' ? players.find(p => p.own) : undefined; }
+
+// What this player wants, put to the game: straight to it on the phone that runs
+// it, and as a message from everybody else's.
+const Do = {
+  put(msg, here) { const p = mine(); if (!p) return; if (Room.as === 'host') here(p); else View.sendInput(JSON.stringify(msg)); },
+  ready() { Do.put({ t: 'ready' }, setReady); },
+  spawn() { Do.put({ t: 'spawn' }, spawnNow); },
+  gun(w) { const p = mine(); if (p && Room.as === 'guest') p.weapon = w; Do.put({ t: 'weapon', w }, q => pickGun(q, w)); },
+  side(v) { Do.put({ t: 'team', v }, p => pickSide(p, v)); },
+  fix() { Do.put({ t: 'use', k: 'h' }, p => useAbility(p, 'h')); },
+  call(x, z) { Do.put({ t: 'call', x: +x.toFixed(2), z: +z.toFixed(2) }, p => callAirStrike(p, x, z)); },
+  scope(on) { Do.put({ t: 'scope', on: on ? 1 : 0 }, p => openScope(p, on)); },
+};
+
+const memo = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+const icon = name => `<svg><use href="#i-${name}"/></svg>`;
+// Only what has changed is touched: most of this is asked for many times a second.
+function put(el, html) { if (typeof el === 'string') el = $(el); if (el._was !== html) { el._was = html; el.innerHTML = html; } return el; }
+function show(el, yes) { if (typeof el === 'string') el = $(el); if (el.hasAttribute('hidden') === !!yes) el.toggleAttribute('hidden', !yes); return el; }
+
+// The part of the screen that is clear of the notch, the home bar and the round
+// corners: how far in it starts on each side, and the size of the whole.
+const Safe = { l: 12, t: 10, r: 12, b: 10, w: innerWidth, h: innerHeight };
+{
+  const probe = document.createElement('div');
+  probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;left:var(--sl);top:var(--st);right:var(--sr);bottom:var(--sb)';
+  document.body.append(probe);
+  const measure = () => {
+    const r = probe.getBoundingClientRect();
+    Object.assign(Safe, { w: innerWidth, h: innerHeight, l: r.left, t: r.top, r: innerWidth - r.right, b: innerHeight - r.bottom });
+  };
+  measure();
+  addEventListener('resize', measure);
+}
+
+// ---------------- Called by the engine ----------------
+let setupOpen = false;                       // the controllers ask: is the host busy picking a match?
+function serverMsg(t) { UI.line(t); }
+function showStage() {}                      // UI.at() sees for itself
+function showResults() { UI.stale(); }
+function renderReady() { UI.stale(); }
+function refreshLobby() { UI.stale(); syncPads(true); }
+function renderScorebar() { Hud.stale(); }
+function clearPopups() {}
+function paintJoin(url, code) { Room.url = url || ''; Room.code = code || ''; UI.opened(url); }
+
+let bannerNow = null, bannerTimer = 0;
+function banner(t, s, color, dur) {
+  if (!Room.as) return;                      // the battle behind the start page
+  if (!bannerNow || bannerNow[0] !== t || bannerNow[1] !== (s || '')) {
+    $('#bannerT').textContent = t; $('#bannerT').style.color = color || '#fff'; $('#bannerS').textContent = s || '';
+    const el = $('#banner');
+    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  }
+  bannerNow = [t, s || '', color || '#fff'];
+  clearTimeout(bannerTimer);
+  if (dur) bannerTimer = setTimeout(bannerOff, dur * 1000);
+}
+function bannerOff() { clearTimeout(bannerTimer); if (!bannerNow) return; bannerNow = null; $('#banner').hidden = true; }
+
+// The feed is short lines in a corner of a small screen. Crates coming down and
+// being picked up can be seen, so they are left out.
+function feedText(text, color) {
+  if (!Room.as || / inbound$| picked up | is on \d+$/.test(text)) return;
+  for (const z of zones) text = text.replace(` ${z.name}`, ` ${zoneLetter(z)} · ${z.name}`);
+  feedLine(`<b style="color:${color || '#fff'}">${esc(text)}</b>`);
+}
+function feed(killer, victim, friendly) {
+  if (!Room.as) return;
+  const name = p => `<b style="color:${p.color}">${esc(p.name)}</b>`;
+  feedLine(killer && killer !== victim ? name(killer) + (friendly ? ' <span>own side</span>' : '') + icon('kill') + name(victim) : icon('kill') + name(victim));
+  if (victim === mine()) UI.fell(killer && killer !== victim ? killer : null);
+  else if (killer && killer === mine() && !friendly) UI.toast('Destroyed', victim.name, victim.color, 1.6);
+  Hud.stale();
+}
+function feedLine(html) {
+  const el = document.createElement('div'); el.innerHTML = html;
+  $('#feed').prepend(el);
+  setTimeout(() => el.remove(), 4600);
+}
+const zoneLetter = z => 'ABCD'[zones.indexOf(z)] || '';
+
+// Something out of a crate. Only your own is worth a line across the screen.
+function popup(p, def) {
+  if (p === mine()) UI.toast(def.name, def.key === 'strike' ? 'Tap the jet when you want it' : def.does, def.css, 2.4, def.key);
+}
+
+// ---------------- Pages ----------------
+const UI = (() => {
+  const GUN_LINE = { cannon: 'The all-rounder', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
+  const ON = {                               // what is up when
+    '#start': ['start'], '#wait': ['wait'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
+    '#hud': ['warm', 'play', 'dead', 'out', 'watch'], '#touch': ['warm', 'play'], '#warmOut': ['warm'],
+  };
+  let was = '', due = 0, outFor = 0, by = null, sheet = '', noted = false;
+
+  function at() {
+    if (!Room.as) return 'start';
+    const p = mine();
+    if (!p || !MAP) return 'wait';
+    if (phase === 'lobby') return Room.warm ? 'warm' : 'lobby';
+    if (phase === 'over') return 'over';
+    if (p.waiting) return 'watch';
+    if (phase === 'ready') return 'ready';
+    if (p.alive) return 'play';
+    if (p.fresh && match.respawn) return 'out';
+    if (outFor < 1.2) return 'dead';         // long enough to see it happen
+    return match.respawn ? (phase === 'play' ? 'out' : 'dead') : 'watch';
+  }
+
+  function update(dt) {
+    const p = mine();
+    outFor = p && !p.alive ? outFor + dt : 0;
+    if (p && p.alive) by = null;
+    const now = at();
+    if (now !== was) {
+      was = now;
+      document.body.dataset.at = now;
+      for (const id in ON) show(id, ON[id].includes(now));
+      if (sheet === 'setup' && now !== 'lobby' && now !== 'over') close();
+      if (sheet === 'menu' && !ON['#hud'].includes(now)) close();
+      if (now === 'lobby' || now === 'over' || now === 'ready') { Room.warm = false; $('#feed').textContent = ''; }
+      due = 0;
+    }
+    if ((due -= dt) <= 0) { due = 0.12; paint(now); }
+  }
+  function paint(now) {
+    if (now === 'lobby') paintLobby();
+    else if (now === 'ready') paintReady();
+    else if (now === 'out') paintOut();
+    else if (now === 'watch') paintWatch();
+    else if (now === 'over') paintOver();
+    if (sheet === 'setup') paintSetup();
+    if (sheet === 'menu') paintMenu();
+  }
+
+  // Who is running this game, in words.
+  const boss = () => { const p = players.find(q => q.kind === 'touch'); return p ? p.name : 'the big screen'; };
+  const own = n => esc(n) + (/s$/i.test(n) ? "'" : "'s");
+  // Everybody, with what this phone knows about each of them.
+  function crew() {
+    const host = Room.as === 'host', seen = host ? null : View.roster();
+    return players.map((p, i) => ({
+      p, i, me: p === mine(), cpu: p.kind === 'cpu', boss: p.kind === 'touch',
+      here: host ? isHere(p) || p.kind === 'cpu' : p.kind === 'cpu' || seen[i].needs || p.waiting,
+      needs: host ? needsReady(p) && !p.waiting : seen[i].needs, ready: p.ready,
+    }));
+  }
+
+  // ---- the start page ----
+  const nameIn = $('#name'), codeIn = $('#code');
+  nameIn.value = memo.get('tp_name') || '';
+  const keepName = () => { const n = nameIn.value.replace(/\s+/g, ' ').trim().slice(0, 12); if (n) memo.set('tp_name', n); return n || 'Player'; };
+  nameIn.addEventListener('change', keepName);
+  // Asked in: with the code of a room, or (at home) to the only game there is.
+  function startWith(code, asked) {
+    codeIn.value = code || '';
+    show('#pick', !code); show('#codeForm', !!code);
+    if (code) put('#tagline', `You are invited to room <b>${esc(code)}</b>`);
+    if (!asked) return;
+    put('#tagline', 'You are invited to a game'); show('#hostBtn', false);
+    $('#joinBtn').textContent = 'Join the game'; $('#joinBtn').classList.add('main');
+  }
+  function startMsg(t) { $('#startMsg').textContent = t || ''; }
+  $('#hostBtn').addEventListener('click', () => Play.host(keepName()));
+  $('#joinBtn').addEventListener('click', () => {
+    if (Room.local) { Play.join('', keepName()); return; }
+    show('#pick', false); show('#codeForm', true); codeIn.focus();
+  });
+  $('#codeBack').addEventListener('click', () => { startMsg(''); show('#codeForm', false); show('#pick', true); });
+  codeIn.addEventListener('input', () => { startMsg(''); const v = cleanCode(codeIn.value).slice(0, 5); if (v !== codeIn.value) codeIn.value = v; });
+  codeIn.addEventListener('paste', e => {                                    // the whole link will do
+    const t = (e.clipboardData && e.clipboardData.getData('text')) || '', m = /room=([a-z0-9]+)/i.exec(t);
+    if (m) { e.preventDefault(); codeIn.value = cleanCode(m[1]).slice(0, 5); }
+  });
+  $('#codeForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const code = cleanCode(codeIn.value);
+    if (code.length !== 5) { startMsg('A room code is five letters and numbers.'); codeIn.focus(); return; }
+    codeIn.blur();
+    Play.join(code, keepName());
+  });
+  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
+  // The keyboard takes the lower half: what is being typed moves up out of its way.
+  for (const el of [nameIn, codeIn]) {
+    el.addEventListener('focus', () => document.body.classList.add('typing'));
+    el.addEventListener('blur', () => setTimeout(() => { if (![nameIn, codeIn].includes(document.activeElement)) { document.body.classList.remove('typing'); scrollTo(0, 0); } }, 60));
+  }
+
+  // An iPhone has no full screen for a page in the browser, only for one kept on the home screen.
+  show('#homeTip', /iPhone|iPod/.test(navigator.userAgent) && !navigator.standalone && !document.documentElement.requestFullscreen);
+
+  // ---- on the way in ----
+  function waiting(title) { $('#waitT').textContent = title; $('#waitS').textContent = ''; }
+  $('#waitNo').addEventListener('click', () => Play.quit());
+  function status(t) {
+    if (at() === 'wait') $('#waitS').textContent = t || '';
+    else line(t);
+  }
+  function line(t) { if (!Room.as) t = ''; $('#line').textContent = t || ''; show('#line', !!t); }
+
+  // ---- the lobby ----
+  let qrOf = '';
+  function opened(url) {
+    show('#qr', !!url);
+    if (url && url !== qrOf) {
+      qrOf = url;
+      const qr = qrcode(0, 'M'); qr.addData(url); qr.make();
+      $('#qr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+    }
+    if (url === null) line('No Wi-Fi network found. Nobody else can reach this game.');
+    stale();
+  }
+  function paintLobby() {
+    const host = Room.as === 'host', rows = crew(), full = rows.length >= CFG.maxPlayers;
+    put('#lobT', host ? 'Your game' : Room.tv ? 'On the big screen' : `${own(boss())} game`);
+    $('#lobOut').textContent = host ? 'Close' : 'Leave';
+    put('#codeK', Room.code ? 'Room code' : Room.url ? 'Scan to join' : '');
+    put('#roomCode', esc(Room.code));
+    put('#inviteS', !Room.url ? 'Opening a room...' : Room.code ? `Scan it, or type the code at ${esc(location.host)}` : `Same Wi-Fi: ${esc(Room.url.replace(/^https?:\/\/|\?join$/g, ''))}`);
+    show('#invite .row', !!Room.url);
+    put('#count', `${rows.length} / ${CFG.maxPlayers}`);
+    put('#slots', rows.map(r => `<li class="${r.here ? '' : 'off '}${r.me ? 'me' : r.cpu ? 'cpu' : ''}" style="--c:${r.p.color}"><b>${esc(r.p.name)}</b>${r.me ? '<small>you</small>' : ''}${r.here ? '' : '<small>away</small>'}${r.boss ? icon('crown') : r.cpu ? icon('cpu') : r.me ? '' : icon('phone')}${host && !r.me ? `<button type="button" data-rm="${r.p.colorIdx}" aria-label="Remove ${esc(r.p.name)}">${icon('x')}</button>` : ''}</li>`).join('')
+      + (host && !full ? `<li class="add"><button type="button" data-cpu="1">${icon('plus')}CPU tank</button></li>` : ''));
+    paintMatch(host ? choice() : View.nextUp());
+    const go = $('#goBtn');
+    go.disabled = !canStart();
+    put('#goHint', !host ? (Room.tv ? 'The match is picked on the big screen' : `Waiting for ${esc(boss())} to start`) : canStart() ? '' : 'Invite somebody, or add a CPU tank');
+  }
+  // [mode, arena, length, teams]: what is going to be played.
+  function paintMatch(m) {
+    const mode = m && MODES[m[0]], map = m && (m[1] === 'mix' ? MIX : mapByKey(m[1]));
+    show('#matchBtn', !!mode && !!map);
+    if (!mode || !map) return;
+    put('#mMode', mode.name); put('#mMap', map.name);
+    put('#mLen', `${mode.teams ? `${m[3]} teams · ` : ''}${lengthName(mode, m[2])}`);
+    art($('#matchBtn .art'), map.key);
+  }
+  const lengthName = (mode, i) => { const l = mode.lengths[i] || mode.lengths[1]; return mode.rounds ? l[0] : `first to ${l[1]} ${mode.unit}`; };
+  const art = (el, key) => { const v = `url(img/arena-${key}.webp)`; if (el._art !== v) { el._art = v; el.style.backgroundImage = v; } };
+  $('#slots').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    buzz(10);
+    if (b.dataset.cpu) { if (players.length < CFG.maxPlayers) { makePlayer('cpu', null, null); refreshLobby(); netWorld(); } return; }
+    const p = players.find(q => q.colorIdx === +b.dataset.rm);
+    if (!p) return;
+    if (p.kind === 'cpu') { kick(p); return; }
+    note({ t: `Remove ${p.name}?`, s: 'Their phone goes back to its start page.', go: ['Remove', () => kick(p)], no: ['Keep', () => {}] });
+  });
+  $('#matchBtn').addEventListener('click', () => { if (Room.as === 'host') openSetup(); });
+  $('#goBtn').addEventListener('click', () => { if (canStart()) { buzz(20); Play.goFull(); begin(); } });
+  $('#warmBtn').addEventListener('click', () => { Room.warm = true; Play.goFull(); });
+  $('#warmOut').addEventListener('click', () => { Room.warm = false; });
+  $('#lobOut').addEventListener('click', () => {
+    if (Room.as === 'host' && players.some(p => p.kind === 'pad')) note({ t: 'Close the game?', s: 'Everybody in it is sent home.', go: ['Close it', () => Play.quit()], no: ['Stay', () => {}] });
+    else Play.quit();
+  });
+  $('#shareBtn').addEventListener('click', share); $('#meShare').addEventListener('click', share);
+  $('#copyBtn').addEventListener('click', copy);
+  async function share() {
+    if (!navigator.share) { copy(); return; }
+    try { await navigator.share({ title: 'Tank Party', text: Room.code ? `Tank battle! Room code ${Room.code}` : 'Tank battle!', url: Room.url }); }
+    catch (e) { if (e.name !== 'AbortError') copy(); }
+  }
+  async function copy() {
+    let ok = false;
+    try { await navigator.clipboard.writeText(Room.url); ok = true; } catch (e) {
+      const t = document.createElement('textarea');
+      t.value = Room.url; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select();
+      try { ok = document.execCommand('copy'); } catch (err) {}
+      t.remove();
+    }
+    toast(ok ? 'Link copied' : 'Could not copy', ok ? 'Paste it to your friends' : Room.url, '#ffd34d', 2.2);
+  }
+
+  // ---- setting up a match ----
+  // Whatever was played last is still there, so a rematch is one press.
+  const pick = { mode: 'lastman', map: 'quarry', len: [1, 1, 1, 1], teams: 2 };
+  try { const m = JSON.parse(memo.get('tp_match') || '{}'); for (const k in pick) if (typeof m[k] === typeof pick[k]) pick[k] = m[k]; } catch (e) {}
+  const lenOf = () => clamp(pick.len[MODE_KEYS.indexOf(pick.mode)] | 0, 0, MODES[pick.mode].lengths.length - 1);
+  function settle() {
+    if (!MODES[pick.mode]) pick.mode = 'lastman';
+    if (pick.map !== 'mix' && !mapsFor(pick.mode).some(m => m.key === pick.map)) pick.map = mapsFor(pick.mode)[0].key;
+    if (!(pick.teams >= 2 && pick.teams <= MAX_TEAMS)) pick.teams = 2;
+  }
+  const teamsNow = () => clamp(pick.teams, 2, clamp(players.length, 2, MAX_TEAMS));
+  const choice = () => { settle(); return [pick.mode, pick.map, lenOf(), teamsNow()]; };
+  function openSetup() { settle(); sheet = 'setup'; setupOpen = true; $('#setup').hidden = false; paintSetup(); }
+  function close() { sheet = ''; setupOpen = false; $('#setup').hidden = $('#menu').hidden = true; }
+  const MODE_LINE = { lastman: 'Everyone for themselves. One life a round.', tdm: 'Endless respawns. Most kills wins.', dom: 'Take points and hold on to them.', ctf: 'Bring their flag home to yours.' };
+  function paintSetup() {
+    const mode = MODES[pick.mode], most = Math.min(MAX_TEAMS, players.length);
+    put('#modeHint', MODE_LINE[pick.mode]);             // on a screen too low for a line in every card
+    put('#modeCards', MODE_KEYS.map(k => `<button type="button" data-mode="${k}" aria-pressed="${pick.mode === k}"><b>${MODES[k].name}</b><span>${MODE_LINE[k]}</span></button>`).join(''));
+    put('#mapCards', [...mapsFor(pick.mode), MIX].map(m => `<button type="button" class="map" data-map="${m.key}" aria-pressed="${pick.map === m.key}"><span class="art" style="background-image:url(img/arena-${m.key}.webp)"></span><b>${m.name}</b>${m === MIX ? '<span>A new one every round</span>' : ''}</button>`).join(''));
+    put('#lenK', mode.rounds ? 'Rounds' : `First to (${mode.unit})`);
+    put('#lenSeg', mode.lengths.map((l, i) => `<button type="button" data-len="${i}" aria-pressed="${lenOf() === i}">${mode.rounds ? l[1] : `${l[1]}<small>${mmss(l[2])}</small>`}</button>`).join(''));
+    show('#teamRow', mode.teams);
+    put('#teamSeg', [2, 3, 4].map(n => `<button type="button" data-teams="${n}" aria-pressed="${teamsNow() === n}" ${n > Math.max(2, most) ? 'disabled' : ''}>${TEAMS.slice(0, n).map(t => `<i style="background:${t.hex}"></i>`).join('')}</button>`).join(''));
+    put('#teamHint', most < MAX_TEAMS ? `Add ${most < 3 ? 'tanks for 3 or 4 teams' : 'a tank for 4 teams'}` : 'Everybody picks a side before it starts');
+  }
+  $('#setup').addEventListener('click', e => {
+    const b = e.target.closest('button[data-mode],button[data-map],button[data-len],button[data-teams]'); if (!b) return;
+    const d = b.dataset;
+    if (d.mode) pick.mode = d.mode; else if (d.map) pick.map = d.map; else if (d.len) pick.len[MODE_KEYS.indexOf(pick.mode)] = +d.len; else pick.teams = +d.teams;
+    settle(); memo.set('tp_match', JSON.stringify(pick));
+    buzz(8); paintSetup(); netWorld();
+    if (d.map && was === 'lobby') Play.preview(pick.map);
+  });
+  $('#setupDone').addEventListener('click', close);
+  function begin() {
+    const [mode, map, len, teams] = choice(), m = MODES[mode], l = m.lengths[len];
+    close();
+    startSession({ mode, map, teams, rounds: m.rounds ? l[1] : 1, target: m.rounds ? 0 : l[1], time: m.rounds ? 0 : l[2] });
+  }
+
+  // ---- before a round ----
+  const pct = w => Math.round(w.dmg * w.pellets * 100) + '%';
+  const range = w => { const r = gunReach(w); return r > 200 ? 'Any' : Math.round(r) + ' m'; };
+  const guns = now => WEAPON_KEYS.map(k => {
+    const w = WEAPONS[k];
+    return `<button type="button" class="gun" data-gun="${k}" aria-pressed="${now === k}" style="--c:${w.tint}"><b>${w.name}</b><p>${GUN_LINE[k]}</p>
+      <dl><div><dt>Hit</dt><dd>${pct(w)}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload}s</dd></div></dl></button>`;
+  }).join('');
+  function paintReady() {
+    const me = mine(), rows = crew(), d = modeDef(), host = Room.as === 'host';
+    const stuck = host ? oneSided() : View.oneSided(), left = rows.filter(r => r.needs && !r.ready), last = host ? (round > 1 ? outroMsg : '') : View.lastResult();
+    put('#rLast', esc(last));
+    put('#rT', d.rounds ? `Round ${round} of ${match.rounds}` : d.name);
+    $('#rS').className = stuck ? 'warn' : '';
+    put('#rS', stuck ? `Everybody is on ${TEAMS[me.team].name}. Somebody has to switch.`
+      : me.ready ? (left.length ? `Waiting for ${left.length === 1 ? esc(left[0].p.name) : left.length + ' players'}` : 'Here we go')
+        : `${MAP.name}. ${match.teams ? 'Pick a side and a gun' : 'Pick your gun'}, then Start.`);
+    const list = rows.slice().sort((a, b) => (a.p.team || 0) - (b.p.team || 0));
+    put('#rWho', list.map(r => `<li style="--c:${r.p.color}">${r.cpu || r.ready ? icon('check') : '<span class="dots">···</span>'}<b>${esc(r.p.name)}</b><span>${WEAPONS[r.p.weapon].name}</span></li>`).join(''));
+    put('#rSides', !match.teams ? '' : TEAMS.slice(0, match.teamCount).map((t, n) => `<button type="button" data-side="${n}" aria-pressed="${me.team === n}" style="--c:${t.hex}">${t.name} <small>${sideCount(n)}</small></button>`).join(''));
+    put('#rGuns', guns(me.weapon));
+    const go = $('#rGo');
+    go.disabled = me.ready; put(go, me.ready ? icon('check') + 'Ready' : 'Start');
+    show('#rForce', host && me.ready && left.length > 0 && !stuck);
+    put('#rForce', `Go without ${left.length === 1 ? esc(left[0].p.name) : 'them'}`);
+  }
+  $('#ready').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    buzz(12);
+    if (b.dataset.gun) Do.gun(b.dataset.gun);
+    else if (b.dataset.side) Do.side(+b.dataset.side);
+    else if (b.id === 'rGo') { Play.goFull(); Do.ready(); }
+    else if (b.id === 'rForce') forceStart();
+    stale();
+  });
+
+  // ---- out of it ----
+  function fell(killer) { by = killer; }
+  function paintOut() {
+    const me = mine();
+    put('#oT', me.fresh ? 'Pick a gun and drop in' : by ? `Destroyed by <span style="color:${by.color}">${esc(by.name)}</span>` : 'Destroyed');
+    put('#oGuns', guns(me.weapon));
+    put('#oGo b', me.hold ? '' : String(Math.max(1, Math.ceil(me.respawnT))));
+  }
+  $('#out').addEventListener('pointerdown', e => {             // on the way down: this one is always in a hurry
+    const b = e.target.closest('button'); if (!b) return;
+    e.preventDefault(); buzz(15);
+    if (b.dataset.gun) Do.gun(b.dataset.gun); else Do.spawn();
+    stale();
+  });
+
+  // ---- watching ----
+  let eye = null;
+  // Somebody still in it, for a player who is not.
+  function watched() {
+    const live = tanksInRound.filter(t => t.alive && t.group.visible);
+    if (!live.includes(eye)) eye = by && live.includes(by) ? by : live.find(t => match.teams && t.team === mine().team) || live[0] || null;
+    return eye;
+  }
+  function nextEye(step) {
+    const live = tanksInRound.filter(t => t.alive && t.group.visible);
+    if (live.length) eye = live[(live.indexOf(watched()) + step + live.length) % live.length];
+    stale();
+  }
+  $('#wPrev').addEventListener('click', () => nextEye(-1)); $('#wNext').addEventListener('click', () => nextEye(1));
+  function paintWatch() {
+    const q = watched();
+    show('#watch .who', !!q);
+    if (q) { put('#wN', esc(q.name)); $('#wN').style.color = q.color; }
+    put('#wS', mine().waiting ? 'You are in from the next round' : by ? `Destroyed by ${esc(by.name)}. Back next round.` : 'Back next round');
+  }
+
+  // ---- after it ----
+  function paintOver() {
+    const host = Room.as === 'host', ranked = ranking(), top = ranked[0], me = mine(), d = modeDef();
+    let title, color = '';
+    if (match.teams) { const { win } = standing(); title = win < 0 ? 'Dead heat' : `${TEAMS[win].name} wins`; color = win < 0 ? '' : TEAMS[win].hex; put('#ovS', `${d.name} · ${scoreLine()}`); }
+    else {
+      title = !top || !top.kills ? 'Nobody got one' : top === me ? 'You win' : `${top.name} wins`; color = !top || !top.kills ? '' : top === me ? 'var(--accent)' : top.color;
+      put('#ovS', `${d.name} · ${round} round${round === 1 ? '' : 's'}`);
+    }
+    put('#ovT', esc(title)); $('#ovT').style.color = color;
+    const obj = match.mode === 'ctf' ? ['Flags', p => p.caps] : match.mode === 'dom' ? ['Points', p => p.caps] : match.teams ? null : ['Rounds', p => p.wins];
+    put('#ovH', `<tr><th>Player</th><th>Kills</th><th>Lost</th>${obj ? `<th>${obj[0]}</th>` : ''}<th>Streak</th><th>Aim</th></tr>`);
+    put('#ovB', ranked.map(p => `<tr class="${p === me ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td><td>${p.kills}</td><td>${p.deaths}</td>${obj ? `<td>${obj[1](p)}</td>` : ''}<td>${p.best || 0}</td><td>${p.shots ? Math.round(p.hits / p.shots * 100) + '%' : '-'}</td></tr>`).join(''));
+    $('#ovOut').textContent = host ? 'Lobby' : 'Leave';
+    show('#ovGo', host); $('#ovGo').textContent = 'Play again'; $('#ovGo').disabled = !canStart();
+    put('#ovW', host ? '' : Room.tv ? 'The next match is started on the big screen' : `Waiting for ${esc(boss())}`);
+  }
+  $('#ovOut').addEventListener('click', () => { if (Room.as === 'host') toLobby(); else Play.quit(); });
+  $('#ovGo').addEventListener('click', () => { buzz(20); begin(); });
+
+  // ---- the menu ----
+  const sens = $('#sens');
+  const Opt = { sens: clamp(+memo.get('tp_sens') || 100, 50, 180), mute: memo.get('tp_mute') === '1' };
+  sens.value = Opt.sens;
+  function paintMenu() {
+    const host = Room.as === 'host', d = modeDef(), lobby = phase === 'lobby';
+    put('#meT', lobby ? 'Menu' : d.rounds ? `Round ${round} of ${match.rounds}` : d.name);
+    $('#sensN').textContent = Opt.sens + '%';
+    put('#muteBtn', Opt.mute ? icon('mute') + 'Off' : icon('sound') + 'On');
+    show('#meCode', !!Room.url); put('#meCode span', Room.code ? `Room code <b>${esc(Room.code)}</b>` : 'Room for one more?');
+    put('#meTable', lobby ? '' : `<tr><th>Player</th><th>Kills</th><th>Lost</th></tr>` + ranking().map(p => `<tr class="${p === mine() ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join(''));
+    $('#menu').classList.toggle('bare', lobby);
+    $('#meOut').textContent = lobby ? (host ? 'Close the game' : 'Leave the game') : host ? 'End the match' : 'Leave the game';
+  }
+  $('#menuBtn').addEventListener('click', () => { sheet = 'menu'; $('#menu').hidden = false; paintMenu(); });
+  $('#meGo').addEventListener('click', close);
+  sens.addEventListener('input', () => { Opt.sens = +sens.value; memo.set('tp_sens', Opt.sens); $('#sensN').textContent = Opt.sens + '%'; });
+  $('#muteBtn').addEventListener('click', () => { Opt.mute = !Opt.mute; memo.set('tp_mute', Opt.mute ? '1' : '0'); hush(); paintMenu(); });
+  function hush() { muted = Opt.mute; if (muted) players.forEach(stopTone); }
+  $('#meOut').addEventListener('click', () => {
+    close();
+    if (Room.as === 'host' && phase !== 'lobby') { if (phase !== 'over') endSession(); return; }
+    Play.quit();
+  });
+
+  // ---- a word ----
+  // One question or one piece of news, over everything else.
+  let onGo = null, onNo = null;
+  function note({ t, s, go, no }) {
+    noted = true;
+    $('#nT').textContent = t; $('#nS').textContent = s || '';
+    $('#nGo').textContent = go[0]; onGo = go[1];
+    show('#nNo', !!no); $('#nNo').textContent = no ? no[0] : ''; onNo = no ? no[1] : null;
+    $('#note').hidden = false;
+  }
+  function answer(f) { noted = false; $('#note').hidden = true; if (f) f(); }
+  $('#nGo').addEventListener('click', () => answer(onGo)); $('#nNo').addEventListener('click', () => answer(onNo));
+  // Something happened to this phone in somebody else's game.
+  function news(what, v) {
+    if (what === 'nap') { line(v ? `${Room.tv ? 'The big screen' : own(boss()) + ' phone'} is in the background. The match goes on when it is back.` : ''); return; }
+    if (what === 'nohost') { status(Room.local ? 'Nobody is hosting on this network yet. Still looking...' : 'The host is out of reach. Still trying...'); return; }
+    if (what === 'end') note({ t: 'Game closed', s: 'Whoever was hosting has ended the session.', go: ['OK', () => Play.quit()] });
+    else if (what === 'full') note({ t: 'The game is full', s: `${CFG.maxPlayers} tanks is as many as it takes.`, go: ['OK', () => Play.quit()] });
+    else if (what === 'kick') note({ t: 'You were removed', s: 'The host took you off the list.', go: ['OK', () => Play.quit()] });
+    else if (what === 'old') {
+      note(v > BUILD ? { t: 'New version', s: 'The game has been updated since you opened this page.', go: ['Reload', () => Play.again()] }
+        : { t: 'Their game is older', s: 'The host opened theirs before the last update. Ask them to reload it, then join again.', go: ['OK', () => Play.quit()] });
+    }
+  }
+  // A line near the bottom, gone by itself.
+  let toastT = 0;
+  function toast(title, text, color, secs, ic) {
+    const el = $('#toast');
+    el.innerHTML = `${ic ? icon({ shield: 'shield', triple: 'triple', big: 'big', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
+    el.style.setProperty('--c', color || '#ffd34d');
+    el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, (secs || 2) * 1000);
+  }
+
+  function stale() { due = 0; }
+  return {
+    at, update, stale, line, status, waiting, opened, startWith, startMsg, choice, fell, watched, news, note, toast, hush, close,
+    busy: () => !!sheet || noted, sheet: () => sheet, sens: () => Opt.sens / 100, killer: () => by, now: () => was,
+  };
+})();
+
+// ---------------- In somebody else's game ----------------
+// What view.js tells this page, where a big screen would show its own panels.
+const PhoneFace = {
+  status(t) { UI.status(t); },
+  ping() {},
+  news(what, v) { UI.news(what, v); },
+  welcome(m) { Room.tv = !!m.tv; if (m.room) { Room.code = m.room; Room.url = `${location.origin}/play?room=${m.room}`; } UI.opened(Room.url); },
+  seat(m) { heard(m); },
+  world() { UI.stale(); Hud.stale(); },
+  frame(m) { Own.hear(m); if (m.bn) banner(m.bn[0], m.bn[1], m.bn[2]); else bannerOff(); },
+};
+// News for this player alone: from the engine right here, or down the line.
+function heard(m) {
+  const p = mine();
+  if (m.t === 'buzz') { buzz(m.ms); if (m.by !== undefined) Hud.struck(m.by, !!m.sh); }
+  else if (m.t === 'hit') Hud.landed(m.r, !!m.k);
+  else if (m.t === 's' && p && Room.as === 'guest') {
+    p.next = m.act.nx || null; p.shieldHold = !!m.act.sh; p.boostLeft = m.act.sp; p.fresh = !!m.fresh; p.hold = !!m.hold;
+    if (m.ab) p.cd.h = m.ab.h[0];
+    UI.stale();
+  }
+}

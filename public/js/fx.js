@@ -4,12 +4,41 @@
 const transientClears = [];
 function clearTransient() { for (const f of transientClears) f(); }
 
-const pGeo = new THREE.IcosahedronGeometry(1, 0);
-const pool = [];
-for (let i = 0; i < 420; i++) {
-  const m = new THREE.Mesh(pGeo, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false }));
-  m.visible = false; scene.add(m);
-  pool.push({ m, life: 0, max: 1, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, g: 0, op: 1 });
+// ---------------- Near and far ----------------
+// The big screen sees and hears the whole arena alike. A phone playing from
+// behind its own tank has an `ear` there instead: it hears what is close to it,
+// from the side it is on, and only what goes off nearby shakes the picture.
+let ear = null;                          // { x, z, yaw }
+const EARSHOT = 62, sound = { x: 0, z: 0, on: false };
+// The sounds made from here on come from this spot; with nothing given, from nowhere.
+function soundAt(x, z) { sound.on = x !== undefined; sound.x = x; sound.z = z; }
+function nearness(x, z) { return ear ? Math.max(0, 1 - Math.hypot(x - ear.x, z - ear.z) / EARSHOT) ** 1.6 : 1; }
+
+// ---------------- Particles ----------------
+// All of them are one mesh, drawn many times over in a single go. A colour, a
+// size and how solid it is belong to each; the rest they share. From behind a
+// tank a puff can fill the picture, so there they have soft rims, and the ones
+// right in front of the camera are left out.
+const PUFFS = 420, SOFT = PHONE;
+const pGeo = new THREE.IcosahedronGeometry(1, SOFT ? 1 : 0);
+const pMat = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+pMat.onBeforeCompile = sh => {
+  sh.vertexShader = 'attribute float solid;\nvarying float vSolid;\n' + sh.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    vSolid = solid;` + (SOFT ? `
+    vSolid *= smoothstep(0.0, 0.85, dot(normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * position), normalize(-mvPosition.xyz)));` : ''));
+  sh.fragmentShader = 'varying float vSolid;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.a *= vSolid;');
+};
+const puffs = new THREE.InstancedMesh(pGeo, pMat, PUFFS);
+puffs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+puffs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 3), 3).setUsage(THREE.DynamicDrawUsage);
+const pSolid = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS), 1).setUsage(THREE.DynamicDrawUsage);
+pGeo.setAttribute('solid', pSolid);
+puffs.frustumCulled = false; puffs.renderOrder = 2; puffs.count = 0; puffs.visible = false;
+scene.add(puffs);
+const pool = [], poolCol = new THREE.Color();
+for (let i = 0; i < PUFFS; i++) {
+  const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rand(0, 6), rand(0, 6), 0)).elements;
+  pool.push({ turn: [m[0], m[1], m[2], m[4], m[5], m[6], m[8], m[9], m[10]], life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, s0: 1, s1: 1, g: 0, op: 1, r: 1, gr: 1, b: 1, far: 0 });
 }
 let poolIdx = 0;
 function emit(x, y, z, o) {
@@ -20,48 +49,79 @@ function emit(x, y, z, o) {
     if (o.dir) { dx = o.dir[0] + dx * o.spread; dy = o.dir[1] + dy * o.spread; dz = o.dir[2] + dz * o.spread; }
     const l = Math.hypot(dx, dy, dz) || 1, sp = (o.speed || 1) * rand(0.4, 1);
     p.vx = dx / l * sp; p.vy = dy / l * sp + (o.up || 0) * rand(0.3, 1); p.vz = dz / l * sp;
-    p.m.position.set(x + rand(-0.2, 0.2), y, z + rand(-0.2, 0.2));
-    p.m.material.color.setHex(cols[(Math.random() * cols.length) | 0]);
+    p.x = x + rand(-0.2, 0.2); p.y = y; p.z = z + rand(-0.2, 0.2);
+    poolCol.setHex(cols[(Math.random() * cols.length) | 0]);
+    p.r = poolCol.r; p.gr = poolCol.g; p.b = poolCol.b;
     p.life = p.max = (o.life || 1) * rand(0.7, 1.15);
     const s = (o.size || 0.3) * rand(0.7, 1.3);
     p.s0 = s; p.s1 = s * (o.grow || 1); p.g = o.gravity || 0; p.op = o.opacity ?? 1;
     p.floor = o.floor ?? groundHeight(x, z);
-    p.m.rotation.set(rand(0, 6), rand(0, 6), 0);
-    p.m.visible = true;
   }
 }
+const alight = [];
 function updateParticles(dt) {
-  const drag = Math.exp(-2.2 * dt);
+  const drag = Math.exp(-2.2 * dt), eye = camera.position;
+  alight.length = 0;
   for (const p of pool) {
-    if (!p.m.visible) continue;
+    if (p.life <= 0) continue;
     p.life -= dt;
-    if (p.life <= 0) { p.m.visible = false; continue; }
-    const t = 1 - p.life / p.max;
+    if (p.life <= 0) continue;
     p.vy -= p.g * dt;
     if (!p.g) { p.vx *= drag; p.vy *= drag; p.vz *= drag; }
-    const m = p.m;
-    m.position.x += p.vx * dt; m.position.z += p.vz * dt;
-    m.position.y = Math.max(p.floor + 0.05, m.position.y + p.vy * dt);
-    m.scale.setScalar(lerp(p.s0, p.s1, Math.sqrt(t)));
-    m.material.opacity = p.op * (1 - t * t);
+    p.x += p.vx * dt; p.z += p.vz * dt;
+    p.y = Math.max(p.floor + 0.05, p.y + p.vy * dt);
+    p.far = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+    alight.push(p);
   }
+  // Farthest first, so the see-through ones cover each other in the right order.
+  alight.sort((a, b) => b.far - a.far);
+  const M = puffs.instanceMatrix.array, C = puffs.instanceColor.array, A = pSolid.array;
+  let n = 0;
+  for (const p of alight) {
+    const t = 1 - p.life / p.max, s = lerp(p.s0, p.s1, Math.sqrt(t)), q = p.turn;
+    let a = p.op * (1 - t * t);
+    if (SOFT) { a *= c01((p.far - s * 0.9) / (s * 0.8 + 1.6)); if (a < 0.01) continue; }
+    const i = n * 16, j = n * 3;
+    M[i] = q[0] * s; M[i + 1] = q[1] * s; M[i + 2] = q[2] * s; M[i + 3] = 0;
+    M[i + 4] = q[3] * s; M[i + 5] = q[4] * s; M[i + 6] = q[5] * s; M[i + 7] = 0;
+    M[i + 8] = q[6] * s; M[i + 9] = q[7] * s; M[i + 10] = q[8] * s; M[i + 11] = 0;
+    M[i + 12] = p.x; M[i + 13] = p.y; M[i + 14] = p.z; M[i + 15] = 1;
+    C[j] = p.r; C[j + 1] = p.gr; C[j + 2] = p.b; A[n] = a;
+    n++;
+  }
+  puffs.count = n; puffs.visible = n > 0;
+  puffs.instanceMatrix.needsUpdate = puffs.instanceColor.needsUpdate = pSolid.needsUpdate = true;
 }
-transientClears.push(() => { for (const p of pool) { p.life = 0; p.m.visible = false; } });
+transientClears.push(() => { for (const p of pool) p.life = 0; puffs.count = 0; puffs.visible = false; });
 
 const scorchGeo = new THREE.CircleGeometry(1, 18);
+// Seen from the tank beside it a burn has a ragged, soft edge, not eighteen corners.
+const scorchMap = PHONE ? (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), img = g.createImageData(64, 64);
+  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+    const dx = (x - 31.5) / 31.5, dy = (y - 31.5) / 31.5, a = Math.atan2(dy, dx);
+    const rim = 0.86 + 0.08 * Math.sin(a * 5 + 1) + 0.06 * Math.sin(a * 11 + 4);
+    img.data.fill(255, (y * 64 + x) * 4, (y * 64 + x) * 4 + 3);
+    img.data[(y * 64 + x) * 4 + 3] = 255 * smooth(c01((rim - Math.hypot(dx, dy)) / 0.42));
+  }
+  g.putImageData(img, 0, 0);
+  return new THREE.CanvasTexture(c);
+})() : null;
 const scorches = [];
 function scorch(x, z, r) {
   let s;
   if (scorches.length > 44) s = scorches.shift();
-  else { s = { m: new THREE.Mesh(scorchGeo, new THREE.MeshBasicMaterial({ color: 0x1a1816, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })) }; scene.add(s.m); }
+  else { s = { m: new THREE.Mesh(scorchGeo, new THREE.MeshBasicMaterial({ color: 0x1a1816, map: scorchMap, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })) }; scene.add(s.m); }
   const n = groundNormal(x, z);
   s.m.position.set(x, groundHeight(x, z) + 0.05, z);
   s.m.quaternion.setFromUnitVectors(UP, new THREE.Vector3(n.x, n.y, n.z));
   s.m.rotateX(-Math.PI / 2);
-  s.m.scale.set(r * rand(0.85, 1.15), r * rand(0.85, 1.15), 1);
+  const k = scorchMap ? 1.25 : 1;
+  s.m.scale.set(r * k * rand(0.85, 1.15), r * k * rand(0.85, 1.15), 1);
   s.life = 25; scorches.push(s);
 }
-function updateScorch(dt) { for (const s of scorches) { s.life -= dt; s.m.material.opacity = clamp(s.life / 25, 0, 1) * 0.42; } }
+function updateScorch(dt) { for (const s of scorches) { s.life -= dt; s.m.material.opacity = clamp(s.life / 25, 0, 1) * (scorchMap ? 0.6 : 0.42); } }
 transientClears.push(() => { for (const s of scorches) scene.remove(s.m); scorches.length = 0; });
 
 const UP = new THREE.Vector3(0, 1, 0);
@@ -74,27 +134,33 @@ function flash(x, y, z, i) {
   flashLight.intensity = Math.max(Number.isFinite(flashLight.intensity) ? flashLight.intensity : 0, i);
 }
 let shakeAmt = 0;
-function shake(a) { if (!reduceMotion) shakeAmt = Math.min(1.2, shakeAmt + a); }
+function shake(a, x, z) {
+  if (ear && x !== undefined) a *= nearness(x, z) ** 2;
+  if (!reduceMotion) shakeAmt = Math.min(1.2, shakeAmt + a);
+}
+
+// Smoke that is only a wisp from overhead would shut out everything from behind a tank.
+const SMOKE = PHONE ? { size: 0.7, grow: 0.66, op: 0.7 } : { size: 1, grow: 1, op: 1 };
 
 // A blast looks the same whoever simulated it, so guest screens replay it from an event.
 function blastFx(x, y, z, size, big) {
   const vs = size || 1;
   emit(x, y + 0.3, z, { count: big ? 30 : 18, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * vs, grow: 2.6, life: 0.42, speed: 7 * vs, up: 3 });
-  emit(x, y + 0.5, z, { count: 12, color: [0x8b8f93, 0x5f6468, 0xa7abae], size: 0.8, grow: 3.4, life: 1.6, speed: 2.6, up: 2.5, opacity: 0.75 });
+  emit(x, y + 0.5, z, { count: 12, color: [0x8b8f93, 0x5f6468, 0xa7abae], size: 0.8 * SMOKE.size, grow: 3.4 * SMOKE.grow, life: 1.6, speed: 2.6, up: 2.5, opacity: 0.75 * SMOKE.op });
   emit(x, y + 0.2, z, { count: 10, color: [0x3a3632, 0x6b6157], size: 0.18, grow: 0.9, life: 0.9, speed: 9, up: 7, gravity: 22 });
   scorch(x, z, 1.6 * vs);
   flash(x, y + 1, z, 3.2 * vs);
-  shake(0.35 * vs);
-  sfxBoom(vs);
+  shake(0.35 * vs, x, z);
+  soundAt(x, z); sfxBoom(vs); soundAt();
 }
 function wreckFx(x, y, z, hex) {
   emit(x, y + 1.2, z, { count: 30, color: [0xfff1a8, 0xffb347, 0xff5a1f], size: 0.9, grow: 3.2, life: 0.6, speed: 10, up: 5 });
-  emit(x, y + 1.4, z, { count: 20, color: [0x3d3f42, 0x55585b], size: 1.1, grow: 4, life: 2.4, speed: 3, up: 3, opacity: 0.8 });
+  emit(x, y + 1.4, z, { count: 20, color: [0x3d3f42, 0x55585b], size: 1.1 * SMOKE.size, grow: 4 * SMOKE.grow, life: 2.4 * SMOKE.op, speed: 3, up: 3, opacity: 0.8 * SMOKE.op });
   emit(x, y + 1.0, z, { count: 16, color: [0x2a2e33, hex], size: 0.3, grow: 0.8, life: 1.2, speed: 11, up: 9, gravity: 22 });
   scorch(x, z, 2.6);
   flash(x, y + 2, z, 6);
-  shake(0.8);
-  sfxBoom(1.8);
+  shake(0.8, x, z);
+  soundAt(x, z); sfxBoom(1.8); soundAt();
 }
 
 // ---------------- Audio (synthesized, no files) ----------------
@@ -108,19 +174,32 @@ function initAudio() {
     const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   } catch (e) { actx = null; }
 }
+// Where a sound comes out: louder the closer it is, and from the side it is on.
+// Nothing at all if it is out of earshot.
+function speaker() {
+  if (!ear || !sound.on) return master;
+  const loud = nearness(sound.x, sound.z);
+  if (loud < 0.02) return null;
+  const g = actx.createGain(); g.gain.value = loud;
+  if (!actx.createStereoPanner) { g.connect(master); return g; }
+  const side = actx.createStereoPanner(), dx = sound.x - ear.x, dz = sound.z - ear.z, d = Math.hypot(dx, dz);
+  side.pan.value = clamp((dz * Math.sin(ear.yaw) - dx * Math.cos(ear.yaw)) / Math.max(d, 8), -1, 1) * 0.75;
+  g.connect(side); side.connect(master);
+  return g;
+}
 function sfxNoise(dur, f0, f1, gain) {
-  if (!actx || muted) return;
+  const out = actx && !muted && speaker(); if (!out) return;
   const t = actx.currentTime, src = actx.createBufferSource(); src.buffer = noiseBuf;
   const lp = actx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(f0, t); lp.frequency.exponentialRampToValueAtTime(f1, t + dur);
   const g = actx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  src.connect(lp); lp.connect(g); g.connect(master); src.start(t); src.stop(t + dur);
+  src.connect(lp); lp.connect(g); g.connect(out); src.start(t); src.stop(t + dur);
 }
-function sfxTone(dur, f0, f1, gain, type = 'sine') {
-  if (!actx || muted) return;
-  const t = actx.currentTime, o = actx.createOscillator(); o.type = type;
+function sfxTone(dur, f0, f1, gain, type = 'sine', delay = 0) {
+  const out = actx && !muted && speaker(); if (!out) return;
+  const t = actx.currentTime + delay, o = actx.createOscillator(); o.type = type;
   o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur);
   const g = actx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(master); o.start(t); o.stop(t + dur);
+  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur);
 }
 // Each gun gets its own report so you can hear what is shooting at you.
 function sfxFire(weaponKey) {
@@ -132,18 +211,20 @@ function sfxFire(weaponKey) {
 function sfxBoom(size) { sfxNoise(0.9 * size, 1400, 60, 0.7); sfxTone(0.7 * size, 90, 28, 0.6); }
 // A jet going over: noise that rises to a scream as it arrives and drops away behind it.
 function sfxJet(delay) {
-  if (!actx || muted) return;
+  const out = actx && !muted && speaker(); if (!out) return;
   const t = actx.currentTime + (delay || 0), src = actx.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
   const bp = actx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
   bp.frequency.setValueAtTime(600, t); bp.frequency.exponentialRampToValueAtTime(2700, t + 0.5); bp.frequency.exponentialRampToValueAtTime(200, t + 1.6);
   const g = actx.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.7, t + 0.5); g.gain.exponentialRampToValueAtTime(0.001, t + 1.7);
-  src.connect(bp); bp.connect(g); g.connect(master); src.start(t); src.stop(t + 1.75);
+  src.connect(bp); bp.connect(g); g.connect(out); src.start(t); src.stop(t + 1.75);
 }
-function sfxReload() { sfxTone(0.08, 900, 1300, 0.1, 'square'); }
 function startTone(p) {
-  if (!actx || muted || p.tone) return;
+  soundAt(p.x, p.z);
+  const out = actx && !muted && !p.tone && speaker();
+  soundAt();
+  if (!out) return;
   const o = actx.createOscillator(), g = actx.createGain();
   o.type = 'triangle'; o.frequency.value = 180; g.gain.value = 0.03;
-  o.connect(g); g.connect(master); o.start(); p.tone = { o, g };
+  o.connect(g); g.connect(out); o.start(); p.tone = { o, g };
 }
 function stopTone(p) { if (p.tone) { try { p.tone.o.stop(); } catch (e) {} p.tone = null; } }

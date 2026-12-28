@@ -25,6 +25,12 @@ function scoreLine() {
   return s.length === 2 ? s.join(' - ') : s.map((v, t) => `${TEAMS[t].name} ${v}`).join(' · ');
 }
 
+// Best first: what the table after a session is sorted by.
+function ranking() {
+  return players.slice().sort((a, b) =>
+    b.kills - a.kills || b.caps - a.caps || a.deaths - b.deaths || b.wins - a.wins || (b.hits / (b.shots || 1)) - (a.hits / (a.shots || 1)));
+}
+
 // ---------------- Objectives ----------------
 function buildObjectives() {
   if (objGroup) { scene.remove(objGroup); objGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
@@ -272,7 +278,7 @@ function applyPickup(p, kind) {
   } else if (kind === 'strike') {
     p.strike = true;                                 // held until they press CALL
     if (p.ai) p.ai.strikeT = rand(1, 3);
-    sfxTone(0.12, 660, 990, 0.14, 'square'); setTimeout(() => sfxTone(0.16, 990, 1320, 0.14, 'square'), 110);
+    sfxTone(0.12, 660, 990, 0.14, 'square'); sfxTone(0.16, 990, 1320, 0.14, 'square', 0.11);
   } else {
     p.next = kind;                                   // arms the next shot
     sfxTone(0.2, 420, 940, 0.16, 'square');
@@ -282,12 +288,14 @@ function applyPickup(p, kind) {
 }
 
 function grabDrop(c, p) {
+  soundAt(p.x, p.z);
   const def = applyPickup(p, c.kind);
   p.hp = Math.min(1, p.hp + DROP.heal);
   removeCrate(c);
   emit(c.x, c.y + 0.8, c.z, { count: 22, color: [def.tint, 0xffffff, 0x9fe8a0], size: 0.3, grow: 2.2, life: 0.6, speed: 7, up: 3 });
   flash(c.x, c.y + 1.2, c.z, 2.2);
   sfxTone(0.3, 520, 1040, 0.16, 'triangle');
+  soundAt();
   feedText(`${p.name} picked up ${def.name}`, def.css);
   // Say what it was: over the tank, on their phone, and on any other screen.
   popup(p, def);
@@ -311,7 +319,7 @@ function updateDrops(dt) {
       if (c.h <= c.y + 0.001) {
         c.landed = true; c.chute.visible = false; c.halo.visible = true; c.beam.visible = true;
         emit(c.x, c.y + 0.2, c.z, { count: 10, color: [0xc9cdc8, 0xffd34d], size: 0.35, grow: 2.4, life: 0.6, speed: 4, up: 1.2 });
-        sfxTone(0.2, 180, 90, 0.14, 'square');
+        soundAt(c.x, c.z); sfxTone(0.2, 180, 90, 0.14, 'square'); soundAt();
       }
     } else {
       if (phase === 'play') c.left -= dt;
@@ -398,7 +406,7 @@ function startSession(cfg) {
   match.sideOf = new Map();
   assignTeams();
   round = 0; match.mixStart = (Math.random() * MAPS.length) | 0;
-  $('#lobby').hidden = true; $('#results').hidden = true; $('#hud').hidden = false;
+  showStage('match');
   document.activeElement?.blur();
   nextRound();
 }
@@ -441,7 +449,8 @@ function nextRound() {
 // ---------------- Ready ----------------
 // Every person in the round presses START: phones, screens and keyboards. Bots
 // are always ready, and a phone that has dropped off is not waited for.
-const needsReady = p => (p.kind === 'pad' && p.connected) || p.kind === 'kb';
+const isHere = p => (p.kind === 'pad' ? p.connected : p.kind !== 'cpu');
+const needsReady = isHere;
 const readyLeft = () => players.filter(p => needsReady(p) && !p.ready && !p.waiting).length;
 // Someone who turns up while the round is still waiting to start is simply in it.
 function joinBeforeStart(p) {
@@ -518,13 +527,13 @@ function endSession() {
   setPhase('over');
   bannerOff();
   renderReady();
-  $('#hud').hidden = true;
+  showStage('results');
   showResults();
   syncPads(true);
 }
 
 function toLobby() {
-  $('#results').hidden = true; $('#hud').hidden = true; $('#lobby').hidden = false; bannerOff();
+  showStage('lobby'); bannerOff();
   tanksInRound = [];
   score.fill(0);
   match.teams = false; match.respawn = false; match.mode = 'lastman';
@@ -603,8 +612,7 @@ function updateFlow(dt) {
   }
   // Everyone shut their tab: wind the session up and go back to the lobby.
   if (phase !== 'lobby' && phase !== 'over' && match.hadPads) {
-    const humans = players.filter(p => (p.kind === 'pad' && p.connected) || p.kind === 'kb').length;
-    if (humans === 0) {
+    if (!players.some(isHere)) {
       abandonT = abandonT < 0 ? 2 : abandonT - dt;
       if (abandonT <= 0) { abandonT = -1; serverMsg('Everybody left. Back to the lobby.'); setTimeout(() => serverMsg(''), 4000); endSession(); toLobby(); }
     } else abandonT = -1;
@@ -627,12 +635,11 @@ function tension() {
   const d = modeDef();
   banner('Match point', `${TEAMS[t].name} needs ${Math.max(1, match.target - top)} more ${d.unit}`, TEAMS[t].hex, 2);
   sfxTone(0.7, 420, 680, 0.14, 'triangle');
-  for (const p of players) if (p.kind === 'pad' && p.connected) sendTo(p, { t: 'buzz', ms: p.team === t ? [40, 30, 40] : 200 });
+  for (const p of players) sendTo(p, { t: 'buzz', ms: p.team === t ? [40, 30, 40] : 200 });
 }
 
 // Called whenever a seat disappears, so an empty lobby does not sit in a dead match.
 function checkAbandoned() {
   if (phase === 'lobby' || !match.hadPads) return;
-  const humans = players.filter(p => (p.kind === 'pad' && p.connected) || p.kind === 'kb').length;
-  if (humans === 0) abandonT = 0.1;
+  if (!players.some(isHere)) abandonT = 0.1;
 }

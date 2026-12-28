@@ -4,15 +4,18 @@
 // What this page is: the big screen running the game (`host`), somebody else's
 // screen watching it (`view`), or the picture inside a phone's sniper scope
 // (`scope`). Only the host simulates; the other two draw what it sends them.
-const ROLE = /[?&]scope(=|&|$)/.test(location.search) ? 'scope' : /[?&](room|join)(=|&|$)/.test(location.search) ? 'view' : 'host';
+let ROLE = /[?&]scope(=|&|$)/.test(location.search) ? 'scope' : /[?&](room|join)(=|&|$)/.test(location.search) ? 'view' : 'host';
+// Somebody playing on the phone in their hand, from behind their own tank. That
+// page runs a game or joins one, and which of the two is settled as it goes.
+const PHONE = /\/play(\.html)?\/?$/.test(location.pathname);
 
 const canvas = $('#c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, ROLE === 'scope' ? 1.5 : 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE ? 2 : ROLE === 'scope' ? 1.5 : 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // A phone draws the arena's shadows once and keeps them, which costs it nothing.
-if (ROLE === 'scope') { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; }
+if (ROLE === 'scope' || PHONE) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; }
 const scene = new THREE.Scene();
 const SKY = 0x9db2bc;
 scene.background = new THREE.Color(SKY);

@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Tank Party</title>
 <script>
-// Phones get the controller, never the big-screen game. Add ?screen to the URL to force the game view.
+// A phone is never the big screen. With a room code it is that room's controller, and
+// without one it is where you play on the phone itself. Add ?screen to the URL to force
+// the game view.
 (function () {
   try {
     if (/[?&]screen(=|&|$)/.test(location.search)) return;
     var ua = navigator.userAgent || '';
     var phoneUA = /iPhone|iPod|Android.+Mobile|Windows Phone|Mobi/i.test(ua);
     var smallTouch = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 600;
-    if (phoneUA || smallTouch) location.replace('/pad' + location.search);
+    if (phoneUA || smallTouch) location.replace((/[?&]room=/.test(location.search) ? '/pad' : '/play') + location.search);
   } catch (e) {}
 })();
 </script>
@@ -376,6 +378,7 @@ body.scope>:not(#c){display:none!important}
 <script src="js/ui.js"></script>
 <script src="js/net.js"></script>
 <script src="js/view.js"></script>
+<script src="js/step.js"></script>
 <script src="js/scope.js"></script>
 <script src="js/main.js"></script>
 </body>
