@@ -14,7 +14,7 @@ const View = (() => {
   try { myId = sessionStorage.getItem('tp_view'); } catch (e) {}
   if (!myId) { myId = 'v' + Math.random().toString(36).slice(2, 10); try { sessionStorage.setItem('tp_view', myId); } catch (e) {} }
 
-  const link = ROLE === 'scope' ? null : makeLink({ id: myId, role: 'client', onOpen, onText: onMsg, onDown: () => face.status('Lost the game. Reconnecting...'), say: t => face.status(t) });
+  const link = ROLE === 'scope' ? null : makeLink({ id: myId, role: 'client', onOpen, onText: onMsg, onDown: () => { clearTimeout(askT); face.status('Lost the game. Reconnecting...'); }, say: t => face.status(t) });
   const vsend = s => { if (link) link.send(s); };
   const say = (t, cls) => { const el = $('#vjStatus'); el.textContent = t; el.className = cls || 'muted'; };
 
@@ -81,21 +81,47 @@ const View = (() => {
     link.start(mode, room);
   }
   // The same for a phone that has already asked for the code and a name.
-  async function enter(code) {
+  // `sure`: it is settled how they play, so there is nothing to ask.
+  async function enter(code, sure) {
     const found = await findMode();
     mode = found.mode; room = cleanCode(code);
     if (found.info) padUrl = found.info.padUrl;
-    wantSeat = true; stopped = false;
+    wantSeat = true; stopped = false; asking = sure ? 0 : 1;
     clearInterval(pinger);
     pinger = setInterval(() => vsend(`p,${performance.now().toFixed(1)}`), 1000);
     link.start(mode, room);
   }
   let pinger = 0;
 
+  // Before a phone takes a seat it asks what sort of game this is. On a big screen
+  // there is a choice: this page, or the controller. `asking` counts the times it
+  // has asked, and is 0 once it is settled.
+  let asking = 0, askT = 0;
+  function ask() {
+    clearTimeout(askT);
+    vsend('{"t":"who"}');
+    askT = setTimeout(() => { if (++asking > 2) goIn(); else ask(); }, 2600);      // an older game does not know the question
+  }
+  function goIn() {
+    clearTimeout(askT);
+    if (!asking) return;
+    asking = 0;
+    if (!link.wanted) link.start(mode, room); else if (link.way) onOpen();
+  }
+  // The question can wait as long as it likes. The line to the game does not.
+  function here(m) {
+    clearTimeout(askT);
+    if (!asking) return;
+    if (m.v !== BUILD) { outdated(m.v || 0); return; }
+    askT = setTimeout(() => { if (asking) link.close(); }, 60e3);
+    face.here(m, goIn);
+  }
+
   let asleep = false;
   function onOpen() {
     asleep = link.quiet;
     face.status(asleep ? 'The game is not answering. Its screen may be asleep or in the background.' : '');
+    if (asking) { asking = 1; ask(); return; }
     vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen', v: BUILD, hand: PHONE ? 1 : undefined }));
     if (wantSeat) vsend(JSON.stringify({ t: 'seat', name: viewerName(), back: seated ? 1 : 0 }));
   }
@@ -115,7 +141,8 @@ const View = (() => {
       if (m.t === 'w') return applyWorld(m);
       if (m.t === 'f') return applyFrame(m);
       if (m.t === 'welcome') { if (m.v !== BUILD) { outdated(m.v || 0); return; } padUrl = m.pad || padUrl; room = m.room || room; face.welcome(m); return; }
-      if (m.t === 'nohost') { face.news('nohost'); return; }
+      if (m.t === 'here') { here(m); return; }
+      if (m.t === 'nohost') { clearTimeout(askT); face.news('nohost'); return; }
       if (m.t === 'end') { seated = false; if (mode === 'online') link.close(); face.news('end'); return; }
       if (m.t === 'old') { outdated(m.v); return; }
       if (m.t === 'full') { seated = false; face.news('full'); return; }

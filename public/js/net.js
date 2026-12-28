@@ -320,6 +320,13 @@ function onClientMsg(id, body) {
   let p = byId.get(id);
   const cl = clients.get(id);
 
+  // Somebody at the door who has not said yet how they want to play: what sort of
+  // game is this? The answer takes no seat, and nobody else hears of it.
+  if (m.t === 'who') {
+    const boss = players.find(q => q.kind === 'touch');
+    rawTo(id, JSON.stringify({ t: 'here', v: BUILD, tv: joinPath === '/pad' ? 1 : 0, by: boss ? boss.name : '' }));
+    return;
+  }
   if (m.t === 'open') {
     if (p) { p.connected = true; p.goneAt = 0; p.byeAt = 0; p.freeAt = 0; p.lastSync = ''; refreshLobby(); }
     else rawTo(id, '{"t":"hello?"}');

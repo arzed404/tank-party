@@ -5,7 +5,7 @@
 A multiplayer tank battle for up to **8 players**, in the same room or far apart. There are two ways to play it:
 
 - **On phones alone.** Open it on a phone, press **Host a game**, and your friends join on theirs. Everybody sees the battle from right behind their own tank. [More about it](#on-phones-alone)
-- **On a big screen.** Open it on a laptop or TV and scan the QR code: the phones become the controllers and the whole arena is on the screen. Friends who are not in the room can open the same game on **their own screen**.
+- **On a big screen.** Open it on a laptop or TV and scan the QR code: the phones become the controllers and the whole arena is on the screen. (Anyone who would rather have the battle on their own phone picks that instead.) Friends who are not in the room can open the same game on **their own screen**.
 
 Four modes, two to four teams, four guns, and seven arenas full of roofless ruins, bridges and sniper nooks. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
 
@@ -50,7 +50,7 @@ The menu, at the top right, has the aim speed, the sound, the invitation for one
 
 ### Phones and big screens together
 
-- A phone can play in a **big screen's** game with a picture of its own: press **Join a game** and type the code. (The QR code on a big screen makes the phone a controller.)
+- **A phone finds out by itself whose game it is joining.** If the game is on a big screen, it asks how you want to play before you are in: **As the controller**, with your eyes on the big screen, or **On this phone**, with a picture of its own. If a phone hosts the game there is nothing to choose, and you go straight in.
 - A laptop or TV can join a **phone's** game with **Join another room as a screen**, to watch or to play.
 
 ## On a big screen
@@ -59,15 +59,17 @@ The menu, at the top right, has the aim speed, the sound, the invitation for one
 |---|---|
 | ![Lobby with QR code and room code](docs/screenshots/lobby.jpg) | ![Session setup: mode, number of teams, map and length](docs/screenshots/setup.jpg) |
 
-| Pick a side and a gun | In the fight, with a sniper |
+| After scanning: how do you want to play? | Pick a side and a gun |
 |---|---|
-| ![Phone: pick a side, pick a gun and press Start](docs/screenshots/phone-ready.jpg) | ![Phone: the drive stick, a column with Repair, Call, the sniper's Scope and Lock, and the aim dial](docs/screenshots/phone-controller.jpg) |
+| ![Phone: this game is on a big screen, with the choice between As the controller and On this phone](docs/screenshots/phone-ask.jpg) | ![Phone: pick a side, pick a gun and press Start](docs/screenshots/phone-ready.jpg) |
 
-| Down the sniper's scope | Placing an air strike |
+| In the fight, with a sniper | Down the sniper's scope |
 |---|---|
-| ![Phone: an enemy tank in the crosshair, zoomed in, with the turning stick on the left and Fire on the right](docs/screenshots/phone-scope.jpg) | ![Phone: a live map with every enemy on it, the mark, and the Drop button](docs/screenshots/phone-strike.jpg) |
+| ![Phone: the drive stick, a column with Repair, Call, the sniper's Scope and Lock, and the aim dial](docs/screenshots/phone-controller.jpg) | ![Phone: an enemy tank in the crosshair, zoomed in, with the turning stick on the left and Fire on the right](docs/screenshots/phone-scope.jpg) |
 
-![End-of-session ranking](docs/screenshots/results.jpg)
+| Placing an air strike | The table at the end |
+|---|---|
+| ![Phone: a live map with every enemy on it, the mark, and the Drop button](docs/screenshots/phone-strike.jpg) | ![End-of-session ranking](docs/screenshots/results.jpg) |
 
 | Frost Quarry | Red Canyon | Container Yard | Green Atoll |
 |---|---|---|---|
@@ -107,7 +109,7 @@ A phone and the screen or phone that hosts first try to talk **directly** (WebRT
 
 Local mode always needs everyone on the same Wi-Fi, and never uses the relay.
 
-Opening the site on a phone gives you the phone version (`/play`). A big screen's QR code opens the controller (`/pad`) instead, and so does **Use this phone as the controller** on the phone's start page. Add `?screen` to the URL to force the big-screen view, for example on a tablet.
+Opening the site on a phone gives you the phone version (`/play`). A big screen's QR code opens the controller page (`/pad`). It makes no difference which of the two a player starts from: the QR code, a link and a typed code all lead to the same question for a game on a big screen, and straight into a game on a phone. Add `?screen` to the URL to force the big-screen view, for example on a tablet.
 
 ## Playing far from the screen
 

@@ -127,13 +127,14 @@ function popup(p, def) {
 const UI = (() => {
   const GUN_LINE = { cannon: 'Fires the fastest', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
   const ON = {                               // what is up when
-    '#start': ['start'], '#wait': ['wait'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
+    '#start': ['start'], '#wait': ['wait'], '#ask': ['ask'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
     '#hud': ['warm', 'play', 'dead', 'out', 'watch'], '#touch': ['warm', 'play'], '#warmOut': ['warm'],
   };
   let was = '', due = 0, outFor = 0, by = null, sheet = '', noted = false;
 
   function at() {
     if (!Room.as) return 'start';
+    if (offer) return 'ask';
     const p = mine();
     if (!p || !MAP) return 'wait';
     if (phase === 'lobby') return Room.warm ? 'warm' : 'lobby';
@@ -231,7 +232,20 @@ const UI = (() => {
   // ---- on the way in ----
   function waiting(title) { $('#waitT').textContent = title; $('#waitS').textContent = ''; }
   $('#waitNo').addEventListener('click', () => Play.quit());
+  // Found it. A game on a big screen can be played two ways, and it is for whoever
+  // holds the phone to say which. One that runs on a phone leaves nothing to ask.
+  let offer = null;
+  function found(m, go) {
+    Room.tv = !!m.tv;
+    if (m.tv) { offer = go; put('#askS', Room.code ? `Room <b>${esc(Room.code)}</b> is on a big screen` : 'This game is on a big screen'); return; }
+    if (m.by) $('#waitT').innerHTML = `Joining ${own(m.by)} game`;
+    Play.settled(); go();
+  }
+  $('#askPad').addEventListener('click', () => { buzz(10); Play.asPad(); });
+  $('#askHere').addEventListener('click', () => { const go = offer; if (!go) return; buzz(10); offer = null; Play.settled(); go(); });
+  $('#askNo').addEventListener('click', () => Play.quit());
   function status(t) {
+    if (at() === 'ask') return;                  // no line to the game is needed to make up one's mind
     if (at() === 'wait') $('#waitS').textContent = t || '';
     else line(t);
   }
@@ -507,7 +521,7 @@ const UI = (() => {
 
   function stale() { due = 0; }
   return {
-    at, update, stale, line, status, waiting, opened, startWith, startMsg, choice, fell, watched, news, note, toast, hush, close,
+    at, update, stale, line, status, waiting, found, opened, startWith, startMsg, choice, fell, watched, news, note, toast, hush, close,
     busy: () => !!sheet || noted, sheet: () => sheet, sens: () => Opt.sens / 100, killer: () => by, now: () => was,
   };
 })();
@@ -518,6 +532,7 @@ const PhoneFace = {
   status(t) { UI.status(t); },
   ping() {},
   news(what, v) { UI.news(what, v); },
+  here(m, go) { UI.found(m, go); },
   welcome(m) { Room.tv = !!m.tv; if (m.room) { Room.code = m.room; Room.url = `${location.origin}/play?room=${m.room}`; } UI.opened(Room.url); },
   seat(m) { heard(m); },
   world() { UI.stale(); Hud.stale(); },

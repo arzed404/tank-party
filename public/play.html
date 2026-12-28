@@ -41,6 +41,7 @@
   <symbol id="i-link" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M10 14a4.2 4.2 0 0 0 6 0l3.2-3.2a4.24 4.24 0 0 0-6-6L12 6M14 10a4.2 4.2 0 0 0-6 0l-3.2 3.2a4.24 4.24 0 0 0 6 6L12 18"/></symbol>
   <symbol id="i-cpu" viewBox="0 0 24 24"><path d="M11 1.8h2v3h4.2A2.8 2.8 0 0 1 20 7.6v8.6a2.8 2.8 0 0 1-2.8 2.8H6.8A2.8 2.8 0 0 1 4 16.2V7.6a2.8 2.8 0 0 1 2.8-2.8H11zM8.6 9.4a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zm6.8 0a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 0 0 0-3.4zM8.5 20.6h7v1.8h-7z"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24"><path d="M8 1.5h8A2.5 2.5 0 0 1 18.5 4v16a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 20V4A2.5 2.5 0 0 1 8 1.5zM7.7 5v12.5h8.6V5zM12 18.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></symbol>
+  <symbol id="i-pad" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7.3 5.6h9.4a5 5 0 0 1 4.9 4.1l1 5.9a2.6 2.6 0 0 1-4.5 2.2l-2.4-2.6H8.3l-2.4 2.6a2.6 2.6 0 0 1-4.5-2.2l1-5.9a5 5 0 0 1 4.9-4.1z"/><path fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" d="M8.2 8.4v4M6.2 10.4h4"/><circle cx="15.2" cy="11.7" r="1.25"/><circle cx="17.6" cy="9.2" r="1.25"/></symbol>
   <symbol id="i-screen" viewBox="0 0 24 24"><path d="M3.5 3.5h17A1.5 1.5 0 0 1 22 5v11a1.5 1.5 0 0 1-1.5 1.5h-6.3v1.8H17v2H7v-2h2.8v-1.8H3.5A1.5 1.5 0 0 1 2 16V5a1.5 1.5 0 0 1 1.5-1.5zm.7 2.2v9.6h15.6V5.7z"/></symbol>
   <symbol id="i-flag" viewBox="0 0 24 24"><path d="M4.5 2h2.2v1.2c4.3-1.7 7 1.9 12.8.2v10.4c-5.8 1.7-8.5-1.9-12.8-.2V22H4.5z"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.8l5 5L19.5 7"/></symbol>
@@ -121,12 +122,21 @@
     <div class="row" id="pick"><button id="hostBtn" class="btn main big" type="button">Host a game</button><button id="joinBtn" class="btn big" type="button">Join a game</button></div>
     <form class="row" id="codeForm" hidden><button id="codeBack" class="btn ghost big sq" type="button" aria-label="Back"><svg><use href="#i-left"/></svg></button><input id="code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="CODE" aria-label="Room code"><button class="btn main big" type="submit">Join</button></form>
     <p id="startMsg" role="status"></p>
-    <a id="padLink" href="pad"><svg><use href="#i-screen"/></svg>Playing on a TV or laptop? Use this phone as the controller</a>
+    <p id="tvTip"><svg><use href="#i-screen"/></svg>Got a TV or laptop? Open this site on it, then join with its code</p>
     <p id="homeTip" hidden><svg><use href="#i-share"/></svg>For full screen, tap Share, then Add to Home Screen</p>
   </div>
 </section>
 
 <section id="wait" class="page" hidden><div class="spin"></div><h2 id="waitT"></h2><p id="waitS" role="status"></p><button id="waitNo" class="btn ghost" type="button">Cancel</button></section>
+
+<section id="ask" class="page" hidden>
+  <div><h2>How do you want to play?</h2><p id="askS"></p></div>
+  <div class="ways">
+    <button id="askPad" class="way" type="button"><svg><use href="#i-pad"/></svg><span><b>As the controller</b><i>Watch the big screen, steer from here</i></span></button>
+    <button id="askHere" class="way" type="button"><svg><use href="#i-phone"/></svg><span><b>On this phone</b><i>See the battle right here</i></span></button>
+  </div>
+  <button id="askNo" class="btn ghost small" type="button">Cancel</button>
+</section>
 
 <!-- ============ Lobby ============ -->
 <section id="lobby" class="page" hidden>

@@ -55,6 +55,16 @@ input:focus{outline:none;border-color:var(--fg)}
 .btn.ghost{background:transparent;color:var(--fg);border:2px solid var(--line)}
 .btn:disabled{opacity:.35}
 #joinStatus{min-height:1.3em;font-size:14px}
+#join p{margin:0}
+#join.looking #joinStatus::before{content:"";display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px;border-radius:50%;border:2px solid var(--line);border-top-color:var(--fg);animation:turn .9s linear infinite}
+@keyframes turn{to{transform:rotate(1turn)}}
+#ways{display:grid;gap:10px}
+.way{display:flex;align-items:center;gap:14px;min-height:84px;padding:12px 16px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--fg);text-align:left;font-family:var(--body);touch-action:manipulation}
+.way:active{transform:scale(.98);border-color:var(--fg)}
+.way svg{width:42px;height:42px;flex:none;fill:var(--hot)}
+.way svg .o{fill:none;stroke:var(--hot);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.way b{display:block;font-size:18px;font-weight:800}
+.way i{display:block;margin-top:3px;font-style:normal;font-size:14px;line-height:1.25;color:var(--dim)}
 #joinMore{display:flex;flex-direction:column;align-items:center;gap:18px}
 .btn.tiny{font-size:12px;padding:8px 12px;opacity:.6}
 #diag{margin:0;max-width:min(420px,96vw);max-height:46vh;overflow:auto;white-space:pre-wrap;word-break:break-word;
@@ -69,8 +79,13 @@ input:focus{outline:none;border-color:var(--fg)}
   #join input#room,#join input#name{padding:10px 14px;min-width:0}
   #join form .btn{padding:13px 20px}
   #joinMore{flex-direction:row;gap:22px}
+  #ways{grid-column:1/-1;grid-template-columns:1fr 1fr}
+  .way{min-height:78px;padding:10px 14px}
 }
-@media (orientation:landscape) and (max-height:265px){ #join>p{display:none} }
+@media (orientation:landscape) and (max-height:265px){
+  #join{gap:7px}
+  #join:not(.offered)>p,#join.offered h1,#joinStatus:empty{display:none}
+}
 
 /* Top bar */
 #pad{gap:6px}
@@ -389,15 +404,20 @@ input:focus{outline:none;border-color:var(--fg)}
 
 <section id="join" class="screen">
   <h1>Tank Party</h1>
-  <p class="muted" style="margin:0">Your phone is the controller.</p>
+  <p id="lead" class="muted">Your phone is the controller.</p>
   <form id="joinForm" autocomplete="off">
     <input id="room" maxlength="8" placeholder="Room code" autocapitalize="characters" autocomplete="off" spellcheck="false" hidden>
     <input id="name" maxlength="12" placeholder="Your name" enterkeyhint="go" required>
-    <button class="btn" type="submit">Join game</button>
+    <button class="btn" type="submit" id="joinBtn">Join game</button>
+    <div id="ways" hidden>
+      <button type="button" class="way" id="wayPad"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="o" d="M7.3 5.6h9.4a5 5 0 0 1 4.9 4.1l1 5.9a2.6 2.6 0 0 1-4.5 2.2l-2.4-2.6H8.3l-2.4 2.6a2.6 2.6 0 0 1-4.5-2.2l1-5.9a5 5 0 0 1 4.9-4.1zM8.2 8.4v4M6.2 10.4h4"/><circle cx="15.2" cy="11.7" r="1.25"/><circle cx="17.6" cy="9.2" r="1.25"/></svg><span><b>As the controller</b><i>Watch the big screen, steer from here</i></span></button>
+      <button type="button" class="way" id="wayHere"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 1.5h8A2.5 2.5 0 0 1 18.5 4v16a2.5 2.5 0 0 1-2.5 2.5H8A2.5 2.5 0 0 1 5.5 20V4A2.5 2.5 0 0 1 8 1.5zM7.7 5v12.5h8.6V5zM12 18.9a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg><span><b>On this phone</b><i>See the battle right here</i></span></button>
+    </div>
   </form>
   <div id="joinStatus" class="muted"></div>
   <div id="joinMore">
     <a id="playLink" class="muted" href="/play">No big screen near you? Play on this phone</a>
+    <button type="button" id="otherBtn" class="btn ghost tiny" hidden>Another room</button>
     <button type="button" id="diagBtn" class="btn ghost tiny">Connection details</button>
   </div>
   <pre id="diag" hidden></pre>
@@ -485,7 +505,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 6;
+const PAGE_BUILD = 7;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -520,12 +540,11 @@ const viaScreen = (params.get('via') || '').replace(/[^a-z0-9]/gi, '').slice(0, 
 const modeReady = findMode().then(found => {
   mode = found.mode;
   if (mode === 'online' && !room) { $('#room').hidden = false; $('#room').required = true; $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; }
-  if (mode === 'local' || room) $('#playLink').href = '/play' + (room ? '?room=' + room : '?join');
 });
 const link = makeLink({
   id: myId, role: 'pad', onText: onMessage, say: t => setStatus(t, false),
-  onOpen(){ setStatus(link.quiet ? 'The game is not answering. Its screen may be asleep or in the background.' : 'Connected. Waiting for the screen...'); hello(); },
-  onDown(){ linkLost(); if (!giveUpIfLost()) setStatus('Reconnecting...', false); },
+  onOpen(){ setStatus(link.quiet ? 'The game is not answering. Its screen may be asleep or in the background.' : 'Connected. Waiting for the screen...'); if (asking) ask(); else hello(); },
+  onDown(){ clearTimeout(askT); linkLost(); if (!giveUpIfLost()) setStatus('Reconnecting...', false); },
 });
 
 // Everything we know about why this phone is not talking to the big screen,
@@ -549,6 +568,60 @@ async function showDiag(el){
 function hello(){ if (!barred) raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined })); }
 let askedAt = 0;
 const connect = () => { askedAt = performance.now(); link.start(mode, room); };
+
+// What sort of game is this? It is asked before this phone takes a seat in it. On a
+// big screen there is a choice: the controller, or the whole game on this phone. One
+// that runs on somebody's phone has no screen to look at, so it goes straight on to
+// the page that has the picture. `asking` counts the times, and is 0 once it is settled.
+let asking = 0, askT = 0, offered = false, byItself = false;
+const saved = { get(k){ try { return sessionStorage.getItem(k); } catch(e){ return null; } }, set(k,v){ try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k,v); } catch(e){} } };
+function look(itself){
+  if (link.wanted) link.close();
+  asking = 1; clearTimeout(askT); byItself = !!itself;
+  offer(false); $('#join').classList.add('looking');
+  setStatus(room ? `Looking for room ${room}...` : 'Looking for the game...');
+  connect();
+}
+function ask(){
+  clearTimeout(askT);
+  raw('{"t":"who"}');
+  askT = setTimeout(() => { if (++asking > 2) enter(); else ask(); }, 2600);       // an older game does not know the question
+}
+function offer(on){
+  offered = on; $('#join').classList.toggle('offered', on);
+  $('#ways').hidden = !on; $('#joinBtn').hidden = on || byItself;
+  if (on) { $('#room').hidden = true; $('#room').required = false; $('#join').classList.remove('looking'); $('#joinStatus').textContent = ''; }
+  $('#lead').textContent = on ? 'This game is on a big screen. How do you want to play?' : 'Your phone is the controller.';
+  $('#lead').hidden = byItself && !on;
+  $('#otherBtn').hidden = mode === 'local' || !(on || byItself);
+  $('#playLink').hidden = on || mode === 'local' || !!room;
+}
+function answered(m){
+  clearTimeout(askT);
+  if (!asking) return;
+  if (m.v !== PAGE_BUILD) { outOfDate(m.v || 0); return; }
+  if (!m.tv && !viaScreen) { toPhone(); return; }
+  // The question can wait as long as it likes. The line to the game does not.
+  askT = setTimeout(() => { if (asking) link.close(); }, 60e3);
+  offer(true);
+}
+// The other page has the picture as well. If it knows who this is, it goes straight in.
+function toPhone(){
+  if (store.get('tp_name')) saved.set('tp_in', room || 'here');
+  sayGoodbye();
+  location.replace('/play' + (room ? '?room=' + room : '?join'));
+}
+// Settled: this phone is the controller, and takes its seat.
+function enter(){
+  clearTimeout(askT);
+  asking = 0; offer(false); $('#join').classList.remove('looking');
+  myName = myName || store.get('tp_name') || 'Player';
+  $('#join').hidden = true; $('#pad').hidden = false;
+  requestAnimationFrame(resetStick);
+  keepAwake();
+  askedAt = performance.now();
+  if (!link.wanted) connect(); else if (link.way) hello();
+}
 // Been at it for a while and still not in: say so, and offer a way back.
 setInterval(() => {
   if (!link.wanted || everOpen || !inRoom() || performance.now() - askedAt < 12000) return;
@@ -565,7 +638,7 @@ function pushInput(force){
   if (!force && now - lastSendAt < 8) { clearTimeout(sendTimer); sendTimer = setTimeout(() => pushInput(true), 8); return; }
   lastSent = s; lastSendAt = now; raw(s);
 }
-setInterval(() => pushInput(true), 250);
+setInterval(() => { if (!asking) pushInput(true); }, 250);
 setInterval(() => raw(`p,${performance.now().toFixed(1)}`), 1000);
 
 // Closing the tab gives up the slot straight away, so nobody is left as a ghost.
@@ -634,16 +707,12 @@ function onMessage(data){
     leaveRoom(mode === 'online' ? 'The big screen removed you from the game. Enter a room code to join again.'
       : 'The big screen removed you from the game. Tap Join game to come back.');
   } else if (m.t === 'nohost') {
+    clearTimeout(askT);                           // nobody to answer yet: they say hello when they are there
     if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
     else setStatus('Open the game on the big screen.', false);
   }
-  else if (m.t === 'play') {
-    // It is a phone that runs this game, so there is no big screen to look at. The
-    // other page has the picture as well, and goes straight in.
-    try { sessionStorage.setItem('tp_in', room || 'here'); } catch (e) {}
-    link.close();
-    location.replace('/play' + (room ? '?room=' + room : '?join'));
-  }
+  else if (m.t === 'here') answered(m);
+  else if (m.t === 'play') toPhone();           // it is a phone that runs this game: there is no big screen to look at
   else if (m.t === 'full') setStatus('The game is full.', false);
   else if (m.t === 'old') outOfDate(m.v);
   else if (m.t === 's') {
@@ -656,7 +725,7 @@ function onMessage(data){
   else if (m.t === 'got') showPickup(PICKUPS[m.k]);
   else if (m.t === 'raid') showRaid(!!m.foe, m.by);
   else if (m.t === 'buzz') buzz(m.ms || 40);
-  else if (m.t === 'hello?') hello();
+  else if (m.t === 'hello?') { if (asking) ask(); else hello(); }
 }
 
 // ---------- UI ----------
@@ -730,7 +799,7 @@ function syncSides(box){
   warn.hidden = !s.one;
   if (s.one) warn.textContent = `Everyone is on ${TEAMS[s.team].name}. Somebody has to switch before it can start.`;
 }
-function setStatus(text, big){ const el = $('#status'); el.textContent = text; el.classList.toggle('big', !!big); }
+function setStatus(text, big){ const el = $(asking ? '#joinStatus' : '#status'); if (offered) return; el.textContent = text; el.classList.toggle('big', !!big); }
 
 // End of session: your rank, the full table, and a way out to another room.
 function resultsHtml(s){
@@ -755,6 +824,7 @@ function resultsHtml(s){
 // Hand the slot back and return to the code prompt, ready for a different room.
 function leaveRoom(why){
   sayGoodbye();
+  clearTimeout(askT); asking = 0; byItself = false;
   Sight.close(); StrikeMap.close();
   state = { phase:'lobby', alive:false, wp:'cannon' };
   seated = lobbyHidden = false;
@@ -771,6 +841,7 @@ function leaveRoom(why){
   } else {
     $('#joinStatus').textContent = why || 'Session finished. Tap Join game to come back.';
   }
+  offer(false); $('#join').classList.remove('looking');
 }
 
 function render(){
@@ -884,18 +955,29 @@ $('#diagBtn').addEventListener('click', () => showDiag($('#diag')));
 $('#joinForm').addEventListener('submit', async e => {
   e.preventDefault();
   await modeReady;
-  if (mode === 'online' && !room) {
+  keepName();
+  if (offered || byItself) return;              // Enter on the keyboard is the end of the name, and no choice
+  if (mode === 'online' && !$('#room').hidden) {
     room = cleanCode($('#room').value);
     if (!room) { $('#joinStatus').textContent = 'Enter the room code shown on the big screen.'; return; }
   }
+  look();
+});
+function keepName(){
+  $('#name').blur();
   myName = $('#name').value.trim().slice(0, 12) || 'Player';
   store.set('tp_name', myName);
-  $('#name').blur();
-  $('#join').hidden = true; $('#pad').hidden = false;
-  requestAnimationFrame(resetStick);
-  goFullscreen();
-  keepAwake();
-  connect();
+}
+$('#otherBtn').addEventListener('click', () => leaveRoom('Enter the room code shown on the big screen.'));
+$('#wayPad').addEventListener('click', () => { if (!$('#joinForm').reportValidity()) return; keepName(); goFullscreen(); enter(); });
+$('#wayHere').addEventListener('click', () => { if (!$('#joinForm').reportValidity()) return; keepName(); toPhone(); });
+// Opened by a QR code or a link: which game it is, is known, so go and find it. And
+// from the phone page, where they have just said that they want the controller.
+modeReady.then(() => {
+  if (mode !== 'local' && !room) return;
+  const sure = saved.get('tp_pad') === (room || 'here');
+  saved.set('tp_pad', null);
+  if (sure) { fullDue = true; enter(); } else look(true);
 });
 let wakeLock = null;
 function keepAwake(){ try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { wakeLock = l; }).catch(() => {}); } catch (e) {} }
@@ -904,7 +986,12 @@ document.addEventListener('visibilitychange', () => {
   keepAwake();
   wakeLink();
 });
+// Full screen has to be asked for with a tap. Whoever got in without one gets it
+// with the first thing they touch.
+let fullDue = false;
+for (const type of ['pointerup', 'click']) addEventListener(type, () => { if (fullDue && inRoom()) goFullscreen(); });
 function goFullscreen(){
+  fullDue = false;
   const el = document.documentElement;
   try {
     const p = el.requestFullscreen ? el.requestFullscreen({ navigationUI:'hide' }) : el.webkitRequestFullscreen && el.webkitRequestFullscreen();

@@ -255,6 +255,14 @@ body.viewer #topRight,body.viewer #results .row{display:none}      /* the main s
 #hud:not([hidden])~#vmsg{top:auto;bottom:18px;left:18px;transform:none}
 body.readying #vPair,body.spawning #vPair,#results:not([hidden])~#vhud #vPair{display:none}
 
+/* A laptop with its browser's bars leaves about 650 of these. */
+@media (max-height:800px){
+  #lobby>.panel{gap:8px}
+  #lobby h1{font-size:30px}
+  #lobby .steps li:nth-child(2){display:none}
+  #lobby .steps,#lobby .note{font-size:13px;line-height:1.4}
+}
+@media (max-height:640px){ #lobby .steps{display:none} #lobby{padding-block:14px} }
 @media (max-width:1000px){
   #lobby{grid-template-columns:1fr 1fr;grid-template-rows:auto;overflow:auto}
   #lobby .spacer{display:none}
@@ -276,7 +284,7 @@ body.scope>:not(#c){display:none!important}
     <div><div class="eyebrow" style="margin-bottom:4px">Or open on your phone</div><div id="padUrl">loading...</div></div>
     <div id="roomRow" hidden><div class="eyebrow" style="margin-bottom:4px">Room code</div><div id="roomCode"></div></div>
     <ol class="steps">
-      <li><b>Scan the code</b>, type a name, tap Join.</li>
+      <li><b>Scan the code</b> and choose how to play.</li>
       <li>Your tank drops in. Practice while you wait.</li>
       <li>Press <b>Start session</b> and pick the mode.</li>
     </ol>

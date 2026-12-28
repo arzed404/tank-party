@@ -16,7 +16,7 @@ function paintJoin(url, code) {
   $('#roomCode').textContent = code || '';
   $('#roomRow').hidden = !code;
   $('#screenHint').textContent = code
-    ? 'Friends far away: open the same link on their TV or laptop and type this code to watch and play on their own screen.'
+    ? 'Friends far away: open this link on their own TV or laptop and type the code.'
     : 'Another screen on this Wi-Fi: open this address and tap "Join another room as a screen".';
 }
 
