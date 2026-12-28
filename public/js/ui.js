@@ -135,7 +135,8 @@ function updateCrateTags() {
 const popups = [];
 function popup(p, def) {
   for (let i = popups.length - 1; i >= 0; i--) if (popups[i].p === p) { popups[i].el.remove(); popups.splice(i, 1); }
-  const node = labelEl('pop', `<b>${def.name}</b><span>${def.does}</span>`);
+  const does = def.key === 'strike' && Keys.here().includes(p) ? Keys.sayCall(p) : def.does;
+  const node = labelEl('pop', `<b>${def.name}</b><span>${does}</span>`);
   node.style.setProperty('--c', def.css);
   popups.push({ p, el: node, t: performance.now() });
 }
@@ -196,10 +197,19 @@ function showResults() {
 
 // ---------------- Ready ----------------
 // Before a round: who has pressed START and what they are bringing, side by side
-// with their team in the team modes. On a second screen the same panel carries
-// its own player's side, gun and button.
-const gunButtons = (now, extra = '') => `<div class="guns">${WEAPON_KEYS.map(k => `<button type="button" data-gun="${k}" ${extra} aria-pressed="${now === k}" style="--c:${WEAPONS[k].tint}">
-    <b>${WEAPONS[k].name}</b><span>${WEAPONS[k].blurb}</span></button>`).join('')}</div>`;
+// with their team in the team modes. Whoever plays at this screen's keyboard picks
+// right here, with the keys written on what they do.
+const gunButtons = (p, i) => { const caps = Keys.gunCaps(p); return `<div class="guns">${WEAPON_KEYS.map((k, n) => `<button type="button" data-i="${i}" data-gun="${k}" aria-pressed="${p.weapon === k}" style="--c:${WEAPONS[k].tint}">
+    <b>${caps[n]} ${WEAPONS[k].name}</b><span>${WEAPONS[k].blurb}</span></button>`).join('')}</div>`; };
+// The two side keys step through the sides, so they are written on the outer ones.
+function picker(p, many) {
+  const i = players.indexOf(p), s = Keys.layout(p), n = match.teamCount;
+  const sides = !match.teams ? '' : `<div class="pickside">${TEAMS.slice(0, n).map((t, v) =>
+    `<button type="button" data-i="${i}" data-side="${v}" aria-pressed="${p.team === v}" style="--tc:${t.hex}">${v ? '' : Keys.cap(s.left)} ${t.name} ${v === n - 1 ? Keys.cap(s.right) : ''}</button>`).join('')}</div>`;
+  return `<div class="pick ${many ? 'many' : ''}" style="--me:${p.color}">${many ? `<h3>${esc(p.name)}</h3>` : ''}${sides}${gunButtons(p, i)}
+    <button class="btn go" type="button" data-i="${i}" data-go="1" ${p.ready ? 'disabled' : ''}>${p.ready ? '✓ Ready' : `Start ${Keys.cap(s.fire[0])}`}</button>
+    ${many ? '' : `<p class="how">${Keys.how(p)}</p>`}</div>`;
+}
 let readyHtml = '';
 function renderReady() {
   const box = $('#ready');
@@ -208,17 +218,17 @@ function renderReady() {
   const view = ROLE === 'view';
   const rows = view ? View.roster() : players.map(p => ({
     name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', team: p.team,
-    needs: needsReady(p) && !p.waiting, ready: p.ready, own: false, kb: p.kind === 'kb',
+    needs: needsReady(p) && !p.waiting, ready: p.ready, own: false,
   }));
   const d = modeDef(), waiting = rows.filter(r => r.needs && !r.ready).length;
-  const mine = rows.find(r => r.own), stuck = view ? View.oneSided() : oneSided();
+  const seats = Keys.here().filter(p => view || !p.waiting), stuck = view ? View.oneSided() : oneSided();
   const title = d.rounds ? `Round ${round} of ${match.rounds}` : d.name;
   const last = view ? View.lastResult() : round > 1 ? outroMsg : '';
   const what = match.teams ? 'your side and your gun' : 'your gun';
   const hint = stuck ? `Everyone is on ${TEAMS[rows[0].team].name}. Somebody has to switch sides.`
-    : view ? (mine ? `Pick ${what}, then press START.` : 'Waiting for the players to press START.')
-      : `Pick ${what} on your phone, then press START.`
-        + (rows.some(r => r.kb) ? ` Keyboard: ${match.teams ? 'left and right for the side, ' : ''}1-4 for the gun, fire to start.` : '');
+    : view ? (seats.length ? `Pick ${what}, then press START.` : 'Waiting for the players to press START.')
+      : seats.length && !players.some(p => p.kind === 'pad') ? `Pick ${what}, then press START.`
+        : `Pick ${what} on your phone${seats.length ? ', or down here at the keyboard' : ''}, then press START.`;
   // Clicking somebody on the main screen moves them over, for a phone left on a table.
   const row = (r, i) => `<li class="${r.ready && r.needs ? 'ok' : ''}" ${match.teams && !view && !r.cpu ? `data-move="${i}" title="Click to move ${esc(r.name)} to the next side"` : ''}>
     <span class="sw" style="background:${r.color}"></span><b>${esc(r.name)}</b>
@@ -227,24 +237,24 @@ function renderReady() {
   const list = !match.teams ? `<ul>${rows.map(row).join('')}</ul>`
     : `<div class="sides">${TEAMS.slice(0, match.teamCount).map((t, n) => `<div class="side" style="--tc:${t.hex}"><h3>${t.name}</h3>
       <ul>${rows.map((r, i) => (r.team === n ? row(r, i) : '')).join('') || '<li class="none">nobody yet</li>'}</ul></div>`).join('')}</div>`;
-  const pickers = !mine ? '' : `${match.teams ? `<div class="pickside">${TEAMS.slice(0, match.teamCount).map((t, n) =>
-    `<button type="button" data-side="${n}" aria-pressed="${mine.team === n}" style="--tc:${t.hex}">${t.name}</button>`).join('')}</div>` : ''}${gunButtons(mine.weapon)}
-    <button class="btn go" type="button" data-go="1" ${mine.ready ? 'disabled' : ''}>${mine.ready ? '✓ Ready' : 'Start'}</button>`;
+  const pickers = seats.map(p => picker(p, seats.length > 1)).join('');
   const html = `${last ? `<div class="eyebrow">${esc(last)}</div>` : ''}<h2>${title} <small>${MAP.name}</small></h2>
     <p class="note ${stuck ? 'warn' : ''}">${hint}</p>${list}${pickers}
     ${view ? '' : `<button class="btn ghost small" type="button" data-force="1" ${stuck ? 'disabled' : ''}>Start now${waiting ? ` without ${waiting}` : ''}</button>`}`;
-  if (html !== readyHtml) { readyHtml = html; $('#readyPanel').innerHTML = html; }
+  if (html !== readyHtml) { readyHtml = html; $('#readyPanel').innerHTML = html; $('#readyPanel').classList.toggle('keyed', seats.length > 0); }
   box.hidden = false;
 }
-$('#readyPanel').addEventListener('click', e => {
-  const b = e.target.closest('button,[data-move]'); if (!b) return;
-  initAudio();
-  if (b.dataset.force) forceStart();
-  else if (b.dataset.move) { const p = players[+b.dataset.move]; if (p && p.team != null) pickSide(p, (p.team + 1) % match.teamCount); }
-  else if (b.dataset.gun) View.sendInput(JSON.stringify({ t: 'weapon', w: b.dataset.gun }));
-  else if (b.dataset.side) View.sendInput(JSON.stringify({ t: 'team', v: +b.dataset.side }));
-  else if (b.dataset.go) View.sendInput(JSON.stringify({ t: 'ready' }));
-  b.blur();
+// On the press, not the click: the panel may be redrawn before the button comes up.
+// (A click without a press is somebody on the Tab and Enter keys.)
+function onPress(el, act) {
+  el.addEventListener('pointerdown', e => { const b = e.button === 0 && e.target.closest('button,[data-move]'); if (b && !b.disabled) { e.preventDefault(); initAudio(); act(b); } });
+  el.addEventListener('click', e => { const b = !e.detail && e.target.closest('button'); if (b) { act(b); b.blur(); } });
+}
+onPress($('#readyPanel'), b => {
+  if (b.dataset.force) { forceStart(); return; }
+  if (b.dataset.move) { const p = players[+b.dataset.move]; if (p && p.team != null) pickSide(p, (p.team + 1) % match.teamCount); return; }
+  const p = players[+b.dataset.i]; if (!p) return;
+  if (b.dataset.gun) Keys.choose(p, b.dataset.gun); else if (b.dataset.side) Keys.side(p, +b.dataset.side); else Keys.ready(p);
 });
 
 // ---------------- Back in ----------------
@@ -255,9 +265,9 @@ function renderSpawn() {
   const box = $('#spawn'), view = ROLE === 'view';
   const out = phase !== 'play' ? [] : players.filter(p => (view ? p.mouse && !p.alive && p.respawnT : p.kind === 'kb' && canSpawn(p)));
   const html = out.map(p => {
-    const i = players.indexOf(p), keys = KB_SCHEMES[p.kbScheme || 0];
-    return `<div class="panel" style="--tc:${p.color}"><h3>${esc(p.name)} <small>1-4 or a click changes the gun</small></h3>${gunButtons(p.weapon, `data-i="${i}"`)}
-      <button class="btn go" type="button" data-i="${i}" data-spawn="1">Spawn <small>${keys.mouse ? 'Space' : 'Enter'}</small> <b data-left="${i}"></b></button></div>`;
+    const i = players.indexOf(p);
+    return `<div class="panel" style="--tc:${p.color}"><h3>${esc(p.name)} <small>Pick a gun, then drive back in</small></h3>${gunButtons(p, i)}
+      <button class="btn go" type="button" data-i="${i}" data-spawn="1">Spawn ${Keys.cap(Keys.layout(p).fire[0])} <b data-left="${i}"></b></button></div>`;
   }).join('');
   if (html !== spawnHtml) { spawnHtml = html; box.innerHTML = html; }
   box.hidden = !out.length;
@@ -267,14 +277,7 @@ function renderSpawn() {
     if (el && el.textContent !== left) el.textContent = left;
   }
 }
-// On the press, not the click: the panel may be redrawn before the button comes up.
-$('#spawn').addEventListener('pointerdown', e => {
-  const b = e.target.closest('button'), p = b && players[+b.dataset.i]; if (!p) return;
-  e.preventDefault();
-  if (ROLE === 'view') View.sendInput(JSON.stringify(b.dataset.gun ? { t: 'weapon', w: b.dataset.gun } : { t: 'spawn' }));
-  else if (b.dataset.gun) pickGun(p, b.dataset.gun);
-  else spawnNow(p);
-});
+onPress($('#spawn'), b => { const p = players[+b.dataset.i]; if (p) { if (b.dataset.gun) Keys.choose(p, b.dataset.gun); else Keys.spawn(p); } });
 
 // ---------------- Lobby ----------------
 function refreshLobby() {

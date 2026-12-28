@@ -406,7 +406,7 @@ input:focus{outline:none;border-color:var(--fg)}
   #abil.scoped #buff{min-width:74px;padding:0 3px}
   #abil.scoped #lockBtn{width:64px}
 }
-@media (orientation:portrait) and (max-width:380px){ .bar{gap:6px} #ping{min-width:0} }
+@media (orientation:portrait) and (max-width:380px){ .bar{gap:6px} #ping{min-width:0;white-space:nowrap} #teamTag:not([hidden])~#ping{display:none} }
 </style>
 <link rel="stylesheet" href="voice.css">
 </head>

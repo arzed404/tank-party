@@ -203,9 +203,9 @@ function makePlayer(kind, id, name, opts) {
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
     charge: 0, charging: false, cool: 0, rev: false, respawnT: 0, elev: 0, vfall: 0, ready: false,
-    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, keyPrev: {},
+    cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null,
     boostT: 0, boostFx: 0, strike: false, scope: null, dragAim: false, queuedShot: null, laser: false,
-    hold: false, fresh: false, outT: 0, mapT: 0,
+    hold: false, fresh: false, outT: 0, mapT: 0, wish: null,
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
     ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0, eyeOn: null, track: 0, sway: 0, swayTo: 0, swayT: 0, far: 0, farOff: 0, farTo: 0, hide: null, hideT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
@@ -708,6 +708,7 @@ function killTank(t, killer) {
   t.streak = 0; t.multi = 0;
   t.outT = 0; t.hold = false;
   if (match.respawn) t.respawnT = CFG.respawn;
+  if (t.wish) pickGun(t, t.wish, true);
   syncPads(true);
 }
 

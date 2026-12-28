@@ -17,13 +17,14 @@ const within = (v, a, b) => (v < a ? a : v > b ? b : v);
 // of this phone, comes back in through the microphone, on some phones hardly and in some
 // rooms a lot. Its ups and downs give it away: they are those of what was played a moment
 // before. They tell how much later it comes (`lag`) and how much of it there is (`leak`),
-// and whoever talks over it has to be louder than that. With earphones it is nothing.
+// and whoever talks over it has to be louder than that. With earphones it is nothing, and
+// to begin with the browser is trusted to have taken most of it away.
 const LATE = 40, SPAN = 100, KEPT = 160;                     // within 0.8 s; two seconds of the microphone, three of what was played
 class Gate {
   constructor(old) {
     this.mic = new Float32Array(SPAN).fill(-36); this.out = new Float32Array(KEPT).fill(-90);
     this.m = this.mm = 0; this.o = new Float64Array(LATE); this.oo = new Float64Array(LATE); this.mo = new Float64Array(LATE);
-    this.lag = old ? old.lag : -1; this.leak = old ? old.leak : -6; this.speech = old ? old.speech : -26;
+    this.lag = old ? old.lag : -1; this.leak = old ? old.leak : -24; this.speech = old ? old.speech : -26;
     this.tail = -90; this.seen = 0; this.n = 200; this.hits = 0; this.hums = 0; this.long = 0; this.hold = 0; this.steady = 0;
     this.bar = -25; this.open = false; this.shared = false;
   }
@@ -72,6 +73,15 @@ class Gate {
 
     let bar = Math.max(Math.min(room, -36) + 11, -50), stay = bar - 5;
     if (air) this.compare(mic, room);
+    // A loud moment of theirs, and nothing like it has come back in all the time it could have
+    // taken: then there is less of it than was thought, or none, as with headphones on.
+    const was = this.played(LATE - 1);
+    if (was > -45) {
+      let high = -90;
+      for (let i = 0; i < LATE; i++) high = Math.max(high, this.said(i));
+      const less = was + this.leak - 4 - high;
+      if (less > 0) this.leak = Math.max(-50, this.leak - 0.2 * less);
+    }
     // What would be back in the microphone by now, dying away as it does in a room.
     let back = loud;
     if (this.lag >= 0) { back = -90; for (let i = Math.max(0, this.lag - 4); i <= this.lag + 2; i++) back = Math.max(back, this.played(i)); }
@@ -98,7 +108,7 @@ class Gate {
     const far = this.shared && mic < this.speech - 13;
     if (far && over && hum && !air) this.speech -= 0.12;
     if (!this.open) {
-      if (!far && ones(this.hits & 15) > 2 && (ones(this.hums) > 1 || this.long > 45) && !(air && (ones(this.hits) < 6 || this.echoes(0.8)))) { this.open = true; this.hold = 22; }
+      if (!far && ones(this.hits & 15) > 2 && (ones(this.hums) > 1 || this.long > 45) && !(air && ((ones(this.hits) < 6 && mic < this.tail + this.leak + 14) || this.echoes(0.8)))) { this.open = true; this.hold = 22; }
     } else if (mic > stay && !(air && this.echoes(0.9))) this.hold = 22;
     else if (--this.hold <= 0) { this.open = false; this.hits = this.hums = this.long = 0; }
 

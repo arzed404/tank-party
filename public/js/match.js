@@ -592,10 +592,14 @@ function spawnNow(p) {
 }
 // Any key press or tap that changes the gun. While they are out it also stops
 // the clock, so nobody is thrown back in with the wrong one half chosen.
-function pickGun(p, w) {
-  if (!WEAPONS[w] || (phase === 'play' && p.alive)) return;
-  if (canSpawn(p)) p.hold = true;
-  p.weapon = w;
+// `ahead`: a keyboard has the numbers at hand all the time, so there it can be done in
+// advance. In the middle of a fight that is only a wish, for when they are next out, and
+// then the clock runs on: they had made up their mind before.
+function pickGun(p, w, ahead) {
+  if (!WEAPONS[w]) return;
+  if (phase === 'play' && p.alive) { if (ahead) p.wish = w; return; }
+  if (canSpawn(p) && !ahead) p.hold = true;
+  p.weapon = w; p.wish = null;
   syncPads(true); netWorld(); renderReady();
 }
 
