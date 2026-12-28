@@ -102,7 +102,7 @@ A phone and the screen or phone that hosts first try to talk **directly** (WebRT
 
 - **Nothing to set up.** `vercel.json` already switches it on. It needs Fluid compute, which is the default for Vercel projects.
 - **Where it runs.** `"regions"` in `vercel.json` says which data centre the relay is in: `bom1`, Mumbai. Everything a phone does travels there and back, so set it to [the one nearest to where you play](https://vercel.com/docs/regions). If a region is not available to your project the deployment fails and the site stays as it was; pick the next nearest.
-- **What it uses.** Vercel's free plan has a monthly allowance for functions. The host only stays connected to the relay around the time people join and while somebody is actually playing through it, so an ordinary game night uses very little.
+- **What it uses.** Vercel's free plan has a monthly allowance for functions. The host only stays connected to the relay around the time people join and while somebody is actually playing through it. A phone playing on its own picture takes about 6 KB a second through it, a controller under half a KB. The 10 GB of traffic in the free plan come to roughly 45 hours a month of eight phones all going through the relay, and to far more with a big screen and controllers. Phones that reach the host directly cost nothing.
 - **Long games.** Vercel ends every connection after five minutes (`maxDuration`). Both ends open the next one before that, and nobody notices.
 
 Local mode always needs everyone on the same Wi-Fi, and never uses the relay.
@@ -120,7 +120,7 @@ Anyone can open the game on their own laptop or TV and join the same match:
 
 Guest screens get a 20 Hz stream of the match and smooth it out locally, so the game looks live rather than like a video call. They see the same arena, the same tanks, the same score and clock, and the same table at the end.
 
-**Leaving.** Close the tab and your seat is released within a couple of seconds — no ghost tanks. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. A phone that only sleeps or switches apps keeps its seat and picks the link back up when you return to it. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
+**Leaving.** Close the tab and your seat is released within a few seconds — no ghost tanks. On a phone that plays on its own picture, **Leave** in the menu frees it at once, and reloading the page gets you your own tank back. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. A phone that only sleeps or switches apps keeps its seat and picks the link back up when you return to it. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
 
 **Removing somebody.** Before a session starts, the **✕** next to a name on the main screen, or on the phone that hosts, takes that player out, whether it is a phone, a keyboard or a CPU tank. On a big screen it is in the lobby's list and again in the dialog where you choose the mode. A removed phone goes back to the page where you type the room code and does not come back by itself, but the player can join again from there. A guest screen goes back to watching.
 
