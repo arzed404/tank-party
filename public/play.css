@@ -82,6 +82,10 @@ body.typing .brand,body.typing #padLink,body.typing #homeTip{display:none}
 .spin{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.16);border-top-color:var(--accent);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 
+/* On the way out: the old page is covered until the new one is there. */
+body.leaving::after{content:"";position:fixed;inset:0;z-index:99;background:var(--ink);animation:leave .18s ease-out}
+@keyframes leave{0%{opacity:0}}
+
 /* ---------- lobby ---------- */
 #lobby{display:grid;grid-template:auto minmax(0,1fr)/minmax(188px,.8fr) minmax(0,1.35fr) minmax(196px,.85fr);gap:10px}
 #lobby>header{grid-column:1/-1}

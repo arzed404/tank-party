@@ -40,7 +40,11 @@ const Play = (() => {
     View.enter(code);
   }
   // Out of it, by starting this page over: nothing left behind, and everybody told.
+  // The new page may take a moment to arrive, so this one stops and is covered up.
+  let leaving = false;
   function quit() {
+    if (leaving) return;
+    leaving = true; document.body.classList.add('leaving');
     keep.set('tp_host', null); keep.set('tp_in', null);
     if (Room.as === 'guest') View.hangUp(); else if (Room.as === 'host') announceEnd();
     Room.as = '';
@@ -50,7 +54,7 @@ const Play = (() => {
   function again() { location.replace(`${location.pathname}?room=${Room.code}&fresh=${Date.now()}`); }
   const address = q => { try { history.replaceState(null, '', location.pathname + (/[?&]here\b/.test(location.search) ? q + (q ? '&' : '?') + 'here' : q)); } catch (e) {} };
   addEventListener('pagehide', () => { if (Room.as === 'guest') View.leave(); });
-  addEventListener('pageshow', e => { if (e.persisted && Room.as) location.reload(); });
+  addEventListener('pageshow', e => { if (e.persisted && (Room.as || leaving)) location.reload(); });
 
   // The arena that has been picked is the one behind the lobby, and the one to try out.
   function preview(key) {
@@ -123,6 +127,7 @@ const Play = (() => {
   let last = performance.now(), bornWas = -1, drawn = null, gaze = 0;
   const dress = p => { if (p !== mine()) return; updateAimGuide(p, true); if (!p.charging) p.guide.count = 0; };
   function frame(now) {
+    if (leaving) return;
     requestAnimationFrame(frame);
     const ms = now - last;
     if (ms < 9.5 && !wiped) return;             // a 120 Hz screen: every other one is plenty, and half the battery
