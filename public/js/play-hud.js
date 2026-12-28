@@ -66,6 +66,8 @@ const Hud = (() => {
       const v = Math.round(Math.max(0, p.hp) * 100) + '%', c = mate ? p.color : '#fff';
       if (el._v !== v) { el._v = v; p.tagHp.style.width = v; }
       if (el._c !== c) { el._c = c; p.tagName.style.color = c; }
+      // Somebody with a special shell loaded is worth knowing about.
+      if (el._a !== p.next) { el._a = p.next; el.classList.toggle('armed', !!p.next); p.tagBadge.textContent = p.next ? pickupOf(p.next).name : ''; if (p.next) p.tagBadge.style.color = pickupOf(p.next).css; }
     }
   }
 
@@ -181,7 +183,7 @@ const Hud = (() => {
     hurt.classList.toggle('low', v < 0.3 && me.alive && phase === 'play');
     const c = [], chip = (css, ic, text) => c.push(`<span style="--c:${css}">${icon(ic)}${text}</span>`);
     if (me.shieldHold) chip('#5fd3f3', 'shield', 'Shield');
-    if (me.next === 'triple') chip('#ff9f43', 'triple', 'Triple'); else if (me.next === 'big') chip('#ff6a4d', 'big', 'Heavy');
+    if (me.next) chip(pickupOf(me.next).css, me.next, pickupOf(me.next).name);
     if (me.boostT > 0) chip('#c6f53d', 'speed', `${Math.max(1, Math.ceil(Room.as === 'host' ? me.boostT : me.boostLeft || 1))}s`);
     if (me.carrying != null && TEAMS[me.carrying]) chip(TEAMS[me.carrying].hex, 'flag', 'Bring it home');
     put('#chips', c.join(''));

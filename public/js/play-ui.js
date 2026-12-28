@@ -91,7 +91,7 @@ function feed(killer, victim, friendly) {
   const name = p => `<b style="color:${p.color}">${esc(p.name)}</b>`;
   feedLine(killer && killer !== victim ? name(killer) + (friendly ? ' <span>own side</span>' : '') + icon('kill') + name(victim) : icon('kill') + name(victim));
   if (victim === mine()) UI.fell(killer && killer !== victim ? killer : null);
-  else if (killer && killer === mine() && !friendly) UI.toast('Destroyed', victim.name, victim.color, 1.6);
+  else if (killer && killer === mine() && !friendly && !UI.sheet()) UI.toast('Destroyed', victim.name, victim.color, 1.6);
   Hud.stale();
 }
 function feedLine(html) {
@@ -101,9 +101,10 @@ function feedLine(html) {
 }
 const zoneLetter = z => 'ABCD'[zones.indexOf(z)] || '';
 
-// Something out of a crate. Only your own is worth a line across the screen.
+// Something out of a crate. Only your own is worth a line across the screen, and
+// not over the menu.
 function popup(p, def) {
-  if (p === mine()) UI.toast(def.name, def.key === 'strike' ? 'Tap the jet when you want it' : def.does, def.css, 2.4, def.key);
+  if (p === mine() && !UI.sheet()) UI.toast(def.name, def.key === 'strike' ? 'Tap the jet when you want it' : def.does, def.css, 2.4, def.key);
 }
 
 // ---------------- Pages ----------------
@@ -246,7 +247,7 @@ const UI = (() => {
     paintMatch(host ? choice() : View.nextUp());
     const go = $('#goBtn');
     go.disabled = !canStart();
-    put('#goHint', !host ? (Room.tv ? 'The match is picked on the big screen' : `Waiting for ${esc(boss())} to start`) : canStart() ? '' : 'Invite somebody, or add a CPU tank');
+    put('#goHint', !host ? (Room.tv ? 'The match is picked on the big screen' : `Waiting for ${esc(boss())} to start`) : canStart() ? '' : '<span class="long">Invite somebody, or add a CPU tank</span><span class="short">Needs one more tank</span>');
   }
   // [mode, arena, length, teams]: what is going to be played.
   function paintMatch(m) {
@@ -341,7 +342,7 @@ const UI = (() => {
   const guns = now => WEAPON_KEYS.map(k => {
     const w = WEAPONS[k];
     return `<button type="button" class="gun" data-gun="${k}" aria-pressed="${now === k}" style="--c:${w.tint}"><b>${w.name}</b><p>${GUN_LINE[k]}</p>
-      <dl><div><dt>Hit</dt><dd>${pct(w)}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload}s</dd></div></dl></button>`;
+      <dl><div><dt>Hit</dt><dd>${pct(w)}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload.toFixed(1)} s</dd></div></dl></button>`;
   }).join('');
   function paintReady() {
     const me = mine(), rows = crew(), d = modeDef(), host = Room.as === 'host';
@@ -441,7 +442,7 @@ const UI = (() => {
     $('#menu').classList.toggle('bare', lobby);
     $('#meOut').textContent = lobby ? (host ? 'Close the game' : 'Leave the game') : host ? 'End the match' : 'Leave the game';
   }
-  $('#menuBtn').addEventListener('click', () => { sheet = 'menu'; $('#menu').hidden = false; paintMenu(); });
+  $('#menuBtn').addEventListener('click', () => { sheet = 'menu'; $('#menu').hidden = false; $('#toast').hidden = true; paintMenu(); });
   $('#meGo').addEventListener('click', close);
   sens.addEventListener('input', () => { Opt.sens = +sens.value; memo.set('tp_sens', Opt.sens); $('#sensN').textContent = Opt.sens + '%'; });
   $('#muteBtn').addEventListener('click', () => { Opt.mute = !Opt.mute; memo.set('tp_mute', Opt.mute ? '1' : '0'); hush(); paintMenu(); });
@@ -465,9 +466,11 @@ const UI = (() => {
   function answer(f) { noted = false; $('#note').hidden = true; if (f) f(); }
   $('#nGo').addEventListener('click', () => answer(onGo)); $('#nNo').addEventListener('click', () => answer(onNo));
   // Something happened to this phone in somebody else's game.
+  let done = false;                             // out of that game: whatever else comes in is old news
   function news(what, v) {
-    if (what === 'nap') { line(v ? `${Room.tv ? 'The big screen' : own(boss()) + ' phone'} is in the background. The match goes on when it is back.` : ''); return; }
+    if (what === 'nap') { if (!done) line(v ? `${Room.tv ? 'The big screen' : own(boss()) + ' phone'} is in the background. The match goes on when it is back.` : ''); return; }
     if (what === 'nohost') { status(Room.local ? 'Nobody is hosting on this network yet. Still looking...' : 'The host is out of reach. Still trying...'); return; }
+    done = true; line('');
     if (what === 'end') note({ t: 'Game closed', s: 'Whoever was hosting has ended the session.', go: ['OK', () => Play.quit()] });
     else if (what === 'full') note({ t: 'The game is full', s: `${CFG.maxPlayers} tanks is as many as it takes.`, go: ['OK', () => Play.quit()] });
     else if (what === 'kick') note({ t: 'You were removed', s: 'The host took you off the list.', go: ['OK', () => Play.quit()] });
@@ -480,7 +483,7 @@ const UI = (() => {
   let toastT = 0;
   function toast(title, text, color, secs, ic) {
     const el = $('#toast');
-    el.innerHTML = `${ic ? icon({ shield: 'shield', triple: 'triple', big: 'big', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
+    el.innerHTML = `${ic ? icon({ shield: 'shield', kill: 'kill', hole: 'hole', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
     el.style.setProperty('--c', color || '#ffd34d');
     el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, (secs || 2) * 1000);

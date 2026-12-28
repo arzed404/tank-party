@@ -95,7 +95,7 @@ function makeLink({ id, role, onOpen, onText, onDown = () => {}, say = () => {} 
     say(quiet ? 'The game is not answering. Its screen may be asleep or in the background.'
       : mode === 'local' ? (tries ? 'Reconnecting...' : 'Joining...')
       : missing ? `Room ${room} is not open. Check the code, and that the game is still running.`
-      : waiting ? `Waiting for room ${room} to answer...`
+      : waiting ? `Waiting for room ${room} to answer. Is the game open on its screen?`
       : now() - began > HEAD_START + 400 && relayFails < 2 ? 'This network blocks the direct way in. Going through the website instead...'
       : relayFails > 1 ? 'Cannot get through to the game yet. Still trying...'
       : tries ? 'Reconnecting...' : `Joining room ${room}...`);

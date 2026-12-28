@@ -251,7 +251,7 @@ function frame(now) {
   if (ROLE === 'view') {
     View.apply(dt);
     if (View.seated()) sendViewInput(dt);
-    updateStrikes(dt);
+    updateStrikes(dt); updateHoles(dt);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
     updateCamera(dt); updateLabels(); updateClock();
@@ -261,7 +261,7 @@ function frame(now) {
     return;
   }
 
-  stepMatch(dt, now, p => updateAimGuide(p, p.alive && p.kind !== 'cpu' && !p.screen));
+  stepMatch(dt, now, p => updateAimGuide(p, p.alive && (p.kind === 'cpu' ? p.laser : !p.screen)));
   updateParticles(dt);
   updateScorch(dt);
   flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);

@@ -32,6 +32,8 @@ const Scope = (() => {
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
+  // The phone took the graphics away while it was in the background, and gave them back.
+  canvas.addEventListener('webglcontextrestored', () => { baked = null; });
 
   // One message of the stream, exactly as the big screen sent it.
   function feed(data) {
@@ -51,7 +53,7 @@ const Scope = (() => {
   function draw(dt) {
     if (!awake || !current || !MAP || !camera.aspect) return;
     View.apply(dt);
-    updateStrikes(dt); updateParticles(dt); updateScorch(dt);
+    updateStrikes(dt); updateHoles(dt); updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
     for (const q of players) { q.guide.count = 0; q.chev.visible = false; }
     const p = me();

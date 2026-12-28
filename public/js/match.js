@@ -224,12 +224,21 @@ function dropSpot(from) {
   return free[(Math.random() * free.length) | 0];
 }
 
+// The next one out of the bag, but never two of the same thing at once.
+let dropBag = [];
+function drawKind(sent) {
+  if (!dropBag.length) {
+    dropBag = DROP_BAG.slice();
+    for (let i = dropBag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [dropBag[i], dropBag[j]] = [dropBag[j], dropBag[i]]; }
+  }
+  const i = dropBag.findIndex(k => !sent.some(d => d.key === k));
+  return i < 0 ? DROP_BAG.find(k => !sent.some(d => d.key === k)) : dropBag.splice(i, 1)[0];
+}
 function spawnDrops() {
-  const first = (Math.random() * PICKUPS.length) | 0, step = 1 + ((Math.random() * (PICKUPS.length - 1)) | 0);
   const sent = [];
   for (let i = 0; i < DROP.count && crates.length < DROP.max; i++) {
     const at = dropSpot(); if (!at) break;
-    const def = PICKUPS[(first + i * step) % PICKUPS.length];      // never two of the same thing at once
+    const def = pickupOf(drawKind(sent));
     dropCrate(at, def.key);
     sent.push(def);
   }
@@ -252,7 +261,7 @@ function moveCrate(c) {
   removeCrate(c);
   if (!at) return;
   dropCrate(at, c.kind);
-  announceDrop([PICKUPS.find(q => q.key === c.kind) || PICKUPS[0]]);
+  announceDrop([pickupOf(c.kind)]);
 }
 function announceDrop(defs) {
   dropNews(defs);
@@ -267,7 +276,7 @@ function dropNews(defs) {
 // a gun pickup arms your next shot; an air strike waits until you call it in.
 // Nothing here costs a cooldown - you found it.
 function applyPickup(p, kind) {
-  const def = PICKUPS.find(q => q.key === kind) || PICKUPS[0];
+  const def = pickupOf(kind);
   if (kind === 'shield') {
     p.shieldHold = true;
     emit(p.x, p.y + 1.2, p.z, { count: 16, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.6, life: 0.5, speed: 5, up: 1 });
@@ -280,8 +289,9 @@ function applyPickup(p, kind) {
     if (p.ai) p.ai.strikeT = rand(1, 3);
     sfxTone(0.12, 660, 990, 0.14, 'square'); sfxTone(0.16, 990, 1320, 0.14, 'square', 0.11);
   } else {
-    p.next = kind;                                   // arms the next shot
-    sfxTone(0.2, 420, 940, 0.16, 'square');
+    p.next = kind;                                   // arms the next shot, in place of anything armed before
+    if (kind === 'kill') { sfxTone(0.16, 300, 300, 0.16, 'square'); sfxTone(0.3, 450, 900, 0.16, 'square', 0.14); }
+    else { sfxTone(0.5, 90, 340, 0.24, 'sine'); sfxTone(0.5, 180, 640, 0.1, 'triangle'); }
   }
   emit(p.x, p.y + 1.4, p.z, { count: 14, color: [def.tint, 0xffffff], size: 0.26, grow: 1.5, life: 0.6, speed: 4.5, up: 2.4 });
   return def;

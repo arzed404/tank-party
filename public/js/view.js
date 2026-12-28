@@ -184,7 +184,7 @@ const View = (() => {
   function makeAvatar(i) {
     const p = {
       kind: 'pad', id: null, name: 'Player', colorIdx: i, color: COLORS[i % COLORS.length].hex, team: null,
-      connected: true, screen: null, weapon: 'cannon', off: 'triple',
+      connected: true, screen: null, weapon: 'cannon',
       kills: 0, deaths: 0, wins: 0, caps: 0, shots: 0, hits: 0, waiting: false, own: false,
       x: 0, y: 0, z: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true, charge: 0, charging: false,
       cool: 0, shieldT: 0, next: null, carrying: null, lockOn: null, cd: { h: 0, s: 0, o: 0 }, elev: 0, ready: false,
@@ -236,6 +236,8 @@ const View = (() => {
     } else if (ev.e === 's') {
       // Our own jets for the host's strike: same target, same course, no damage here.
       launchStrike({ x: ev.x, z: ev.z, dx: ev.dx, dz: ev.dz, color: ev.c });
+    } else if (ev.e === 'h') {
+      openHole({ x: ev.x, y: ev.y, z: ev.z });                 // and our own hole, which drags our own tank
     } else if (ROLE !== 'view') {
       // The rest is news for the screen's own feed. There is none in a scope.
     } else if (ev.e === 'd') {
@@ -275,7 +277,7 @@ const View = (() => {
     for (let i = 0; i < b.s.length; i++) {
       const sb = b.s[i], sa = a.s[i] && a.s.length === b.s.length ? a.s[i] : sb;
       if (PHONE && Own.shows(sb[4])) continue;                 // it is on its way already, drawn right here
-      blended.s.push([lerp(sa[0], sb[0], f), lerp(sa[1], sb[1], f), lerp(sa[2], sb[2], f), sb[3]]);
+      blended.s.push([lerp(sa[0], sb[0], f), lerp(sa[1], sb[1], f), lerp(sa[2], sb[2], f), sb[3], sb[5] || 0]);
     }
     blended.g.length = 0;
     if (b.g) for (let i = 0; i < b.g.length; i++) {
@@ -306,7 +308,8 @@ const View = (() => {
       p.waiting = !!(fl & 16); p.group.visible = !!(fl & 32); p.lockOn = (fl & 64) ? p : null;
       p.charge = k[7]; p.elev = k[8];
       p.cool = k[9]; p.boostT = (fl & 128) ? 1 : 0;
-      p.strike = !!(fl & 256); p.scope = (fl & 512) ? p : null;
+      p.strike = !!(fl & 256); p.scope = (fl & 512) ? p : null; p.laser = !!(fl & 1024);
+      if (!PHONE || !p.own) p.next = SPECIAL.find((_, k) => fl & (2048 << k)) || null;       // ours we hear about first, and we know when it is gone
       p.respawnT = k[10]; p.hold = k[10] < 0;                  // 0 unless they are on their way back in
       p.dragAim = p.charging && p.weapon === 'artillery' && p.kind !== 'cpu';
       poseTank(p);
@@ -315,7 +318,7 @@ const View = (() => {
       p.teamRing.visible = match.teams && p.alive;
       if (match.teams) p.teamRing.material.color.set(TEAMS[p.team || 0].hex);
       if (!p.alive) p.bodyMat.color.setHex(0x2c2a28); else if (p.bodyMat.color.getHexString() === '2c2a28') p.bodyMat.color.set(p.color);
-      if (!PHONE) { updateAimGuide(p, p.own && p.alive); return; }
+      if (!PHONE) { updateAimGuide(p, (p.own || p.laser) && p.alive); return; }
       // Up close there is dust off the tracks to see. (Our own tank sees to itself.)
       const far = Math.hypot(vx, vz) > 25;
       if (!p.own || !p.alive) { p.vx = far ? 0 : vx; p.vz = far ? 0 : vz; if (p.group.visible) fumes(p, dt); }
@@ -327,7 +330,7 @@ const View = (() => {
     viewShells.forEach((m, i) => {
       const d = s.s[i];
       m.visible = !!d;
-      if (d) { m.position.set(d[0], d[1], d[2]); m.scale.setScalar(d[3]); }
+      if (d) { m.position.set(d[0], d[1], d[2]); dressShell(m, d[3], SPECIAL[d[4] - 1] || null); }
     });
     if (s.g && flagState.length) s.g.forEach((g, i) => {
       const f = flagState[i]; if (!f) return;
@@ -375,8 +378,8 @@ const View = (() => {
     $('#seatBtn').hidden = true;
   }
   function sendInput(s) { vsend(s); }
-  function leave() { vsend(JSON.stringify({ t: 'bye' })); }
-  function hangUp() { leave(); stopped = true; wantSeat = seated = false; clearInterval(pinger); link.close(); }
+  function leave(quit) { vsend(JSON.stringify(quit ? { t: 'bye', quit: 1 } : { t: 'bye' })); }
+  function hangUp() { leave(true); stopped = true; wantSeat = seated = false; clearInterval(pinger); link.close(); }
 
   // What the ready panel needs to know about everyone in the room.
   const roster = () => players.map((p, i) => ({ name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', needs: !!needs[i], ready: p.ready, own: p.own, kb: p.kind === 'kb', team: p.team }));

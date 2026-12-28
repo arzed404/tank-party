@@ -336,16 +336,25 @@ function sweepRing(mesh, frac, hot, cold) {
 // A supply crate: a box with a stripe, a parachute while it is on the way down,
 // and a halo on the ground once it has landed. The emblem floating over it says
 // what is inside. Built the same way on the host and on every guest screen.
-function crateIcon(kind, mat) {
+function crateIcon(kind, mat, ink) {
   const g = new THREE.Group();
-  const add = (geo, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+  const add = (geo, x, y, z, m0 = mat) => { const m = new THREE.Mesh(geo, m0); m.position.set(x, y, z); g.add(m); return m; };
   if (kind === 'shield') {
     add(new THREE.CylinderGeometry(0.62, 0.62, 0.16, 6), 0, 0, 0).rotation.x = Math.PI / 2;
     add(new THREE.ConeGeometry(0.54, 0.5, 6), 0, -0.62, 0).rotation.x = Math.PI;
-  } else if (kind === 'triple') {
-    for (const x of [-0.5, 0, 0.5]) { add(new THREE.CylinderGeometry(0.15, 0.15, 0.6, 8), x, 0, 0); add(new THREE.ConeGeometry(0.15, 0.32, 8), x, 0.46, 0); }
-  } else if (kind === 'big') {
-    add(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 10), 0, -0.1, 0); add(new THREE.ConeGeometry(0.42, 0.55, 10), 0, 0.52, 0);
+  } else if (kind === 'kill') {
+    // A skull, with a face on both sides because it never stops turning.
+    add(new THREE.SphereGeometry(0.62, 14, 10), 0, 0.16, 0).scale.set(1, 0.92, 0.9);
+    add(new THREE.BoxGeometry(0.62, 0.42, 0.66), 0, -0.48, 0);
+    for (const s of [-1, 1]) {
+      for (const x of [-0.24, 0.24]) add(new THREE.SphereGeometry(0.185, 10, 8), x, 0.12, s * 0.46, ink).scale.z = 0.6;
+      add(new THREE.ConeGeometry(0.08, 0.2, 4), 0, -0.13, s * 0.53, ink);
+      for (const x of [-0.16, 0, 0.16]) add(new THREE.BoxGeometry(0.045, 0.24, 0.05), x, -0.55, s * 0.325, ink);
+    }
+  } else if (kind === 'hole') {
+    // The dark, with a ring of light around it.
+    add(new THREE.SphereGeometry(0.46, 18, 14), 0, 0, 0, ink);
+    for (const [r, thick, tip] of [[0.86, 0.085, 0.42], [0.64, 0.05, 0.42]]) { const o = add(new THREE.TorusGeometry(r, thick, 6, 36), 0, 0, 0); o.rotation.set(Math.PI / 2 - tip, 0.25, 0); o.scale.z = 0.5; }
   } else if (kind === 'speed') {
     // A lightning bolt.
     const bolt = new THREE.Shape([[0.12, 0.85], [-0.45, -0.05], [-0.06, -0.05], [-0.2, -0.85], [0.45, 0.15], [0.05, 0.15], [0.36, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)));
@@ -357,14 +366,14 @@ function crateIcon(kind, mat) {
   return g;
 }
 function makeCrate(kind = 'shield') {
-  const tint = (PICKUPS.find(p => p.key === kind) || PICKUPS[0]).tint;
+  const tint = pickupOf(kind).tint;
   const grp = new THREE.Group();
   const box = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.3, 1.5), new THREE.MeshStandardMaterial({ color: 0x6d7a4a, roughness: 0.8, flatShading: true }));
   box.position.y = 0.65; box.castShadow = true; grp.add(box);
-  const paint = new THREE.MeshBasicMaterial({ color: tint });
+  const paint = new THREE.MeshBasicMaterial({ color: tint }), ink = new THREE.MeshBasicMaterial({ color: 0x0b0709 });
   const band = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.26, 1.56), paint);
   band.position.y = 0.95; grp.add(band);
-  const icon = new THREE.Group(); icon.position.y = 2.3; icon.add(crateIcon(kind, paint)); grp.add(icon);
+  const icon = new THREE.Group(); icon.position.y = 2.3; icon.add(crateIcon(kind, paint, ink)); grp.add(icon);
   const chute = new THREE.Mesh(new THREE.SphereGeometry(2.1, 14, 8, 0, TAU, 0, Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0xd8d2c0, side: THREE.DoubleSide, transparent: true, opacity: 0.92 }));
   chute.position.y = 4.1; grp.add(chute);
@@ -374,13 +383,13 @@ function makeCrate(kind = 'shield') {
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.3, 7, 8, 1, true),
     new THREE.MeshBasicMaterial({ color: tint, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide }));
   beam.position.y = 4; beam.visible = false; grp.add(beam);
-  return { grp, box, chute, halo, band, icon, beam, paint, kind };
+  return { grp, box, chute, halo, band, icon, beam, paint, ink, kind };
 }
 // See-through, while it is about to move on.
 function setCrateAlpha(c, a) {
   if (c.alpha === a) return;
   c.alpha = a;
-  for (const m of [c.box.material, c.paint]) { m.transparent = a < 1; m.opacity = a; }
+  for (const m of [c.box.material, c.paint, c.ink]) { m.transparent = a < 1; m.opacity = a; }
   c.beam.material.opacity = 0.14 * a;
   c.box.castShadow = a > 0.7;
 }
@@ -388,10 +397,10 @@ function setCrateAlpha(c, a) {
 function setCrateKind(c, kind) {
   if (c.kind === kind) return;
   c.kind = kind;
-  const tint = (PICKUPS.find(p => p.key === kind) || PICKUPS[0]).tint;
+  const tint = pickupOf(kind).tint;
   for (const m of [c.paint, c.halo.material, c.beam.material]) m.color.setHex(tint);
   while (c.icon.children.length) c.icon.remove(c.icon.children[0]);
-  c.icon.add(crateIcon(kind, c.paint));
+  c.icon.add(crateIcon(kind, c.paint, c.ink));
 }
 
 // ---------------- Ground ----------------

@@ -75,8 +75,37 @@ function navClear(x0, z0, y0, x1, z1) {
   }
   return canDrive(x0, z0, y0, x1, z1);
 }
+// Which ground somebody can see, and so shoot at: worked out four metres at a
+// time, as it is asked for, and good for a second or so.
+const EYE = { step: 4, keep: 1.2 }, EXPOSED = 2.4;
+const eyes = new Map();
+function eyeOf(q) {
+  const now = performance.now() / 1000;
+  let e = eyes.get(q);
+  if (!e || now - e.at > EYE.keep || e.map !== MAP) {
+    const m = Math.ceil(ARENA * 2 / EYE.step) + 1;
+    eyes.set(q, e = { at: now, map: MAP, m, x: q.x, y: q.y + CFG.muzzleY, z: q.z, seen: new Int8Array(m * m) });
+  }
+  return e;
+}
+function inSight(e, x, z, y) {
+  const k = Math.floor((z + ARENA) / EYE.step) * e.m + Math.floor((x + ARENA) / EYE.step);
+  if (!e.seen[k]) {
+    const dx = x - e.x, dz = z - e.z, n = Math.ceil(Math.hypot(dx, dz) / 0.9);
+    let hid = false;
+    for (let i = 1; i < n && !hid; i++) {
+      const t = i / n, px = e.x + dx * t, pz = e.z + dz * t, py = lerp(e.y, y + 1, t);
+      hid = py < groundHeight(px, pz) || !!obstacleAt(px, py, pz);
+    }
+    e.seen[k] = hid ? 1 : 2;
+  }
+  return e.seen[k] === 2;
+}
 // A* across the grid. Returns waypoints from the start to the goal, or null.
-function navPath(from, to) {
+// With a `foe` given, ground in that tank's sight counts for more than its
+// length, so the way round behind cover is taken where it is not much longer.
+function navPath(from, to, foe) {
+  const eye = foe ? eyeOf(foe) : null;
   const n = NAV.n, start = navNearest(from.x, from.z, from.y), goal = navNearest(to.x, to.z, to.y);
   if (start < 0 || goal < 0) return null;
   const g = new Float32Array(n * n).fill(Infinity), came = new Int32Array(n * n).fill(-1);
@@ -113,8 +142,9 @@ function navPath(from, to) {
     for (let d = 0; d < 8; d++) {
       if (!(ways & (1 << d))) continue;
       const m = k + NAV_DIRS[d][0] + NAV_DIRS[d][1] * n;
-      const cost = g[k] + (d > 3 ? 1.414 : 1);
-      if (cost < g[m]) { g[m] = cost; came[m] = k; push(cost + heur(m), m); }
+      const step = d > 3 ? 1.414 : 1;
+      const cost = g[k] + (eye && inSight(eye, NAV.min + (m % n) * NAV.step, NAV.min + ((m / n) | 0) * NAV.step, NAV.h[m]) ? step * EXPOSED : step);
+      if (cost < g[m] - 1e-3) { g[m] = cost; came[m] = k; push(cost + heur(m), m); }
     }
   }
   if (!found) return null;

@@ -70,6 +70,7 @@ function stepMatch(dt, now, dress) {
   collide();
   updateShells(dt);
   updateStrikes(dt);
+  updateHoles(dt);
   respawnTick(dt);
   updateObjectives(dt);
   updateDrops(dt);

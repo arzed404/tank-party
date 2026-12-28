@@ -362,8 +362,10 @@ function onClientMsg(id, body) {
     // that just died could be a phone switching cell, so that waits a little
     // longer - but it still frees the seat, because a shut tab looks the same.
     // (The line closing after a goodbye is not news.)
-    if (m.t === 'bye') p.byeAt = p.byeAt || now;
-    p.freeAt = p.byeAt ? p.byeAt + 2500 : now + 6000;
+    // A phone that plays may only be reloading its page, which takes it longer
+    // than it takes a controller; `quit` is somebody who pressed Leave.
+    if (m.t === 'bye') { p.byeAt = p.byeAt || now; if (m.quit) p.byeAt = -1e9; }
+    p.freeAt = p.byeAt ? p.byeAt + (p.hand ? 5000 : 2500) : now + 6000;
     refreshLobby();
     checkAbandoned();
     netWorld();
@@ -559,9 +561,9 @@ function netFrame(dt) {
   const f = {
     t: 'f', v: worldVer, ph: phase, cl: r2(clock), rd: round,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0),
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0),
       r2(p.charge), r2(p.elev), r2(p.cool), p.alive || !match.respawn ? 0 : p.hold ? -1 : r2(Math.max(0.01, p.respawnT))]),
-    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), s.w.shellR * (s.big ? 1.8 : 1), players.indexOf(s.owner)]),
+    s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), shellSize(s.w, s.kind), players.indexOf(s.owner), ...(s.kind ? [SPECIAL.indexOf(s.kind) + 1] : [])]),
   };
   const now = {
     sc: match.teams ? score.slice(0, match.teamCount).map(r2) : 0,

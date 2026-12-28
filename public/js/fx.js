@@ -143,9 +143,14 @@ function shake(a, x, z) {
 const SMOKE = PHONE ? { size: 0.7, grow: 0.66, op: 0.7 } : { size: 1, grow: 1, op: 1 };
 
 // A blast looks the same whoever simulated it, so guest screens replay it from an event.
-function blastFx(x, y, z, size, big) {
+// A Kill Shot goes off red, with sparks.
+function blastFx(x, y, z, size, kill) {
   const vs = size || 1;
-  emit(x, y + 0.3, z, { count: big ? 30 : 18, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * vs, grow: 2.6, life: 0.42, speed: 7 * vs, up: 3 });
+  emit(x, y + 0.3, z, { count: kill ? 26 : 18, color: kill ? [0xffffff, 0xff5a3c, 0xff2418] : [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * vs, grow: 2.6, life: 0.42, speed: 7 * vs, up: 3 });
+  if (kill) {
+    emit(x, y + 0.8, z, { count: 26, color: [0xff3b28, 0xffd0b8, 0xff7a4a], size: 0.2, grow: 0.3, life: 1, speed: 17, up: 8, gravity: 18 });
+    soundAt(x, z); sfxTone(0.45, 520, 60, 0.26, 'sawtooth'); soundAt();
+  }
   emit(x, y + 0.5, z, { count: 12, color: [0x8b8f93, 0x5f6468, 0xa7abae], size: 0.8 * SMOKE.size, grow: 3.4 * SMOKE.grow, life: 1.6, speed: 2.6, up: 2.5, opacity: 0.75 * SMOKE.op });
   emit(x, y + 0.2, z, { count: 10, color: [0x3a3632, 0x6b6157], size: 0.18, grow: 0.9, life: 0.9, speed: 9, up: 7, gravity: 22 });
   scorch(x, z, 1.6 * vs);
@@ -207,6 +212,11 @@ function sfxFire(weaponKey) {
   else if (weaponKey === 'sniper') { sfxNoise(0.18, 5200, 900, 0.3); sfxTone(0.3, 320, 60, 0.42, 'sawtooth'); }
   else if (weaponKey === 'cannon') { sfxNoise(0.2, 2600, 260, 0.33); sfxTone(0.18, 190, 55, 0.38); }
   else { sfxNoise(0.25, 2200, 200, 0.35); sfxTone(0.2, 160, 50, 0.4); }
+}
+// A special shell leaves the barrel with a note of its own on top.
+function sfxSpecial(kind) {
+  if (kind === 'kill') { sfxTone(0.5, 1400, 180, 0.2, 'sawtooth'); sfxTone(0.4, 2100, 300, 0.08, 'square'); }
+  else { sfxTone(0.6, 120, 520, 0.2, 'sine'); sfxTone(0.6, 90, 380, 0.12, 'triangle'); }
 }
 function sfxBoom(size) { sfxNoise(0.9 * size, 1400, 60, 0.7); sfxTone(0.7 * size, 90, 28, 0.6); }
 // A jet going over: noise that rises to a scream as it arrives and drops away behind it.

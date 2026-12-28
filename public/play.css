@@ -82,6 +82,10 @@ body.typing .brand,body.typing #padLink,body.typing #homeTip{display:none}
 .spin{width:34px;height:34px;border-radius:50%;border:4px solid rgba(255,255,255,.16);border-top-color:var(--accent);animation:spin .9s linear infinite}
 @keyframes spin{to{transform:rotate(1turn)}}
 
+/* On the way out: the old page is covered until the new one is there. */
+body.leaving::after{content:"";position:fixed;inset:0;z-index:99;background:var(--ink);animation:leave .18s ease-out}
+@keyframes leave{0%{opacity:0}}
+
 /* ---------- lobby ---------- */
 #lobby{display:grid;grid-template:auto minmax(0,1fr)/minmax(188px,.8fr) minmax(0,1.35fr) minmax(196px,.85fr);gap:10px}
 #lobby>header{grid-column:1/-1}
@@ -117,7 +121,7 @@ body.typing .brand,body.typing #padLink,body.typing #homeTip{display:none}
 #matchBtn em{position:absolute;top:8px;right:8px;font-style:normal;font-weight:800;font-size:13px;letter-spacing:.06em;text-transform:uppercase;background:rgba(7,11,14,.7);padding:5px 9px}
 #match .btn{width:100%;flex:none}
 #goHint{color:var(--dim);font-size:14px;text-align:center;line-height:1.15}
-#goHint:empty{display:none}
+#goHint:empty,#goHint .short{display:none}
 body.guest #matchBtn em,body.guest #goBtn{display:none}
 
 /* ---------- sheets ---------- */
@@ -144,11 +148,12 @@ body.guest #matchBtn em,body.guest #goBtn{display:none}
 .duo>div{display:grid;gap:6px;align-content:start}
 .duo p{font-size:14px;color:var(--dim);line-height:1.15}
 .set{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:46px;border-bottom:1px solid var(--line);font-size:18px}
+.set>span{white-space:nowrap}
 .set b{font-weight:800;letter-spacing:.12em;margin-left:8px;color:var(--accent)}
-.set input[type=range]{flex:1;max-width:260px;margin-left:auto;accent-color:var(--accent);height:30px;touch-action:pan-x}
+.set input[type=range]{flex:1;width:0;min-width:70px;max-width:260px;margin-left:auto;accent-color:var(--accent);height:30px;touch-action:pan-x}
 .set output{width:46px;text-align:right;font-weight:800}
 #menu{left:auto;width:min(640px,100%);box-shadow:-30px 0 60px rgba(0,0,0,.4)}
-#menu .scroll{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:8px 26px;align-items:start}
+#menu .scroll{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:8px 26px;align-items:start;align-content:start}
 #menu .bad{margin-top:12px}
 #menu.bare{width:min(360px,100%)}
 #menu.bare .scroll{grid-template-columns:1fr}
@@ -301,6 +306,7 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 .tag .th{bottom:0;width:44px;height:4.5px;background:rgba(7,11,14,.65);box-shadow:0 0 0 1px rgba(7,11,14,.5)}
 .tag .th b{display:block;height:100%}
 .tag .tb,.tag .tc{display:none}
+.tag.armed .tb{display:block;bottom:24px;font-weight:800;font-size:12px;line-height:1;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
 .dmg{font-weight:800;font-size:19px;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.9);color:#fff}
 .dmg i{font-style:normal;position:absolute;left:0;bottom:27px;transform:translateX(-50%);animation:dmg .85s ease-out both}
 .dmg.kill{color:#ff7a5c;font-size:23px}
@@ -519,7 +525,15 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   .gun dl div:nth-child(3){display:none}
   .guns.slim .gun{padding:0 9px}
   .guns.slim .gun b{font-size:15.5px}
+  #slots li{gap:5px}
+  #slots b{font-size:15.5px}
+  #slots button{width:25px}
   #slots li.add button{gap:4px;font-size:14px;white-space:nowrap}
+  #matchBtn{padding:8px 9px}
+  #matchBtn b{font-size:19px}
+  #matchBtn .k{font-size:12px;letter-spacing:.03em;white-space:nowrap}
+  #goHint .long{display:none}
+  #goHint .short{display:inline}
   body.scoped #toast span{display:none}
 }
 @media (orientation:landscape) and (max-height:265px){

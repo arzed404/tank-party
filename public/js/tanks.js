@@ -132,6 +132,36 @@ const streakMat = (() => {
   g.fillStyle = fade; g.fillRect(1, 0, 6, 64);
   return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
 })();
+// A special shell gives off light in the colour of the crate it came from, in the
+// barrel and in the air. A Kill Shot burns; a Black Hole is a small one of those.
+const glowMap = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.18, 'rgba(255,255,255,.75)'); f.addColorStop(0.5, 'rgba(255,255,255,.2)'); f.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = f; g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const emberMat = {
+  kill: new THREE.SpriteMaterial({ map: glowMap, color: 0xff4a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+  hole: new THREE.SpriteMaterial({ map: holeArt.halo, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
+};
+const emberCore = { kill: new THREE.MeshBasicMaterial({ color: 0xffd9c4 }), hole: holeArt.black };
+const emberGeo = new THREE.SphereGeometry(1, 12, 10);
+function makeEmber() {
+  const g = new THREE.Group(), core = new THREE.Mesh(emberGeo, emberCore.kill), glow = new THREE.Sprite(emberMat.kill);
+  glow.renderOrder = 4;
+  g.add(core, glow); g.visible = false; g.userData = { core, glow, kind: '' };
+  return g;
+}
+// `size` is across the core, in metres.
+function showEmber(g, kind, size) {
+  g.visible = !!kind;
+  if (!kind) return;
+  const u = g.userData;
+  if (u.kind !== kind) { u.kind = kind; u.core.material = emberCore[kind]; u.glow.material = emberMat[kind]; }
+  const beat = 1 + Math.sin(performance.now() / (kind === 'kill' ? 70 : 160)) * 0.12;
+  u.core.scale.setScalar(size / 2); u.glow.scale.setScalar(size * (kind === 'kill' ? 7.5 : 2.7) * beat);
+}
 const LOAD_SEGS = 64;                                        // the thin ring shown while artillery reloads
 const loadGeo = () => new THREE.RingGeometry(0.93, 1, LOAD_SEGS, 1, Math.PI / 2);
 const dotGeo = new THREE.SphereGeometry(0.12, 6, 5);
@@ -174,10 +204,10 @@ function makePlayer(kind, id, name, opts) {
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
     charge: 0, charging: false, cool: 0, rev: false, respawnT: 0, elev: 0, vfall: 0, ready: false,
     cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null, keyPrev: {},
-    boostT: 0, boostFx: 0, strike: false, scope: null, dragAim: false, queuedShot: null,
+    boostT: 0, boostFx: 0, strike: false, scope: null, dragAim: false, queuedShot: null, laser: false,
     hold: false, fresh: false, outT: 0, mapT: 0,
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
-    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, aimCharge: 0, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0 } : null,
+    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0, eyeOn: null, track: 0, sway: 0, swayTo: 0, swayT: 0, far: 0, farOff: 0, farTo: 0, hide: null, hideT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
     streak: 0, best: 0, multi: 0, multiAt: 0,
   };
@@ -195,6 +225,7 @@ function attachAvatar(p) {
   const { group, bodyMat, turret, gun, barrel, chev } = buildTank(p.color);
   scene.add(group);
   p.group = group; p.bodyMat = bodyMat; p.turret = turret; p.gun = gun; p.barrel = barrel; p.chev = chev;
+  p.ember = makeEmber(); p.ember.position.z = 2.3; gun.add(p.ember);
   // Both artillery rings draw over the terrain: you aim by them, so a ramp or a
   // ledge must never swallow half of one.
   p.aimRing = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.9, depthWrite: false, depthTest: false }));
@@ -243,6 +274,7 @@ function recolor(p, hex) {
   p.loadRing.children[0].material.color.set(hex);
   p.guide.material.color.set(hex);
   p.beam.material.color.set(hex);
+  p.aimTint = hex;
   p.tagHp.style.background = hex;
 }
 
@@ -273,13 +305,13 @@ function resetTank(p) {
   for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
   p.shieldT = 0; p.shieldHold = false; p.next = null; p.elev = 0; p.vfall = 0;
   p.boostT = 0; p.strike = false; p.scope = null; p.dragAim = false; p.queuedShot = null; p.input.shot = null;
-  p.hold = false; p.fresh = false;
+  p.hold = false; p.fresh = false; p.laser = false;
   p.input.yaw = null; p.born = (p.born || 0) + 1;           // whoever is looking out of it starts by facing forward
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
   p.group.visible = true; p.y = groundHeight(p.x, p.z);
   p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
   p.bodyMat.color.set(p.color); p.bodyMat.emissive.setHex(0);
-  if (p.ai) { p.ai.target = null; p.ai.stuck = 0; p.ai.revT = 0; p.ai.goal = null; p.ai.path = null; }
+  if (p.ai) { p.ai.target = null; p.ai.stuck = 0; p.ai.revT = 0; p.ai.goal = null; p.ai.path = null; p.ai.hide = null; p.ai.hideT = 0; p.ai.track = 0; }
   stopTone(p);
 }
 
@@ -336,6 +368,11 @@ function rangeFor(w, charge, pitch, dy) {
   if (disc < 0) return 0;
   return CFG.muzzleFwd + vh * ((vy + Math.sqrt(disc)) / g);
 }
+// How long a lobbed shell is in the air to come down that far away.
+function lobTime(w, dist) {
+  const v = muzzleSpeed(w, chargeFor(w, dist, w.pitch, 0)) * Math.sin(w.pitch), g = CFG.g * w.grav;
+  return (v + Math.sqrt(v * v + 2 * g * CFG.muzzleY)) / g;
+}
 function chargeFor(w, dist, pitch, dy) {
   if (!Array.isArray(w.v)) return 1;
   let lo = 0, hi = 1;
@@ -363,7 +400,7 @@ function layGun(p, aim) {
 }
 
 // Walk the exact trajectory the gun would fire, so the on-screen guide never lies.
-const guidePts = [];
+const guidePts = [], _fly = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 };
 function predictShot(p, chargeOverride) {
   const w = weaponOf(p);
   const charge = chargeOverride != null ? chargeOverride : (w.charge ? p.charge : 1);
@@ -389,6 +426,11 @@ function predictShot(p, chargeOverride) {
     const gt = g * gravScale(w, t);
     x += vx * dt; y += vy * dt - 0.5 * gt * dt * dt; z += vz * dt; vy -= gt * dt;
     guidePts.push(x, y, z);
+    if (holes.length) {
+      _fly.x = x; _fly.y = y; _fly.z = z; _fly.vx = vx; _fly.vy = vy; _fly.vz = vz;
+      if (holeBend(_fly, dt)) { landed = true; break; }                 // the shot ends in there
+      vx = _fly.vx; vy = _fly.vy; vz = _fly.vz;
+    }
     if (y <= groundHeight(x, z)) {
       // Finish on the dirt, not a step past it, so the line ends where the
       // shell ends rather than half a metre into the hillside.
@@ -411,18 +453,25 @@ function predictShot(p, chargeOverride) {
 }
 
 const shells = [];
+const shellSize = (w, kind) => (kind ? 1.5 : w.shellR || 1);
+function dressShell(m, size, kind) {
+  m.scale.setScalar(size);
+  if (!m.userData.ember) { if (!kind) return; m.add(m.userData.ember = makeEmber()); }
+  showEmber(m.userData.ember, kind, 0.56);
+}
 const shellGeo = new THREE.SphereGeometry(0.24, 10, 8);
 const shellMat = new THREE.MeshStandardMaterial({ color: 0x1d2024, emissive: 0x3a2200, roughness: 0.4 });
 transientClears.push(() => { for (const s of shells) scene.remove(s.mesh); shells.length = 0; });
 
-function spawnShell(p, w, ang, pitch, v, big, scale) {
+// `kind` is 'kill' or 'hole' for a special one: a single big shell, from a shotgun too.
+function spawnShell(p, w, ang, pitch, v, kind) {
   const fx = Math.sin(ang), fz = Math.cos(ang);
   const m = new THREE.Mesh(shellGeo, shellMat); m.castShadow = true; scene.add(m);
-  m.scale.setScalar((w.shellR || 1) * (big ? 1.8 : 1) * (scale || 1));
+  dressShell(m, shellSize(w, kind), kind);
   const stopped = w.flat ? muzzleBlock(p, ang) : null;
   const s = {
     owner: p, team: p.team, mesh: m, age: 0, trailT: 0, travel: 0, w,
-    splash: w.splash * (big ? 1.7 : 1), dmg: w.dmg * (big ? 1.4 : 1), knock: w.knock * (big ? 1.3 : 1), big,
+    splash: w.splash, dmg: w.dmg * (kind ? w.pellets : 1), knock: w.knock * (kind ? 1.5 : 1), kind,
     x: p.x + fx * CFG.muzzleFwd, y: p.y + CFG.muzzleY, z: p.z + fz * CFG.muzzleFwd,
     vx: fx * v * Math.cos(pitch), vy: v * Math.sin(pitch), vz: fz * v * Math.cos(pitch),
     g: shellGrav(w), dud: false, volley: p.volley,
@@ -440,15 +489,13 @@ function fire(p) {
   const charge = w.charge ? p.charge : 1;
   const ang = p.h + p.tr, pitch = shotPitch(p, ang, w);
   const v = muzzleSpeed(w, charge);
-  const big = p.next === 'big';
-  const spread = w.spread, n = w.pellets;
+  const kind = p.next, spread = w.spread, n = kind ? 1 : w.pellets;
   p.volley = { hit: false };                  // however many shells, one pull of the trigger is one shot
   for (let i = 0; i < n; i++) {
     const off = n > 1 ? (i / (n - 1) - 0.5) * 2 * spread + rand(-0.02, 0.02) : 0;
-    spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), big, 1);
+    spawnShell(p, w, ang + off, pitch + (n > 1 ? rand(-0.035, 0.035) : 0), v * (n > 1 ? rand(0.92, 1.05) : 1), kind);
   }
-  if (p.next === 'triple') { spawnShell(p, w, ang - 0.18, pitch, v, false, 1); spawnShell(p, w, ang + 0.18, pitch, v, false, 1); }
-  if (p.next) { p.next = null; syncPads(true); }
+  if (kind) { p.next = null; soundAt(p.x, p.z); sfxSpecial(kind); soundAt(); syncPads(true); }
   p.charge = 0; p.charging = false;
   p.cool = w.reload;
   p.shots++;
@@ -506,7 +553,8 @@ function tellHits(p, struck) {
 }
 
 function explode(s, x, y, z, spare) {
-  const owner = s.owner, struck = [];
+  if (s.kind === 'hole') { tearHole(s, x, z); return; }
+  const owner = s.owner, struck = [], kill = s.kind === 'kill';
   // Shotgun pellets bleed off with distance, so range still matters.
   let fall = 1;
   if (s.w.falloff) { const [a, b, min] = s.w.falloff; fall = lerp(1, min, c01((s.travel - a) / (b - a))); }
@@ -527,7 +575,9 @@ function explode(s, x, y, z, spare) {
     // `dmg` is what a direct hit takes off. Anything caught by the blast rather
     // than the shell itself gets a share of that, down to a fifth at the rim.
     const direct = d <= CFG.tankR + 0.6;
-    const dmg = clamp(s.dmg * (direct ? 1 : 0.2 + 0.8 * f), 0, 1) * fall;
+    // A Kill Shot that strikes an enemy's hull is the end of them, however healthy.
+    // Close by is not good enough: that is an ordinary blast.
+    const dmg = kill && direct && t !== owner ? 1 : clamp(s.dmg * (direct ? 1 : 0.2 + 0.8 * f), 0, 1) * fall;
     const got = hurt(t, owner, s.team, dmg, { x, z, by: s.knock * f, seen: true }, 40 + 120 * f);
     if (got) struck.push([players.indexOf(t), Math.round(dmg * 100), got === 'down' ? 1 : 0]);
   }
@@ -535,10 +585,15 @@ function explode(s, x, y, z, spare) {
     if (s.volley && !s.volley.hit) { s.volley.hit = true; owner.hits++; }
     tellHits(owner, struck);
   }
-  blastFx(x, y, z, s.big ? 1.6 : (s.w.splash / 4 + 0.45), s.big);
-  netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +(s.big ? 1.6 : (s.w.splash / 4 + 0.45)).toFixed(2), b: s.big ? 1 : 0 });
+  const size = kill ? 1.5 : s.w.splash / 4 + 0.45;
+  blastFx(x, y, z, size, kill);
+  netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +size.toFixed(2), b: kill ? 1 : 0 });
 }
 
+function shellTrail(x, y, z, kind) {
+  if (kind) emit(x, y, z, { count: 1, color: kind === 'kill' ? [0xff4a2a, 0xffb27a, 0xff2d1c] : [0xffa531, 0x2a1a3a, 0xffd9a0], size: 0.3, grow: 0.3, life: 0.5, speed: 0.5, opacity: 0.95, floor: y - 0.5 });
+  else emit(x, y, z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: y - 0.5 });
+}
 function updateShells(dt) {
   for (let i = shells.length - 1; i >= 0; i--) {
     const s = shells[i];
@@ -556,10 +611,11 @@ function updateShells(dt) {
       s.x += s.vx * sdt; s.y += s.vy * sdt - 0.5 * sg * sdt * sdt; s.z += s.vz * sdt;
       s.vy -= sg * sdt;
       s.travel += Math.hypot(s.x - px, s.z - pz);
+      if (holes.length && holeBend(s, sdt)) { gone = true; gulpFx(s.x, s.y, s.z); break; }
       s.trailT -= sdt;
       if (s.trailT <= 0) {
         s.trailT = s.w.trail;
-        emit(s.x, s.y, s.z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: s.y - 0.5 });
+        shellTrail(s.x, s.y, s.z, s.kind);
       }
       hit = s.y <= groundHeight(s.x, s.z) || !!obstacleAt(s.x, s.y, s.z) || (s.y < -0.3 && !!MAP.water);
       if (!hit) for (const t of liveTanks()) {
@@ -573,6 +629,7 @@ function updateShells(dt) {
       }
     }
     s.mesh.position.set(s.x, s.y, s.z);
+    if (s.kind) dressShell(s.mesh, shellSize(s.w, s.kind), s.kind);
     if (hit) { explode(s, s.x, Math.max(groundHeight(s.x, s.z), s.y), s.z); scene.remove(s.mesh); shells.splice(i, 1); }
     else if (spent) {
       // A cannon or shotgun round has a range and bursts when it gets there, so
@@ -630,7 +687,7 @@ function killTank(t, killer) {
   t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
   stopTone(t);
   t.shieldT = 0; t.shieldHold = false; t.next = null; t.bubble.visible = false; t.lockOn = null;
-  t.boostT = 0; t.strike = false; t.scope = null; t.dragAim = false; t.queuedShot = null; t.loadRing.visible = false;
+  t.boostT = 0; t.strike = false; t.scope = null; t.dragAim = false; t.queuedShot = null; t.laser = false; t.loadRing.visible = false;
   t.deaths++;
   const self = !killer || killer === t;
   const friendly = !self && match.teams && killer.team === t.team;
@@ -734,7 +791,7 @@ function updateTank(p, dt, ctl, enabled) {
     swing(p, ctl.turn, dt);
 
     // No magnetism on artillery either: a lobbed shot is placed exactly.
-    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat ? assistAngle(p, ctl.aim) : ctl.aim;
+    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat && p.kind !== 'cpu' ? assistAngle(p, ctl.aim) : ctl.aim;
     if (p.scope) {
       // Through the scope the gun is held directly: exactly what the crosshair is on.
       p.tr = wrap(p.scope.yaw - p.h);
@@ -794,8 +851,9 @@ function roll(p, move, dt) {
   const grip = clamp(1 - slope * CFG.climbDrag, 0.35, 1.2);
   const load = p.carrying != null ? CFG.flagDrag : 1;     // a flag on your back is heavy
   const top = CFG.maxSpeed * grip * load * (p.boostT > 0 ? BOOST.mul : 1);
-  p.vx += (fx * move * top - p.vx) * k;
-  p.vz += (fz * move * top - p.vz) * k;
+  const drag = holeDrag(p.x, p.z, p.y);                   // a black hole close by has its own idea of where to go
+  p.vx += (fx * move * top + drag.x - p.vx) * k;
+  p.vz += (fz * move * top + drag.z - p.vz) * k;
   stepPosition(p, dt);
 }
 // Dust off the tracks, and smoke out of one that is damaged or done for.
@@ -955,6 +1013,7 @@ function poseTank(p) {
   p.turret.rotation.y = p.tr;
   p.chev.visible = !PHONE && !p.scope;                       // nothing on the ground gives a sniper away
   p.streaks.visible = p.alive && p.boostT > 0;
+  showEmber(p.ember, p.alive && !p.scope ? p.next : null, 0.42);
   if (p.streaks.visible) p.streaks.scale.z = 0.85 + Math.random() * 0.3;
   // Point the barrel where the shell actually goes: the hull leans with the
   // ground, so the trunnion takes that lean back out of the shot's own pitch.
@@ -970,6 +1029,9 @@ function poseTank(p) {
 // because a lobbed shell really does come down somewhere you cannot see along.
 function updateAimGuide(p, full) {
   p.loadRing.visible = false;
+  // With something special loaded, the line is the colour of what is coming.
+  const tint = p.next ? pickupOf(p.next).css : p.color;
+  if (p.aimTint !== tint) { p.aimTint = tint; for (const o of [p.beam, p.guide, p.aimRing, p.aimDot]) o.material.color.set(tint); }
   if (!p.alive || (phase !== 'play' && phase !== 'lobby')) {
     p.guide.count = 0; p.beam.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; return;
   }

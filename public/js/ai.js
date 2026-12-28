@@ -4,19 +4,20 @@
 
 // ---------------- Finding the way ----------------
 // Which way to drive to get to `dest`: straight there if nothing is in the way,
-// otherwise along a planned route, cutting every corner that can be cut.
-function navHeading(p, dest, dt) {
+// otherwise along a planned route, cutting every corner that can be cut. With a
+// `foe`, by the way that shows them the least of you.
+function navHeading(p, dest, dt, foe) {
   const ai = p.ai;
-  if (navClear(p.x, p.z, p.y, dest.x, dest.z)) { ai.path = null; return Math.atan2(dest.x - p.x, dest.z - p.z); }
+  if (!foe && navClear(p.x, p.z, p.y, dest.x, dest.z)) { ai.path = null; return Math.atan2(dest.x - p.x, dest.z - p.z); }
   ai.pathT -= dt;
   if (!ai.path || ai.pathT <= 0 || Math.hypot(dest.x - ai.pathTo.x, dest.z - ai.pathTo.z) > 3) {
-    ai.path = navPath(p, dest); ai.pathTo = { x: dest.x, z: dest.z }; ai.pathT = rand(0.8, 1.4);
+    ai.path = navPath(p, dest, foe); ai.pathTo = { x: dest.x, z: dest.z }; ai.pathT = rand(0.8, 1.4);
   }
   const path = ai.path;
   if (!path || !path.length) return Math.atan2(dest.x - p.x, dest.z - p.z);
   while (path.length > 1 && Math.hypot(path[0].x - p.x, path[0].z - p.z) < 1.3) path.shift();
   let k = 0;
-  while (k + 1 < Math.min(path.length, 14) && navClear(p.x, p.z, p.y, path[k + 1].x, path[k + 1].z)) k++;
+  while (k + 1 < Math.min(path.length, foe ? 5 : 14) && navClear(p.x, p.z, p.y, path[k + 1].x, path[k + 1].z)) k++;
   return Math.atan2(path[k].x - p.x, path[k].z - p.z);
 }
 
@@ -65,6 +66,82 @@ function aiGoal(p) {
   return null;
 }
 
+// ---------------- Aiming ----------------
+// A CPU tank's gun is never exactly on you. How far off it is comes from what
+// makes it hard for a person: somebody crossing the sights, driving yourself,
+// and having only just caught sight of them. It adds up to an angle, so distance
+// does the rest. Stand still close by and it will not miss; keep crossing in
+// front of it and it is about even odds. `lob` is how badly artillery judges
+// where a moving tank will be when the shell comes down.
+const AIM = { still: 0.05, cross: 0.35, own: 0.012, fresh: 0.07, settle: 0.6, lob: 0.45 };
+function aiAim(p, tg, w, dist, clear, dt) {
+  const ai = p.ai;
+  if (ai.eyeOn !== tg) { ai.eyeOn = tg; ai.track = 0; }
+  ai.track = clear ? Math.min(3, ai.track + dt) : Math.max(0, ai.track - dt * 2);
+  const ux = (tg.x - p.x) / dist, uz = (tg.z - p.z) / dist;
+  const cross = Math.abs((tg.vx - p.vx) * uz - (tg.vz - p.vz) * ux) / Math.max(5, dist);
+  const off = AIM.still + AIM.cross * cross + AIM.own * Math.hypot(p.vx, p.vz) / CFG.maxSpeed + AIM.fresh * Math.exp(-ai.track / AIM.settle);
+  // The hand on the gun drifts about rather than jumping.
+  const drift = () => (Math.random() + Math.random() + Math.random() - 1.5) * 2;
+  ai.swayT -= dt;
+  if (ai.swayT <= 0) { ai.swayT = rand(0.3, 0.6); ai.swayTo = drift(); ai.farTo = drift(); }
+  const k = 1 - Math.exp(-dt * 8);
+  ai.sway += (ai.swayTo - ai.sway) * k; ai.farOff += (ai.farTo - ai.farOff) * k;
+  if (w.flat) return leadAngle(p, tg, w) + ai.sway * off;
+  // A lobbed shell is in the air for a second and more, so where it has to come
+  // down is a guess at where they will have got to by then.
+  let d = dist, x = tg.x, z = tg.z;
+  for (let i = 0; i < 2; i++) {
+    const t = lobTime(w, d) * 0.8;
+    x = tg.x + tg.vx * t; z = tg.z + tg.vz * t; d = Math.hypot(x - p.x, z - p.z);
+  }
+  const miss = AIM.still * d + AIM.lob * Math.hypot(tg.vx, tg.vz) * lobTime(w, d);
+  ai.far = d + ai.farOff * miss;
+  return Math.atan2(x - p.x, z - p.z) + ai.sway * miss / Math.max(8, d);
+}
+// In range and in sight. A tank that stands there is an easy target, so they cut
+// across the other one's sights, first one way and then the other, closing in or
+// opening up as their gun likes. A sniper cannot shoot straight on the move: it
+// shifts while it reloads, then stops and takes aim. Returns heading and speed.
+function aiDuel(p, tg, w, dist, want, dt) {
+  const ai = p.ai, to = Math.atan2(tg.x - p.x, tg.z - p.z);
+  if (w.key === 'sniper' && p.cool < 0.9 && dist > 9) return [p.h, 0];
+  ai.sideT -= dt;
+  const clear = h => navClear(p.x, p.z, p.y, p.x + Math.sin(h) * 4, p.z + Math.cos(h) * 4);
+  const lean = dist > want ? (w.key === 'shotgun' ? 0.5 : 0.95) : dist > want * 0.7 ? 1.45 : 2.1;        // off the straight line to them: under a right angle closes in
+  let h = to + ai.side * lean;
+  if (ai.sideT <= 0 || !clear(h)) {
+    ai.side = -ai.side; ai.sideT = rand(1.1, 2.6);
+    h = to + ai.side * lean;
+    if (!clear(h)) { h = to + (dist > want * 0.7 ? 0 : Math.PI); if (!clear(h)) return [to, 0]; }
+  }
+  return [h, 0.85];
+}
+// Artillery fights from where nobody can shoot back: the nearest ground in range
+// of them that they have no view of. Null if there is none close by.
+function aiCover(p, tg, reach, dt) {
+  const ai = p.ai, eye = eyeOf(tg);
+  const good = q => { const d = Math.hypot(q.x - tg.x, q.z - tg.z); return d > 13 && d < reach * 0.9 && !inSight(eye, q.x, q.z, q.y); };
+  ai.hideT -= dt;
+  if (ai.hide && ai.hideT > 0 && good(ai.hide)) return ai.hide;
+  if (!ai.hide && ai.hideT > 0) return null;
+  ai.hideT = ai.hide ? rand(3, 6) : 0.7;
+  ai.hide = null;
+  let best = 1e9;
+  for (let i = 0; i < 64; i++) {
+    const r = Math.sqrt(i) * 3, a = i * 2.4 + p.colorIdx;
+    const x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r, k = navCell(z) * NAV.n + navCell(x);
+    if (Math.abs(x) > ARENA || Math.abs(z) > ARENA || !NAV.open[k] || !NAV.home[k]) continue;
+    const q = { x, z, y: NAV.h[k] }, cost = r + Math.abs(Math.hypot(x - tg.x, z - tg.z) - 22) * 0.4;
+    if (cost < best && good(q)) { best = cost; ai.hide = q; }
+  }
+  return ai.hide;
+}
+// How long it has to have had somebody in its sights before it dares to shoot,
+// and from how close it is worth the shell: a shotgun is saved for close up.
+const AIM_TIME = { cannon: 0.25, shotgun: 0.15, sniper: 1, artillery: 0.3 };
+const AIM_NEAR = { shotgun: 8.5 };
+
 function aiControl(p, dt) {
   const ai = p.ai, out = { move: 0, turn: 0, fire: false };
   const w = weaponOf(p);
@@ -85,54 +162,55 @@ function aiControl(p, dt) {
   // Sit at a range this gun can actually shoot from, not a number typed out by
   // hand: shorten a gun's reach and the bots close in to match it.
   const reach = gunReach(w);
-  const want = w.key === 'shotgun' ? Math.min(11, reach * 0.5) : w.key === 'sniper' ? 42 : Math.min(26, reach * 0.7);
+  const want = w.key === 'shotgun' ? reach * 0.42 : w.key === 'sniper' ? 42 : Math.min(26, reach * 0.7);
   let goalH, moveWant = 0;
+
+  const dist = tg ? Math.max(0.5, Math.hypot(tg.x - p.x, tg.z - p.z)) : 0;
+  const seen = !!tg && (!w.flat || !lineBlocked(p.x, p.y + CFG.muzzleY, p.z, tg.x, tg.y + 1, tg.z));
+  if (tg) out.aim = aiAim(p, tg, w, dist, seen, dt);
 
   if (goal) {
     const d = Math.hypot(goal.x - p.x, goal.z - p.z);
     goalH = navHeading(p, goal, dt);
     moveWant = d > 3 ? 1 : 0;
-    if (tg) out.aim = leadAngle(p, tg, w);
   } else if (!tg) {
     ai.wander += dt * 0.4;
     goalH = navHeading(p, { x: Math.sin(ai.wander) * ARENA * 0.4, z: Math.cos(ai.wander) * ARENA * 0.4, y: 0 }, dt);
     moveWant = 0.5;
   } else {
-    const dist = Math.hypot(tg.x - p.x, tg.z - p.z);
-    const seen = !w.flat || !lineBlocked(p.x, p.y + CFG.muzzleY, p.z, tg.x, tg.y + 1, tg.z);
-    out.aim = leadAngle(p, tg, w);
-    if (!seen || dist > want * 1.35) {
-      goalH = navHeading(p, tg, dt); moveWant = 1;        // go and find them
-    } else {
-      goalH = Math.atan2(tg.x - p.x, tg.z - p.z);
-      moveWant = dist < want * 0.7 ? -0.8 : Math.sin(performance.now() / 900 + p.colorIdx) * 0.35;
-      // Do not back into a wall or off the edge of a pier.
-      const bx = p.x - Math.sin(p.h) * 3, bz = p.z - Math.cos(p.h) * 3;
-      if (moveWant < 0 && !navClear(p.x, p.z, p.y, bx, bz)) moveWant = 0;
-    }
+    const hide = w.flat ? null : aiCover(p, tg, reach, dt);
+    if (hide) {
+      goalH = navHeading(p, hide, dt, tg);
+      moveWant = Math.hypot(hide.x - p.x, hide.z - p.z) > 1.5 ? 1 : 0;
+    } else if (!seen || dist > want * 1.35) {
+      // Go and find them, from behind something if they could hit us on the way.
+      goalH = navHeading(p, tg, dt, w.key !== 'sniper' && dist > reach * 0.8 ? tg : null); moveWant = 1;
+    } else [goalH, moveWant] = aiDuel(p, tg, w, dist, want, dt);
   }
+
+  // A sniper taking aim shows its line, the same as a person's does. Whoever it
+  // is lying across has about a second to get out of the way.
+  p.laser = w.key === 'sniper' && !!tg && seen && p.cool < 0.6 && phase === 'play';
 
   // Shooting. Flat guns need a clear line; artillery is happy to lob over things.
   if (tg && phase === 'play') {
-    const aimDist = Math.hypot(tg.x - p.x, tg.z - p.z);
-    const aimErr = Math.abs(wrap((out.aim ?? goalH) - p.h - p.tr));
-    const clear = !w.flat || !lineBlocked(p.x, p.y + CFG.muzzleY, p.z, tg.x, tg.y + 1, tg.z);
+    const aimDist = dist, clear = seen;
+    const aimErr = Math.abs(wrap(out.aim - p.h - p.tr));
     // The sniper has to be tilted onto a target that is higher or lower.
     if (w.elev) out.elev = Math.atan2(tg.y - p.y, Math.max(1, aimDist - CFG.muzzleFwd));
     if (w.charge > 0) {
-      if (p.charging) {
-        out.fire = p.charge < ai.aimCharge - 0.01;
-      } else if (p.cool <= 0 && aimErr < 0.07 && clear && aimDist < reach * 0.95 && aimDist > (w.flat ? 6 : 8)) {
+      // Laid the way a person lays it: the ring goes down where it is wanted and
+      // the shell follows, without a gauge to fill up first.
+      out.lob = null;
+      if (p.cool <= 0 && aimErr < 0.06 && ai.track >= AIM_TIME[w.key] && ai.far < reach * 0.98 && ai.far > 8.5) {
         ai.react -= dt;
-        if (ai.react <= 0) {
-          ai.aimCharge = w.flat ? 1 : clamp(chargeFor(w, aimDist + rand(-2.2, 2.2), shotPitch(p, p.h + p.tr, w), tg.y - p.y), 0.05, 1);
-          out.fire = true; ai.react = rand(0.25, 0.8);
-        }
+        if (ai.react <= 0) { out.shot = { ang: p.h + p.tr, dist: ai.far }; ai.react = rand(0.1, 0.4); }
       }
-    } else if (p.cool <= 0 && aimErr < 0.09 && clear && aimDist < reach * 0.92) {
+    } else if (p.cool <= 0 && aimErr < 0.05 && clear && ai.track >= AIM_TIME[w.key] && aimDist < (AIM_NEAR[w.key] || reach * 0.92)) {
+      // Once they are at it they keep the trigger down. A sniper aims every shot.
       ai.react -= dt;
-      if (ai.react <= 0) { out.fire = true; ai.react = rand(0.1, 0.45); }
-    }
+      if (ai.react <= 0) { out.fire = true; if (w.key === 'sniper') ai.react = rand(0.4, 0.9); }
+    } else if (!clear) ai.react = rand(0.15, 0.4);
   }
 
   // Somebody in the way, friend, foe or wreck: pass them on one side. Head-on,
@@ -171,6 +249,12 @@ function aiControl(p, dt) {
     if (danger) {
       const away = wrap(Math.atan2(p.x - danger.x, p.z - danger.z) - p.h);
       out.turn = clamp(away * 3, -1, 1); out.move = Math.abs(away) < 1.6 ? 1 : -1;
+    }
+    // And away from a black hole, straight out, for as long as it is open.
+    const hole = holes.find(h => h.t < HOLE.life && Math.hypot(h.x - p.x, h.z - p.z) < HOLE.reach + 1);
+    if (hole) {
+      const away = wrap(Math.atan2(p.x - hole.x, p.z - hole.z) - p.h);
+      if (Math.abs(away) < 1.7) { out.turn = clamp(away * 3, -1, 1); out.move = 1; } else { out.turn = clamp(wrap(away - Math.PI) * 3, -1, 1); out.move = -1; }
     }
     if (p.cd.h <= 0 && p.hp < 0.5) out.use = 'h';
   }

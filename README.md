@@ -1,12 +1,59 @@
 # Tank Party
 
-**▶ Play online: [tanky.rashidzia.dev](https://tanky.rashidzia.dev)**. Open it on a laptop or TV, then scan the QR code with your phones to join. No install needed.
+**▶ Play online: [tanky.rashidzia.dev](https://tanky.rashidzia.dev)**. Nothing to install.
 
-A multiplayer tank battle you play with phones. Up to **8 players**: open the game on a big screen, everyone scans the QR code, and their phones become the controllers. Friends who are not in the room can open the same game on **their own screen** and play along from anywhere.
+A multiplayer tank battle for up to **8 players**, in the same room or far apart. There are two ways to play it:
+
+- **On phones alone.** Open it on a phone, press **Host a game**, and your friends join on theirs. Everybody sees the battle from right behind their own tank. [More about it](#on-phones-alone)
+- **On a big screen.** Open it on a laptop or TV and scan the QR code: the phones become the controllers and the whole arena is on the screen. Friends who are not in the room can open the same game on **their own screen**.
 
 Four modes, two to four teams, four guns, and seven arenas full of roofless ruins, bridges and sniper nooks. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
 
-![Four teams in Domination on Highland Pass, with an air strike coming in](docs/screenshots/gameplay.jpg)
+| On a phone of its own | On a big screen, with phones as controllers |
+|---|---|
+| ![A phone hosting and playing: the camera behind a red tank, a stick on the left, Fire and Repair on the right, a small map in the corner](docs/screenshots/play-drive.jpg) | ![Four teams in Domination on Highland Pass, with an air strike coming in](docs/screenshots/gameplay.jpg) |
+
+## On phones alone
+
+| The lobby on the phone that hosts | Artillery: drag the circle, let go to fire |
+|---|---|
+| ![Lobby on a phone: QR code, room code, the players, the arena and Start](docs/screenshots/play-lobby.jpg) | ![The camera high up behind the tank, with a red circle on an enemy 25 m away](docs/screenshots/play-lob.jpg) |
+
+| Down the sniper's scope | Calling an air strike |
+|---|---|
+| ![A round scope with an enemy tank in the crosshair, a stick on the left and Fire on the right](docs/screenshots/play-scope.jpg) | ![A map with every tank on it, the mark, and a Drop button](docs/screenshots/play-strike.jpg) |
+
+1. Open the site on a phone, type your name and press **Host a game**. That phone runs the match and plays in it.
+2. The others **scan the QR code** on its screen, open the link you send them with **Invite**, or open the site, press **Join a game** and type the room code. They can be on the same Wi-Fi, on another one or on mobile data.
+3. Fill up with CPU tanks if you like. Tap the picture of the arena to choose the mode, the arena, the length and the number of teams, then press **Start**. **Drive around** is for trying the controls while people are still joining.
+
+**The phone that hosts has to stay in the game**, because the match runs on it. If it switches to another app, the others are told and the match waits until it is back. If the host closes the game it ends for everybody. The screen is kept awake while you play.
+
+### Two thumbs
+
+| | |
+|---|---|
+| **Left thumb** | Drives. The stick comes up wherever your thumb lands on the left. Push it the way you want to go on the screen. |
+| **Right thumb** | Looks and aims. Drag anywhere on the right: the camera turns, and the gun points where you look. Slow drags are for lining up, quick ones for turning round. |
+| **Fire** | Tap it, or hold it to keep firing. You can drag on the button too, so the same thumb goes on aiming. The ring around it is the reload. |
+| **Repair** | Beside Fire, with the seconds until it is ready. +50% health. |
+
+The other buttons are only there when they are of use:
+
+- **Artillery.** Hold Fire and the camera rises, with a circle on the ground: on the enemy straight ahead if one is in sight. Drag to move it round, out and in. Let go to fire, or let go on the **✕** to keep the shell.
+- **Sniper.** The scope button puts your eye to the scope. Aim with the left stick or by dragging, and **pinch** to zoom, up to 6×. The crosshair turns red on an enemy, and Fire is where it always is.
+- **Air strike.** The jet button turns up when you have picked one up. It opens a map with every enemy on it, live. Tap or drag to place the mark, which says how many tanks are inside, then press **Drop**, or **Not now** to keep it. With the phone on its side, the left thumb goes on driving meanwhile.
+
+You see what your tank could see. An enemy has a name and a dot on the small map only while they are in plain sight, or just after they have fired nearby. When you are hit, a red arc shows where it came from.
+
+The menu, at the top right, has the aim speed, the sound, the invitation for one more player, and the way out. It plays best with the phone on its side, and works upright too. On an iPhone, **Share → Add to Home Screen** gives it the whole screen.
+
+### Phones and big screens together
+
+- A phone can play in a **big screen's** game with a picture of its own: press **Join a game** and type the code. (The QR code on a big screen makes the phone a controller.)
+- A laptop or TV can join a **phone's** game with **Join another room as a screen**, to watch or to play.
+
+## On a big screen
 
 | Lobby: scan to join | Pick the battlefield |
 |---|---|
@@ -30,13 +77,14 @@ Four modes, two to four teams, four guns, and seven arenas full of roofless ruin
 |---|---|---|
 | ![Highland Pass](docs/screenshots/map-highland.jpg) | ![Dune Fortress](docs/screenshots/map-dunes.jpg) | ![Harbour Works](docs/screenshots/map-works.jpg) |
 
-## Two ways to run it
+## Online or local
 
 | | **Online (Vercel)** | **Local (your PC)** |
 |---|---|---|
 | Start | Open your site, e.g. `https://tanks.yourdomain.com` | Double-click `start.bat` (or `node server.js`) |
-| Phones join | Scan the QR code, or open `/pad` and type the room code | Scan the QR code (same Wi-Fi) |
-| How phones connect | Directly from phone to screen (WebRTC) where the network allows it, otherwise through a relay on your own site | Through the small server on your PC |
+| Phones join | Scan the QR code, or type the room code | Scan the QR code (same Wi-Fi) |
+| Phones alone | Open the site on a phone | Open the PC's address on a phone, with `/play` after it. One game at a time |
+| How phones connect | Directly to the screen or phone that hosts (WebRTC) where the network allows it, otherwise through a relay on your own site | Through the small server on your PC |
 | Internet needed | Yes | No |
 
 The game picks the mode by itself. If the page can reach `server.js`, it uses local mode. Otherwise it opens an online room.
@@ -50,16 +98,16 @@ No environment variables are needed. `server.js` is only for local mode, and Ver
 
 ### How a phone gets through
 
-Phones and the big screen first try to talk **directly** (WebRTC, introduced to each other by the free PeerJS service). That is the fastest, but many Wi-Fi routers keep the devices on them apart, and phone browsers have become strict about reaching other devices nearby. So if a direct link has not opened after about three seconds, the phone goes **through the website instead**: `api/relay.js` is a small WebSocket relay that runs on Vercel next to the game. It works on any network that can open the page at all: the same Wi-Fi, another Wi-Fi, mobile data, another city. A phone that needed it once goes straight there the next time, and if a direct link still turns up late it switches over by itself.
+A phone and the screen or phone that hosts first try to talk **directly** (WebRTC, introduced to each other by the free PeerJS service). That is the fastest, but many Wi-Fi routers keep the devices on them apart, and phone browsers have become strict about reaching other devices nearby. So if a direct link has not opened after about three seconds, the phone goes **through the website instead**: `api/relay.js` is a small WebSocket relay that runs on Vercel next to the game. It works on any network that can open the page at all: the same Wi-Fi, another Wi-Fi, mobile data, another city. A phone that needed it once goes straight there the next time, and if a direct link still turns up late it switches over by itself.
 
 - **Nothing to set up.** `vercel.json` already switches it on. It needs Fluid compute, which is the default for Vercel projects.
 - **Where it runs.** `"regions"` in `vercel.json` says which data centre the relay is in: `bom1`, Mumbai. Everything a phone does travels there and back, so set it to [the one nearest to where you play](https://vercel.com/docs/regions). If a region is not available to your project the deployment fails and the site stays as it was; pick the next nearest.
-- **What it uses.** Vercel's free plan has a monthly allowance for functions. The screen only stays connected to the relay around the time people join and while somebody is actually playing through it, so an ordinary game night uses very little.
+- **What it uses.** Vercel's free plan has a monthly allowance for functions. The host only stays connected to the relay around the time people join and while somebody is actually playing through it. A phone playing on its own picture takes about 6 KB a second through it, a controller under half a KB. The 10 GB of traffic in the free plan come to roughly 45 hours a month of eight phones all going through the relay, and to far more with a big screen and controllers. Phones that reach the host directly cost nothing.
 - **Long games.** Vercel ends every connection after five minutes (`maxDuration`). Both ends open the next one before that, and nobody notices.
 
 Local mode always needs everyone on the same Wi-Fi, and never uses the relay.
 
-Opening the site on a phone always shows the controller (a room-code prompt), never the big-screen game. Add `?screen` to the URL to force the game view, for example on a tablet.
+Opening the site on a phone gives you the phone version (`/play`). A big screen's QR code opens the controller (`/pad`) instead, and so does **Use this phone as the controller** on the phone's start page. Add `?screen` to the URL to force the big-screen view, for example on a tablet.
 
 ## Playing far from the screen
 
@@ -72,15 +120,15 @@ Anyone can open the game on their own laptop or TV and join the same match:
 
 Guest screens get a 20 Hz stream of the match and smooth it out locally, so the game looks live rather than like a video call. They see the same arena, the same tanks, the same score and clock, and the same table at the end.
 
-**Leaving.** Close the tab and your seat is released within a couple of seconds — no ghost tanks. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. A phone that only sleeps or switches apps keeps its seat and picks the link back up when you return to it. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
+**Leaving.** Close the tab and your seat is released within a few seconds — no ghost tanks. On a phone that plays on its own picture, **Leave** in the menu frees it at once, and reloading the page gets you your own tank back. If the connection simply drops, the seat is held a little longer in case the phone is switching cell. A phone that only sleeps or switches apps keeps its seat and picks the link back up when you return to it. When the last person leaves, the session wraps up by itself and the screen returns to the lobby.
 
-**Removing somebody.** Before a session starts, the **✕** next to a name on the main screen takes that player out, whether it is a phone, a keyboard or a CPU tank. It is in the lobby's list and again in the dialog where you choose the mode. A removed phone goes back to the page where you type the room code and does not come back by itself, but the player can join again from there. A guest screen goes back to watching.
+**Removing somebody.** Before a session starts, the **✕** next to a name on the main screen, or on the phone that hosts, takes that player out, whether it is a phone, a keyboard or a CPU tank. On a big screen it is in the lobby's list and again in the dialog where you choose the mode. A removed phone goes back to the page where you type the room code and does not come back by itself, but the player can join again from there. A guest screen goes back to watching.
 
 **Everyone needs the same version of the game.** A phone or a second screen whose page was opened before the last update is not let in. It says so, and offers a button that opens the current version in a fresh page with the player's name kept. If it is the big screen that is behind, it says that instead: reload the big screen and join again.
 
 **If a phone will not connect**, tap **Connection details**, on its join screen or on the panel that comes up when it has been trying for a while. It says which way in the phone is using, what the direct link and the relay are each doing, what the last error was, and which kinds of address the phone's network gives it. A screenshot of that is usually enough to tell what is wrong.
 
-**If the big screen closes mid-game**, it says so on the way out and every phone drops straight back to the join screen rather than sitting there holding a controller for a game that is gone. Should the screen vanish without warning — a crash, a flat battery — the phones try to reconnect for 25 seconds and then give up the same way.
+**If the big screen closes mid-game**, or the phone that hosts, it says so on the way out and every phone drops straight back to the join screen rather than sitting there holding a controller for a game that is gone. Should the screen vanish without warning — a crash, a flat battery — the phones try to reconnect for 25 seconds and then give up the same way.
 
 ## Modes
 
@@ -93,7 +141,7 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 
 ### Teams, and picking your side
 
-The main screen chooses how many teams there are: **2, 3 or 4** (Crimson, Azure, Jade and Amber). There have to be at least as many tanks as teams, so add CPU tanks if you are short.
+Whoever hosts chooses how many teams there are: **2, 3 or 4** (Crimson, Azure, Jade and Amber). There have to be at least as many tanks as teams, so add CPU tanks if you are short.
 
 **Everybody picks their own side, once, before the match.** When the match is ready to go, each phone shows the sides next to the guns. You can switch until it starts, even after pressing Start. The number on each button is how many tanks that side has, and CPU tanks fill up whichever sides are short. If everybody has ended up on one side, the match waits and says so.
 
@@ -111,7 +159,7 @@ In the team modes a destroyed tank goes back in by itself after **3 seconds**, c
 
 In Last Tank Standing you are out until the next round, and can change your gun while you wait.
 
-**The mode, the number of teams, the arena and the length are chosen on the main screen only** — press **Start session** there. A phone never sets them; it picks a gun and, before a team match, a side.
+**The mode, the number of teams, the arena and the length are chosen where the game is hosted**: on the main screen, with **Start session**, or on the phone that pressed **Host a game**. Everybody else picks a gun and, before a team match, a side.
 
 ### Domination: not all points are equal
 
@@ -146,7 +194,7 @@ Nothing goes through cover: a shell stops at the first wall, rock or container i
 
 **Shooting up and down.** The sniper shoots level, until you look through its scope and tilt the barrel. The cannon and the shotgun sort it out themselves: point at an enemy standing higher or lower than you, within their reach, and the barrel lifts or dips to meet them.
 
-**The sniper's scope.** Tap **Scope**, the button beside Lock, and the phone becomes the gun's sight: the battlefield as seen down the barrel, with the shell going exactly where the crosshair is.
+**The sniper's scope, on a controller.** Tap **Scope**, the button beside Lock, and the phone becomes the gun's sight: the battlefield as seen down the barrel, with the shell going exactly where the crosshair is.
 
 - It opens zoomed right out. **Pinch** with two fingers to zoom in, up to 6×, and back out again. The closer the picture, the slower the gun turns, so it is easy to hold on somebody far away.
 - The **left stick** turns the turret and tilts the barrel, gently at first and faster the further you push. It goes 32° down and 26° up, so you can shoot off the edge of a deck at a tank right below. The tank itself stands still.
@@ -159,7 +207,7 @@ The cannon and the shotgun have weight. Each one runs **straight** for the first
 
 Because they land rather than vanish, both **blast where they hit**. A shell that falls beside a tank still hurts it: the cannon takes 13% off at 2 m from the impact and 7% at 3 m, and every shotgun pellet carries its own small blast. A near miss is not a complete miss.
 
-**Artillery is aimed by dragging a circle.** Put your thumb on the right dial and a circle appears on the ground. The way you drag is the way it goes, and how far you drag is how far away it lands, so you can slide it forward and back anywhere in range. **Letting go fires.** Slide back to the middle before letting go and nothing is fired. While the gun reloads there is no shot to place, only a thin outline that fills as the next shell comes up. With your thumb off the dial nothing is drawn at all.
+**Artillery is aimed by dragging a circle.** On a controller, put your thumb on the right dial and a circle appears on the ground. The way you drag is the way it goes, and how far you drag is how far away it lands, so you can slide it forward and back anywhere in range. **Letting go fires.** Slide back to the middle before letting go and nothing is fired. While the gun reloads there is no shot to place, only a thin outline that fills as the next shell comes up. With your thumb off the dial nothing is drawn at all.
 
 ## Aiming and shooting
 
@@ -175,7 +223,9 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 
 ## The camera
 
-One shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot. An artillery circle is always in the picture too, even when every tank is bunched somewhere else.
+**On a phone of its own** the camera rides behind your turret. When a wall or a rock gets in between, it moves in or looks over the top, so you do not lose sight of your tank.
+
+**On a big screen** one shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot. An artillery circle is always in the picture too, even when every tank is bunched somewhere else.
 
 ## Walls, ramps and bridges
 
@@ -207,7 +257,7 @@ The free-for-all arenas are lopsided on purpose, with spawns in opposite pairs. 
 
 ## Power-ups
 
-**One button on the controller: Repair.** It fills over time, lights up and buzzes when it is ready, and gives you +50% health. Keyboard players press Q (or `/`).
+**One button for everybody: Repair.** It fills over time, lights up and buzzes when it is ready, and gives you +50% health. Keyboard players press Q (or `/`).
 
 Everything else **falls out of the sky**. Nobody picks a loadout; you choose a gun and then grab whatever the next crate turns out to be.
 
@@ -219,11 +269,11 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 | **Air Strike** | purple | Yours to keep until you use it. **Call** turns your phone into a live map: mark a spot, press **Drop** |
 | **Speed Boost** | lime | Twice as fast for 5 seconds |
 
-The phone shows what you are holding next to the Repair button. CPU tanks go for crates too, and more eagerly when they are hurt.
+A controller shows what you are holding next to the Repair button, and a phone of its own above the health bar. CPU tanks go for crates too, and more eagerly when they are hurt.
 
 ### The air strike
 
-You hold on to it and play on as normal, gun and all. When you want it, press **Call**, the button under Repair. The aim side of your controller turns into a **live map** of the arena with every enemy on it, moving as they move. The drive stick stays where it was, so you do not have to stop.
+You hold on to it and play on as normal, gun and all. When you want it, press **Call**, the button under Repair. On a controller the aim side turns into a **live map** of the arena with every enemy on it, moving as they move. The drive stick stays where it was, so you do not have to stop.
 
 Tap or drag to put the mark down, then press **Drop**. **Back** closes the map and keeps the strike for later.
 
@@ -241,7 +291,9 @@ That is for the two shells together, half of it each. A shield stops the first o
 
 ## Controls
 
-**Phone**
+**A phone of its own:** see [Two thumbs](#two-thumbs).
+
+**A phone as the controller**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
 - **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, and hold it out there to keep firing. With artillery, drag to place the circle and let go to fire.
 - **Start:** before every round, along with your choice of gun. A team game asks once, before the match, along with your side.
@@ -250,7 +302,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 - **Repair:** the self-heal, when it has filled up.
 - **Call:** under Repair. Lights up while you are holding an air strike, and opens its map.
 - **Lock:** assist lock on and off. Not shown for artillery.
-- Nothing else: the session's mode, number of teams, arena and length belong to the main screen.
+- Nothing else: the session's mode, number of teams, arena and length are chosen where the game is hosted.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
 **Keyboard** (testing, or extra players on the screen)
@@ -272,6 +324,14 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 |---|---|
 | `public/index.html` | Page shell and styles for the big screen (host and guest screens) |
 | `public/pad.html` | The phone controller, standalone |
+| `public/play.html`, `public/play.css` | The phone version: its page and its looks |
+| `public/js/play.js` | The phone version's frame loop, and hosting and joining on a phone |
+| `public/js/play-cam.js` | The camera behind the tank, the sky and the shade |
+| `public/js/play-touch.js` | The two thumbs: driving, looking, Fire, the artillery's circle and the scope |
+| `public/js/play-hud.js` | The sight, names, hits, score and health on the phone |
+| `public/js/play-map.js` | The small map and the air strike map |
+| `public/js/play-own.js` | Moves a guest's own tank at once, and squares it with the host's word afterwards |
+| `public/js/play-ui.js` | The phone version's pages: start, lobby, set-up, guns, results |
 | `public/js/core.js` | Constants shared by screen and phone: guns, modes, teams, power-ups |
 | `public/js/world.js` | Renderer, lights, camera, the height field and map building blocks |
 | `public/js/maps.js` | The seven arenas, their terrain and their objectives |
@@ -281,19 +341,22 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/airstrike.js` | The air strike: calling it in, jets, shells and impacts |
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
-| `public/js/ui.js` | HUD, lobby, setup dialog and results |
+| `public/js/step.js` | One step of the match, the same on a big screen and on a phone that hosts |
+| `public/js/plan.js` | An arena drawn as a map, for every page that shows one |
+| `public/js/ui.js` | The big screen's HUD, lobby, setup dialog and results |
 | `public/js/link.js` | Joining: the direct link, the relay, and choosing between them |
-| `public/js/net.js` | Hosting: rooms, phones, guest screens, state sync |
-| `public/js/view.js` | The guest-screen side: joining, streaming, interpolation |
-| `public/js/scope.js` | The picture inside the sniper's scope, drawn on the phone from the same stream |
-| `public/js/pad-scope.js` | The scope's controls on the phone |
-| `public/js/pad-map.js` | The air strike map on the phone |
-| `public/js/main.js` | Input, camera framing and the frame loop |
-| `public/vendor/` | Three.js r128, qrcode-generator and PeerJS 1.5.4, stored locally |
+| `public/js/net.js` | Hosting, on a screen or a phone: rooms, players, state sync |
+| `public/js/view.js` | The guest side, on a screen or a phone: joining, streaming, interpolation |
+| `public/js/scope.js` | The picture inside the controller's scope, drawn there from the same stream |
+| `public/js/pad-scope.js` | The scope's controls on the controller |
+| `public/js/pad-map.js` | The air strike map on the controller |
+| `public/js/main.js` | The big screen's input, camera framing and frame loop |
+| `public/img/` | Pictures of the arenas for the phone's set-up page, and the app icon |
+| `public/vendor/` | Three.js r128, qrcode-generator, PeerJS 1.5.4 and the Saira Condensed font, stored locally |
 | `server.js` | Local mode only: static server and relay (Node built-ins only) |
 | `api/relay.js` | The relay on the website, a Vercel Function |
 | `lib/relay.js` | The relay itself, used by both of those |
-| `vercel.json` | Serves `public/` with clean URLs (`/pad`), and where and for how long the relay runs |
+| `vercel.json` | Serves `public/` with clean URLs (`/play`, `/pad`), and where and for how long the relay runs |
 
 Everything is plain `<script>` tags in load order. There is no bundler and nothing to install.
 
@@ -303,4 +366,5 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, its spawn points, and `zones` for the team modes: a set of bases and capture points for each number of teams. The same lists drive the meshes and the driving rules, so what you see is what stops you.
 - **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
+- On the phone version, how far behind the tank the camera sits is in `Cam` in `public/js/play-cam.js`, and how much the turret turns for every bit you drag is at the top of `public/js/play-touch.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

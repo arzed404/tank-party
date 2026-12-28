@@ -92,6 +92,9 @@ const Look = (() => {
     renderer.render(scene, camera);
     for (const o of moving) o.visible = true;
   }
+  // A phone may throw a page's graphics away while it is in the background. The rest
+  // comes back by itself; the shadows have to be cast again.
+  canvas.addEventListener('webglcontextrestored', () => { baked = null; });
 
   // How high whatever stands outside the arena reaches, over every metre of
   // ground: the camera may back out over it, but not into it.

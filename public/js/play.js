@@ -40,7 +40,11 @@ const Play = (() => {
     View.enter(code);
   }
   // Out of it, by starting this page over: nothing left behind, and everybody told.
+  // The new page may take a moment to arrive, so this one stops and is covered up.
+  let leaving = false;
   function quit() {
+    if (leaving) return;
+    leaving = true; document.body.classList.add('leaving');
     keep.set('tp_host', null); keep.set('tp_in', null);
     if (Room.as === 'guest') View.hangUp(); else if (Room.as === 'host') announceEnd();
     Room.as = '';
@@ -50,7 +54,7 @@ const Play = (() => {
   function again() { location.replace(`${location.pathname}?room=${Room.code}&fresh=${Date.now()}`); }
   const address = q => { try { history.replaceState(null, '', location.pathname + (/[?&]here\b/.test(location.search) ? q + (q ? '&' : '?') + 'here' : q)); } catch (e) {} };
   addEventListener('pagehide', () => { if (Room.as === 'guest') View.leave(); });
-  addEventListener('pageshow', e => { if (e.persisted && Room.as) location.reload(); });
+  addEventListener('pageshow', e => { if (e.persisted && (Room.as || leaving)) location.reload(); });
 
   // The arena that has been picked is the one behind the lobby, and the one to try out.
   function preview(key) {
@@ -80,13 +84,18 @@ const Play = (() => {
   // A phone lets a page make a sound once it has been touched, and forgets that easily.
   for (const type of ['pointerup', 'click']) addEventListener(type, () => { if (Room.as) initAudio(); });
 
+  // A canvas that has changed size is an empty one until something is drawn on it, so
+  // whichever frame that happens in has to draw.
+  let wiped = false;
+  addEventListener('resize', () => { wiped = true; });
+
   // As sharp as it can go without falling behind. Too slow for a while, and the
   // picture gets coarser; if that turns out not to help, it was not the pixels and
   // it goes back. It is let up again carefully, and no further than where it held.
   const Fine = (() => {
     const most = Math.min(devicePixelRatio || 1, 2), least = Math.min(most, 0.9), SLOW = 21.5;
     let now = most, roof = most, slow = 0, n = 0, sum = 0, calm = 0, hold = 2.5, tried = null;
-    const set = v => { now = clamp(v, least, most); renderer.setPixelRatio(now); resize(); hold = 0.6; };
+    const set = v => { now = clamp(v, least, most); renderer.setPixelRatio(now); resize(); wiped = true; hold = 0.6; };
     function judge(avg) {
       if (tried) {
         const { from, was } = tried; tried = null;
@@ -116,11 +125,13 @@ const Play = (() => {
 
   // ---------------- The frame loop ----------------
   let last = performance.now(), bornWas = -1, drawn = null, gaze = 0;
-  const dress = p => { if (p !== mine()) return; updateAimGuide(p, true); if (!p.charging) p.guide.count = 0; };
+  // Our own aim, and the line of a CPU sniper that is taking aim at somebody.
+  const dress = p => { const me = p === mine(); if (me || p.laser || p.beam.visible) updateAimGuide(p, me || p.laser); if (!me || !p.charging) p.guide.count = 0; };
   function frame(now) {
+    if (leaving) return;
     requestAnimationFrame(frame);
     const ms = now - last;
-    if (ms < 9.5) return;                       // a 120 Hz screen: every other one is plenty, and half the battery
+    if (ms < 9.5 && !wiped) return;             // a 120 Hz screen: every other one is plenty, and half the battery
     last = now;
     const dt = Math.min(0.05, ms / 1000);
     if (drawn !== MAP) { drawn = MAP; Fine.settle(2); }
@@ -129,8 +140,9 @@ const Play = (() => {
     if (Room.as === 'guest') {
       View.apply(dt);
       const p = mine();
-      if (p) { Own.step(p, dt); dress(p); }
-      updateStrikes(dt);
+      if (p) Own.step(p, dt);
+      for (const q of players) dress(q);
+      updateStrikes(dt); updateHoles(dt);
     } else stepMatch(dt, now, dress);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
@@ -146,8 +158,9 @@ const Play = (() => {
     Hud.update(dt, quiet && UI.now() !== 'out' ? null : eye.p || me, eye.yaw == null ? Cam.pose().yaw : eye.yaw);
     Thumbs.paint(dt); Plan.tick();
     if (Room.as === 'host') sendMatch(dt);
-    if (!Plan.isOpen() || (skip = !skip)) renderer.render(scene, camera);
     Fine.tick(ms, dt);
+    if (wiped || !Plan.isOpen() || (skip = !skip)) renderer.render(scene, camera);
+    wiped = false;
   }
   let skip = false;                             // under the strike map there is next to nothing to see
 
