@@ -47,8 +47,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-wheel" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zM12 14.7V21M9.5 11 3.6 9.2M14.5 11l5.9-1.8"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1.8 20.5 5v6.4c0 5.2-3.5 9-8.5 10.9-5-1.9-8.5-5.7-8.5-10.9V5z"/></symbol>
-  <symbol id="i-triple" viewBox="0 0 24 24"><path d="M12 2c1.5 1.3 2.3 3 2.3 5v10H9.7V7c0-2 .8-3.7 2.3-5zM5 6.5c1.3 1.1 2 2.6 2 4.3V19H3v-8.2c0-1.7.7-3.2 2-4.3zM19 6.5c1.3 1.1 2 2.6 2 4.3V19h-4v-8.2c0-1.7.7-3.2 2-4.3zM9.7 18.5h4.6V21H9.7z"/></symbol>
-  <symbol id="i-big" viewBox="0 0 24 24"><path d="M12 1.5c3 2.3 4.6 5.3 4.6 9v5.2H7.4v-5.2c0-3.7 1.6-6.7 4.6-9zM7.4 17.2h9.2v2H7.4zM6 20.7h12v2H6z"/></symbol>
+  <symbol id="i-hole" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M11 12a1.5 1.5 0 0 1 3 0 3 3 0 0 1-6 0 4.5 4.5 0 0 1 9 0 6 6 0 0 1-12 0 7.8 7.8 0 0 1 15.6 0"/></symbol>
   <symbol id="i-speed" viewBox="0 0 24 24"><path d="M14.5 1.5 4.5 13.7h6L8.8 22.5 19.5 9.6h-6.4z"/></symbol>
   <symbol id="i-kill" viewBox="0 0 24 24"><path d="M12 2c-5.3 0-9 3.6-9 8.4 0 3 1.5 5.4 3.8 6.7V20a1.5 1.5 0 0 0 1.5 1.5h7.4a1.5 1.5 0 0 0 1.5-1.5v-2.9c2.3-1.3 3.8-3.7 3.8-6.7C21 5.6 17.3 2 12 2zM8.3 9.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm7.4 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM12 13.9l1.3 2.7h-2.6z"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 8.7h4.2L13 4v16l-5.8-4.7H3z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.3 8.8a4.5 4.5 0 0 1 0 6.4M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
@@ -78,6 +77,7 @@
   <div id="vital"><div id="chips"></div><div class="hp"><i></i><b></b></div><span id="hpNum"></span></div>
 </div>
 <div id="banner" hidden><b id="bannerT"></b><span id="bannerS"></span></div>
+<div id="raid" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1.6 21h20.8L12 2z"/><path class="cut" d="M12 9v6M12 17.4v.6"/></svg><p><b></b><span></span></p></div>
 
 <!-- ============ Down the sniper's scope ============ -->
 <div id="glass" hidden>
@@ -202,6 +202,7 @@
 <script src="js/maps.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
+<script src="js/blackhole.js"></script>
 <script src="js/tanks.js"></script>
 <script src="js/airstrike.js"></script>
 <script src="js/ai.js"></script>

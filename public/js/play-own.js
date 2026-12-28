@@ -92,16 +92,17 @@ const Own = (() => {
   const flying = [];
   transientClears.push(() => { for (const s of flying) scene.remove(s.mesh); flying.length = 0; });
   function shoot(p, w) {
-    const hit = predictShot(p), path = Float32Array.from(guidePts), big = p.next === 'big' ? 1.8 : 1, late = lag();
+    const hit = predictShot(p), path = Float32Array.from(guidePts), kind = p.next, late = lag();
     const add = (off, tilt, speed) => {
-      const mesh = new THREE.Mesh(shellGeo, shellMat); mesh.scale.setScalar(w.shellR * big); mesh.visible = false; scene.add(mesh);
-      flying.push({ mesh, path, off, tilt, x: p.x, z: p.z, t: 0, last: Math.max(0.03, hit.t) * speed + late, trail: 0, w });
+      const mesh = new THREE.Mesh(shellGeo, shellMat); dressShell(mesh, shellSize(w, kind), kind); mesh.visible = false; scene.add(mesh);
+      flying.push({ mesh, path, off, tilt, x: p.x, z: p.z, t: 0, last: Math.max(0.03, hit.t) * speed + late, trail: 0, w, kind });
     };
-    for (let i = 0; i < w.pellets; i++) w.pellets > 1 ? add((i / (w.pellets - 1) - 0.5) * 2 * w.spread + rand(-0.02, 0.02), rand(-0.035, 0.035), rand(0.95, 1.08)) : add(0, 0, 1);
-    if (p.next === 'triple') { add(-0.18, 0, 1); add(0.18, 0, 1); }
+    const n = kind ? 1 : w.pellets;                         // a special shell is a single one, from a shotgun too
+    for (let i = 0; i < n; i++) n > 1 ? add((i / (n - 1) - 0.5) * 2 * w.spread + rand(-0.02, 0.02), rand(-0.035, 0.035), rand(0.95, 1.08)) : add(0, 0, 1);
+    if (kind) sfxSpecial(kind);
     p.next = null;
     const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
-    muzzleFx(p.x + fx * CFG.muzzleFwd, p.y + CFG.muzzleY, p.z + fz * CFG.muzzleFwd, fx, fz, w.key, w.pellets);
+    muzzleFx(p.x + fx * CFG.muzzleFwd, p.y + CFG.muzzleY, p.z + fz * CFG.muzzleFwd, fx, fz, w.key, n);
     recoil(g, w, fx, fz);
     shotAt = now(); loadedAt = shotAt + w.reload; p.cool = w.reload; p.charge = 0;
   }
@@ -115,7 +116,7 @@ const Own = (() => {
       const y = lerp(s.path[a + 1], s.path[b + 1], u) + s.tilt * Math.hypot(dx, dz);
       s.mesh.visible = true; s.mesh.position.set(s.x + dx * c + dz * v, y, s.z + dz * c - dx * v);
       s.trail -= dt;
-      if (s.trail <= 0) { s.trail = s.w.trail; const q = s.mesh.position; emit(q.x, q.y, q.z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: q.y - 0.5 }); }
+      if (s.trail <= 0) { s.trail = s.w.trail; const q = s.mesh.position; shellTrail(q.x, q.y, q.z, s.kind); }
     }
   }
   // The same shot, as the game tells everybody: we have had it already.

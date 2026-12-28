@@ -1,9 +1,10 @@
 'use strict';
 // Arenas. Each one has its own lie of the land and its own things standing on
 // it. `land` lays out raised decks, the ramps up to them, water, ravines and
-// bridges; `build` furnishes it. `spawns` come in opposite pairs, so two tanks
-// always start facing each other across the map. `zones` marks the bases,
-// capture points and flag stands the team modes need.
+// bridges; `build` furnishes it. `spawns` is where tanks stand in the lobby and
+// where the first look round starts from; in a free-for-all everybody is dropped
+// somewhere new each round. `zones` marks the bases, capture points and flag
+// stands the team modes need.
 
 // ---------------- Land ----------------
 const land = {
@@ -17,17 +18,24 @@ const land = {
   island: (x0, z0, x1, z1) => terrain.islands.push(rect(x0, z0, x1, z1)),
   bridge: (x0, z0, x1, z1, axis, look) => terrain.bridges.push(rect(x0, z0, x1, z1, { h: 0, axis, look })),
 };
-// Where the sides of a team game live on a map: a base for each, facing the
-// middle with its flag in front of it, and the points to fight over. `order`
-// ranks the points from easy to hard for each side, for layouts where a point
-// lies halfway between two bases; without it the nearest is the easy one.
-function sidesAt(at, points, order) {
-  const bases = at.map(([x, z]) => ({ x, z, a: Math.atan2(-x, -z) }));
-  return { bases, points, order, flags: bases.map(({ x, z, a }) => ({ x: x + Math.sin(a) * 2, z: z + Math.cos(a) * 2 })) };
+// Where the sides of a team game live on a map. `at` gives each its base and the
+// way it faces from there: [x, z, towards x, towards z]. `posts` are the other
+// places its tanks come back to, `flags` where its flag stands - a drive from
+// the base, somewhere that has to be got into - and `points` what there is to
+// fight over. `order` ranks the points from easy to hard for each side; without
+// it the nearest is the easy one.
+function sidesAt({ at, posts, flags, points, order }) {
+  const bases = at.map(([x, z, tx = 0, tz = 0], i) => ({ x, z, a: Math.atan2(tx - x, tz - z), posts: (posts && posts[i]) || [] }));
+  return { bases, points, order, flags: flags.map(([x, z]) => ({ x, z })) };
 }
-// Team maps give both sides the same ground: called once with -1 and once with 1.
-const both = fn => { fn(-1); fn(1); };
-const flipped = (s, pieces) => (s < 0 ? pieces : pieces.slice().reverse());
+// Team maps give the sides ground that is worth the same: called once with 1 and
+// once with -1. An arena that is the same turned half round puts the sign on both
+// x and z, one that is the same in a mirror only on x.
+const both = fn => { fn(1); fn(-1); };
+const flipped = (s, pieces) => (s > 0 ? pieces : pieces.slice().reverse());
+// The four walls of a ruin, and the way a ramp climbs, turned half round.
+const turnWalls = (s, w) => (s > 0 ? w : { n: w.s && w.s.slice().reverse(), s: w.n && w.n.slice().reverse(), w: w.e && w.e.slice().reverse(), e: w.w && w.w.slice().reverse() });
+const turnRise = (s, rise) => (s > 0 ? rise : (rise[0] === '+' ? '-' : '+') + rise[1]);
 
 // ---------------- Furniture ----------------
 // A box standing on whatever is under it. Scenery until `solid` backs it.
@@ -198,6 +206,40 @@ function lamp(x, z) {
   addMesh(new THREE.SphereGeometry(0.32, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffdf8a }), x, base + 4.35, z, false);
   addCircle(x, z, 0.25, base + 4, [], base - 0.5);
 }
+// A round tower with a broken crown.
+function tower(x, z, r, h, stone, cap) {
+  const base = groundHeight(x, z);
+  cyl(x, base + h / 2, z, r * 0.86, r, h, stone, 8);
+  cyl(x, base + h + 0.14, z, r * 1.08, r * 1.08, 0.28, cap, 8);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + 0.4;
+    addMesh(new THREE.BoxGeometry(r * 0.5, 0.5, r * 0.36), stone, x + Math.sin(a) * r * 0.82, base + h + 0.5, z + Math.cos(a) * r * 0.82).rotation.y = a;
+  }
+  addCircle(x, z, r, base + h, [], base - 0.5);
+}
+// A square one under a pointed roof: a belfry, a mill, a lock keeper's house.
+function steeple(x, z, w, h, stone, roof, rot = 0) {
+  const base = groundHeight(x, z);
+  addMesh(new THREE.BoxGeometry(w, h, w), stone, x, base + h / 2, z).rotation.y = rot;
+  addMesh(new THREE.BoxGeometry(w + 0.3, 0.24, w + 0.3), roof, x, base + h, z).rotation.y = rot;
+  addMesh(new THREE.ConeGeometry(w * 0.8, w * 0.95, 4), roof, x, base + h + w * 0.55, z).rotation.y = rot + Math.PI / 4;
+  addBox(x, z, w / 2, w / 2, base + h, [], rot, base - 0.5);
+}
+// The sails of a windmill, on the side of it that `rot` faces.
+function sails(x, z, y, reach, rot, wood, cloth) {
+  const hub = new THREE.Matrix4().makeRotationY(rot).setPosition(x, y, z), m = new THREE.Matrix4();
+  const put = (w, h, d, dx, dy, dz, a, mat) => {
+    const g = new THREE.BoxGeometry(w, h, d); g.translate(dx, dy, dz);
+    g.applyMatrix4(m.makeRotationZ(a)); g.applyMatrix4(hub); addMesh(g, mat, 0, 0, 0);
+  };
+  put(0.5, 0.5, 0.7, 0, 0, -0.2, 0, wood);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + 0.42;
+    put(0.16, reach, 0.14, 0, reach / 2, 0.1, a, wood);
+    put(0.95, reach * 0.74, 0.06, 0.5, reach * 0.6, 0.1, a, cloth);
+    for (let k = 0; k < 4; k++) put(1, 0.08, 0.1, 0.5, reach * (0.26 + k * 0.23), 0.13, a, wood);
+  }
+}
 // A mine derrick over a timber footing.
 function rig(x, z) {
   const base = groundHeight(x, z), steel = std(0x8a5a32);
@@ -210,6 +252,20 @@ function rig(x, z) {
   block(x, z, 1.1, 0.5, 1.1, steel, 0, 6.6);
   const wheel = addMesh(new THREE.TorusGeometry(0.7, 0.1, 6, 16), std(0x2b2f33), x, base + 7.5, z);
   wheel.rotation.y = 0.5;
+}
+// A gantry crane straddling a pier from x0 to x1: four legs to drive between.
+function gantry(x0, x1, z, paint, steel) {
+  const y = 9, mid = (x0 + x1) / 2, span = Math.abs(x1 - x0);
+  for (const x of [x0, x1]) {
+    for (const dz of [-2.4, 2.4]) {
+      addMesh(new THREE.BoxGeometry(0.7, y, 0.7), paint, x, y / 2, z + dz);
+      addCircle(x, z + dz, 0.55, y, [], -0.5);
+    }
+    addMesh(new THREE.BoxGeometry(0.6, 0.5, 5.6), steel, x, 0.45, z, false);
+    addMesh(new THREE.BoxGeometry(0.5, 0.5, 4.6), paint, x, y * 0.62, z);
+  }
+  for (const dz of [-1.3, 1.3]) addMesh(new THREE.BoxGeometry(span + 5, 0.7, 0.5), paint, mid, y + 0.3, z + dz);
+  addMesh(new THREE.BoxGeometry(2, 0.9, 3.4), steel, mid + span * 0.18, y + 1, z);
 }
 // A dockside crane: scenery, tall enough to give the harbour its scale.
 function crane(x, z) {
@@ -488,269 +544,313 @@ const MAPS = [
   },
 
   // ---------------- Big arenas: built for the team modes ----------------
-  // East and west (or north and south) get the same ground and the same cover,
-  // dressed differently, so neither side starts with the easier half.
+  // Nobody starts looking down a gun barrel here. Each has its own shape and its
+  // own ways through, the flags stand somewhere that has to be got into, and the
+  // points lie far apart, on ground that is worth having for different reasons.
   {
-    key: 'highland', name: 'Highland Pass', blurb: 'A ruined keep, a chapel across the stream (two bridges) and a village each side',
-    card: ['#8fa88c', '#5f7a55', '#928e82'], shape: 'square', arena: 48, big: true,
+    // The same ground turned half round, dressed differently: what one side has in
+    // the south-west, the other has in the north-east. The stream comes in from the
+    // north, crosses the middle and leaves to the south.
+    key: 'highland', name: 'Highland Pass', blurb: 'A winding stream with three ways over it: the toll bridge, the gatehouse and the mill bridge',
+    card: ['#8fa88c', '#5f7a55', '#928e82'], shape: 'square', arena: 64, deep: 46, big: true,
     sky: 0xb9c9cf, hemi: [0xe6f1f4, 0x44513f, 0.62], sun: [0xfff2dd, 0.8],
     look: { top: 0x928e82, side: 0x55534c, trim: 0xd6bd7e, ramp: 0x8a7a58, chevron: 0x463924, band: 0x69665d, deck: 0x8a6a45, rail: 0x45331f },
     water: [-0.4, 0x35728c], bank: 0x4f5a45, line: [0xffe9a8, 0.6],
-    spawns: [[-40, 0], [40, 0], [-38, -36], [38, 36], [38, -36], [-38, 36], [0, -45], [0, 40]],
+    spawns: [[-54, 29], [54, -29], [-32, 38], [32, -38], [-50, -32], [50, 32], [-9, 16], [9, -16]],
     land() {
       terrain.rim = (x, z, d) => smooth(c01(d / 6)) * 6 + smooth(c01((d - 4) / 14)) * (noise2(x, z) * 3 + 2.5);
-      land.pit(-100, -27, 100, -20, 2.2);
-      both(s => land.bridge(s * 16, -27.6, s * 22, -19.4, 'z'));
-      land.deck(-8, -6, 8, 6, 3.2);
-      land.ramp(-4, -14, 4, -6, '+z', 3.2);
-      land.ramp(-4, 6, 4, 14, '-z', 3.2);
+      both(s => land.pit(s * -21.5, s * -100, s * -14.5, s * 3.5, 2.2));
+      land.pit(-21.5, -3.5, 21.5, 3.5, 2.2);
+      land.bridge(-5, -4.2, 5, 4.2, 'z', { deck: 0x807c72, seam: 0x5b584f, rail: 0x9a9588 });
+      const crag = { top: 0x7d8272, side: 0x4a4e43, band: 0x60645a };
       both(s => {
-        land.deck(s * 24, -15, s * 31, -8, 2.2, { top: 0x7d8272, side: 0x4a4e43, band: 0x60645a });
-        land.ramp(s * 25, -8, s * 30, -2, '-z', 2.2);
+        land.bridge(s * -22.2, s * -36, s * -13.8, s * -30, 'x');
+        // A crag to look over the water from, with one way up and any way down.
+        land.deck(s * -37, s * -18, s * -27, s * -8, 2.8, crag);
+        land.ramp(s * -35, s * -8, s * -29, s * 1.5, turnRise(s, '-z'), 2.8);
+        // The knoll the chapel stands on, and the mill across the water.
+        land.deck(s * -7, s * -37, s * 9, s * -25, 1.8);
+        land.ramp(s * -13.2, s * -36, s * -7, s * -30, turnRise(s, '+x'), 1.8);
+        land.ramp(s * 9, s * -34, s * 16, s * -28, turnRise(s, '-x'), 1.8);
+        land.ramp(s * 2, s * -25, s * 8, s * -18, turnRise(s, '-z'), 1.8);
       });
     },
     paint(c, x, z, y, d, n) {
       if (y < -0.1) return paintCol(c, 0x34443a, n);
       if (d > 0.3) { paintCol(c, 0x66755a, n, 0.22); if (y > 2) c.lerp(_crag, c01((y - 2) / 4)); return c; }
       paintCol(c, 0x5f7a55, n, 0.2);
-      const road = near(Math.abs(x), z, [[40, 0], [22, 2], [19, -20]], 1.9) || near(Math.abs(x), z, [[40, 1], [24, 15]], 1.9) || near(Math.abs(x), z, [[20, 2], [4, 15]], 1.8);
-      if (road) paintCol(c, 0x8b7a58, n, 0.14);
-      if (z > -28.4 && z < -18.6) c.multiplyScalar(0.8);                              // the stream bank
+      const road = (a, b) => near(a, b, [[-54, 29], [-49, 12], [-52, -1]], 1.8) || near(a, b, [[-45, -8], [-40, -26], [-22, -33]], 1.8)
+        || near(a, b, [[-54, 29], [-34, 26], [-16, 31]], 1.8) || near(a, b, [[-34, 26], [-12, 12], [0, 5]], 1.8);
+      if (road(x, z) || road(-x, -z)) paintCol(c, 0x8b7a58, n, 0.14);
+      if (wet(x, z, 1.3)) c.multiplyScalar(0.8);                                      // the banks
     },
     build() {
-      const stone = std(0x86837a), mossy = std(0x6c7462), cap = std(0xb9b4a4), wood = std(0x7a5a3a);
-      // The keep.
+      const stone = std(0x86837a), mossy = std(0x6c7462), cap = std(0xb9b4a4), wood = std(0x7a5a3a), slate = std(0x46505a), thatch = std(0xa88d52), cloth = std(0xe3dcc6);
+      // The gatehouse: the short way over, between four towers, with the stump of a
+      // statue in the middle that nobody can shoot past.
+      column(0, 0, 2.4, stone, cap);
       both(s => {
-        wall(s * 7.4, 0, [[2.4, 2.2], [2.2, 0.95], [1.6, 0], [2.2, 0.95], [2.4, 2.4]], -Math.PI / 2, stone, cap);
-        for (const z of [-5.4, 5.4]) {
-          const base = groundHeight(s * 7.2, z);
-          cyl(s * 7.2, base + 2, z, 0.9, 1.05, 4, mossy, 8);
-          cyl(s * 7.2, base + 4.15, z, 1.1, 1.1, 0.3, cap, 8);
-          addCircle(s * 7.2, z, 1, base + 4.2, [], base - 0.5);
-        }
+        for (const x of [-6.6, 6.6]) tower(x, s * -5.7, 1.1, 4.4, mossy, cap);
+        wall(s * -11, s * -5.5, flipped(s, [[2, 2.3], [2, 0.95], [2.6, 2]]), 0, stone, cap);
+        wall(s * 11, s * -5.5, flipped(s, [[2.6, 2], [2, 0.95], [2, 2.3]]), 0, stone, cap);
+        const west = s > 0;                      // a farm and a chapel, a forge and a mill: the same walls, different lives
+        ruin(s * 1, s * -31, 14, 10, turnWalls(s, {
+          n: [[2.6, 3.2], [1.7, 0.95], [2.2, 3.4], [1, 0.95], [2.2, 3.4], [1.7, 0.95], [2.6, 3.2]],
+          s: [[1.6, 2.6], [1.8, 0.95], [5.4, 2.6], [4.4, 0], [0.8, 2.6]],
+          w: [[0.8, 2.6], [4.4, 0], [4.8, 2.6]],
+          e: [[2.8, 2.6], [4.4, 0], [2.8, 2.4]],
+        }), west ? stone : wood, west ? 0x7a776c : 0x7a5f3c, cap);
+        steeple(s * 7.2, s * -35.2, 2.6, west ? 7.4 : 6.2, stone, west ? slate : thatch);
+        if (!west) sails(s * 7.2, s * -35.2 - 1.6, groundHeight(s * 7.2, s * -35.2) + 5.6, 4.6, Math.PI, wood, cloth);
+        ruin(s * -52, s * -8, 14, 12, turnWalls(s, {
+          n: [[4.6, 2.6], [4.4, 0], [5, 2.2]],
+          s: [[5, 2.4], [4.4, 0], [4.6, 2.6]],
+          w: [[5, 2.6], [2, 0.95], [5, 2.6]],
+          e: [[3.8, 2.6], [4.4, 0], [3.8, 2.4]],
+        }), west ? wood : stone, west ? 0x7a5f3c : 0x5f5c55, cap);
+        if (!west) { cyl(57.4, 3.4, 12.4, 0.7, 1, 6.8, std(0x5d4a40), 8); addCircle(57.4, 12.4, 1, 6.8, [], -0.5); }      // the forge chimney
+        // What you start behind, and what there is to hide behind on the way.
+        wall(s * -43.5, s * 29.5, flipped(s, [[3, 2.4], [2, 0.95], [4.4, 0], [3.4, 2.2]]), -Math.PI / 2, west ? wood : stone, cap);
+        wall(s * -27.6, s * -13, flipped(s, [[2.6, 1], [2.6, 0], [2.6, 1]]), -Math.PI / 2, mossy, cap);
+        wall(s * -12, s * 13.5, flipped(s, [[2.6, 1], [2.6, 0], [2.6, 2.2]]), 0, mossy, cap);
+        wall(s * -26, s * 21, flipped(s, [[2.6, 2.2], [2, 0.95], [2.4, 2.4]]), -Math.PI / 2, stone, cap);
+        wall(s * -33, s * -29, flipped(s, [[2.4, 2.2], [2, 0.95], [2, 1.8]]), -Math.PI / 2, stone, cap);
+        for (const [x, z, r, h] of [[-39, 5, 2.4, 2.6], [-24, 6, 1.7, 1.7], [-60, 14, 2, 2.2], [-41, -39, 2.2, 2.3], [-19, 41, 2, 2.2], [-3, 12.5, 1.7, 1.8], [10, 20, 1.8, 1.8], [-46, 40, 1.8, 1.9], [-60, -24, 1.9, 2.1], [6, 42.5, 1.5, 1.5]])
+          makeRock(s * x, s * z, r, h, west ? mossy : stone);
+        for (const [x, z] of [[-39, 14], [-42, 17], [-38, 19], [-61, 40], [-58, 43], [-60, -40], [-56, -43], [-47, -42], [-61, 3], [-27, 43], [-12, 43], [-28, 32], [11, 39], [-44, -24], [-24, -42]]) pine(s * x, s * z);
+        if (west) { cart(-47, 5, 0.7); barrels(-57.5, -15.5, [[0, 0], [1, 0.2]]); }
+        else { barrels(47, -5, [[0, 0], [1, 0.3], [0.4, 1]]); crate(57, 16, 1.3, 1, 0.3); }
       });
-      column(0, 0, 2, stone, cap);
-      // The chapel over the stream - the point is inside it.
-      ruin(0, -36.5, 14, 11, {
-        n: [[2.4, 3.4], [1.6, 0.95], [2.4, 3.6], [1.2, 0.95], [2.4, 3.6], [1.6, 0.95], [2.4, 3.4]],
-        s: [[2.6, 2.6], [1.6, 0.95], [0.6, 2.8], [4.4, 0], [0.6, 2.8], [1.6, 0.95], [2.6, 2.6]],
-        w: [[3.3, 2.6], [4.4, 0], [3.3, 2.6]],
-        e: [[3.3, 2.6], [4.4, 0], [3.3, 2.6]],
-      }, stone, 0x7a776c, cap);
-      both(s => {
-        // A farm in the west, a smithy in the east: the same walls, different lives.
-        const dress = s < 0 ? wood : stone, floor = s < 0 ? 0x7a5f3c : 0x5f5c55;
-        ruin(s * 34, 17, 9, 12, {
-          n: [[2.4, 2.6], [4.2, 0], [2.4, 2.2]],
-          s: [[9, 2.8]],
-          w: s < 0 ? [[5, 2.6], [2, 0.95], [5, 2.6]] : [[3, 2.6], [4.4, 0], [4.6, 2.4]],
-          e: s < 0 ? [[3, 2.6], [4.4, 0], [4.6, 2.4]] : [[5, 2.6], [2, 0.95], [5, 2.6]],
-        }, dress, floor, cap);
-        ruin(s * 17, 31, 10, 8, {
-          n: flipped(s, [[2.8, 2.4], [4.4, 0], [2.8, 2.6]]),
-          s: flipped(s, [[3, 2.6], [2, 0.95], [5, 2.2]]),
-          w: [[8, 2.4]], e: [[2, 2.4], [4.2, 0], [1.8, 2]],
-        }, dress, floor, cap);
-        wall(s * 22, 9, [[2.6, 1.0], [2.4, 0], [2.6, 1.0]], 0, mossy, cap);            // the sheepfold wall
-        wall(s * 27, -33.5, flipped(s, [[2.4, 2.4], [2, 0.95], [2.4, 2.2]]), 0, stone, cap);
-        for (const [x, z, r, h] of [[13, 13, 1.8, 1.7], [13, -13, 1.7, 1.8], [37, -13, 2, 2.2], [10, 24, 1.6, 1.5], [34, -34, 2.2, 2.4], [8, -15.5, 1.3, 1.4]])
-          makeRock(s * x, z, r, h, s < 0 ? mossy : stone);
-        for (const [x, z] of [[10, 39], [13, 43], [40, -30], [43, -26], [40, 30], [44, 12], [44, -14], [30, -43], [14, -44], [30, 40], [6, 44]]) pine(s * x, z);
-        if (s < 0) { cart(-28, 27, 0.7); barrels(-29, 9.5, [[0, 0], [1, 0.2]]); }
-        else { barrels(28, 27, [[0, 0], [1, 0.3], [0.4, 1]]); crate(29, 9.5, 1.3, 1, 0.3); }
-      });
-      makeRock(0, 24, 2.4, 2.6, mossy);
       const leaves = [0x3c5e3a, 0x476b42, 0x335534].map(c => new THREE.Color(c));
-      scatter(230, 6, [
+      scatter(250, 6, [
         { geo: new THREE.CylinderGeometry(0.2, 0.28, 1, 5), mat: std(0x4a3a2e), at: s => ({ y: s * 0.7, sx: s, sy: s * 1.4, sz: s }) },
         { geo: new THREE.ConeGeometry(1, 1, 7), mat: std(0xffffff), per: 2, colors: leaves, at: (s, j) => ({ y: s * (1.8 + j * 1.1), sx: s * (1.7 - j * 0.5), sy: s * 2, sz: s * (1.7 - j * 0.5) }) },
-      ], 140);
+      ], 150);
     },
     zones: {
-      2: sidesAt([[-40, 0], [40, 0]], [
-        { name: 'Crag', x: -22, z: 17, r: 7 },          // the west village
-        { name: 'Chapel', x: 0, z: -36.5, r: 5 },       // over the stream: two bridges in
-        { name: 'Cairn', x: 22, z: 17, r: 7 },          // the east village
-      ]),
-      3: sidesAt([[-38, -36], [38, -36], [0, 37]], [
-        { name: 'Chapel', x: 0, z: -36.5, r: 5 },
-        { name: 'Toll', x: -18.5, z: -8.5, r: 5 },      // where the west bridge comes down
-        { name: 'Forge', x: 21, z: 1, r: 6 },
-      ], [[1, 0, 2], [0, 2, 1], [2, 1, 0]]),
-      4: sidesAt([[-38, -36], [38, -36], [-38, 36], [38, 36]], [
-        { name: 'Chapel', x: 0, z: -36.5, r: 5 },
-        { name: 'Toll', x: -18.5, z: -8.5, r: 5 },      // where the west bridge comes down
-        { name: 'Forge', x: 21, z: 1, r: 6 },
-        { name: 'Green', x: 0, z: 33, r: 5.5 },
-      ], [[1, 0, 2, 3], [0, 2, 3, 1], [3, 1, 0, 2], [2, 3, 1, 0]]),
+      // Two points each on your own side of the water, and two of theirs on the other.
+      2: sidesAt({
+        at: [[-54, 29, -38, 12], [54, -29, 38, -12]], posts: [[[-33, 37]], [[33, -37]]],
+        flags: [[-52, -8], [52, 8]],
+        points: [
+          { name: 'Farm', x: -52, z: -8, r: 5 },
+          { name: 'Mill', x: -1, z: 31, r: 5 },           // up on the knoll, over the gatehouse road
+          { name: 'Chapel', x: 1, z: -31, r: 5 },
+          { name: 'Forge', x: 52, z: 8, r: 5 },
+        ],
+      }),
+      3: sidesAt({
+        at: [[-52, -33, -44, -18], [54, -23, 38, -16], [2, 41, -20, 34]],
+        flags: [[-52, -8], [52, 8], [-1, 31]],
+        points: [{ name: 'Farm', x: -52, z: -8, r: 5 }, { name: 'Mill', x: -1, z: 31, r: 5 }, { name: 'Chapel', x: 1, z: -31, r: 5 }, { name: 'Forge', x: 52, z: 8, r: 5 }],
+      }),
+      4: sidesAt({
+        at: [[-35, 37, -22, 22], [35, -37, 22, -22], [-54, -35, -42, -20], [54, 35, 42, 20]],
+        flags: [[-1, 31], [1, -31], [-52, -8], [52, 8]],
+        points: [{ name: 'Farm', x: -52, z: -8, r: 5 }, { name: 'Mill', x: -1, z: 31, r: 5 }, { name: 'Chapel', x: 1, z: -31, r: 5 }, { name: 'Forge', x: 52, z: 8, r: 5 }],
+      }),
     },
   },
   {
-    key: 'dunes', name: 'Dune Fortress', blurb: 'Two brick forts, an oasis shrine on an island (two bridges) and a buried temple',
-    card: ['#d9b684', '#bd7f52', '#2f9a9a'], shape: 'square', arena: 52, big: true,
+    // The same in a mirror, east and west. Two forts look at each other across a
+    // bay with a shrine in the middle of it; the way round is over the north side,
+    // under the temple.
+    key: 'dunes', name: 'Dune Fortress', blurb: 'Two forts across a bay, a shrine on the island between them and a temple terrace over it all',
+    card: ['#d9b684', '#bd7f52', '#2f9a9a'], shape: 'square', arena: 66, deep: 44, big: true,
     sky: 0xdcbd93, hemi: [0xffeed6, 0x6b4526, 0.52], sun: [0xffe0b0, 0.78],
     look: { top: 0xbd7f52, side: 0x7a4a2c, trim: 0xf0d08a, ramp: 0xa8744a, chevron: 0x4f2f15, band: 0x8f5c37, deck: 0x8a6238, rail: 0x4a3018 },
     water: [-0.45, 0x2f9a9a], bank: 0x8a6a42, line: [0xfff4e0, 0.5],
-    spawns: [[-42, 0], [42, 0], [0, -36], [0, 44], [-30, 32], [36, -40], [30, 32], [-36, -40]],
+    spawns: [[-55, 1], [55, 1], [-20, -10], [20, -10], [-37, -38], [37, -38], [-33, 18], [33, 18]],
     land() {
       terrain.rim = (x, z, d) => smooth(c01(d / 3)) * 8 + smooth(c01((d - 3) / 14)) * (noise2(x, z) * 3 + 3);
+      land.pit(-20, 10, 20, 100, 2.4); land.pit(-25, 26, 25, 100, 2.4);                // the bay
+      land.island(-7.5, 17.5, 7.5, 33);
+      land.bridge(-2.7, 9.3, 2.7, 18.1, 'z');
+      const temple = { top: 0xb9a57e, side: 0x6e5c3c, band: 0x877252 };
+      land.deck(-11, -36, 11, -24, 2.4, temple);
+      land.ramp(-3.5, -24, 3.5, -16.4, '-z', 2.4, { ramp: 0xa9946c });
       both(s => {
-        land.deck(s * 36, -11, s * 53, 11, 3.6);
-        land.ramp(s * 27, -9, s * 36, -3, s < 0 ? '-x' : '+x', 3.6);
-        land.ramp(s * 27, 3, s * 36, 9, s < 0 ? '-x' : '+x', 3.6);
-        land.bridge(s * 4.9, -3, s * 13.6, 3, 'x');
-        land.ramp(s * 11, 29, s * 18, 36, s < 0 ? '+x' : '-x', 2.4, { ramp: 0xa9946c });
+        land.bridge(s * 7, 19.6, s * 20.7, 24.8, 'x');
+        land.ramp(s * 11, -33, s * 18, -27, s < 0 ? '+x' : '-x', 2.4, { ramp: 0xa9946c });
+        // The forts, with a ramp from the camp and one from the water's edge.
+        land.deck(s * 46, 24, s * 67, 45, 3.2);
+        land.ramp(s * 56, 14.4, s * 62, 24, '+z', 3.2);
+        land.ramp(s * 36.4, 33, s * 46, 39, s < 0 ? '-x' : '+x', 3.2);
+        // A watch post over the near point.
+        land.deck(s * 50, -45, s * 67, -34, 2.6);
+        land.ramp(s * 41, -42.5, s * 50, -36.5, s < 0 ? '-x' : '+x', 2.6);
       });
-      land.pit(-13, -11, 13, 11, 2.4); land.pit(-10, -14, 10, 14, 2.4);
-      land.island(-5.5, -5.5, 5.5, 5.5);
-      land.deck(-11, 27, 11, 38, 2.4, { top: 0xb9a57e, side: 0x6e5c3c, band: 0x877252 });
     },
     paint(c, x, z, y, d, n) {
       if (y < -0.1) return paintCol(c, 0x6f6440, n);
       if (d > 0.3) { paintCol(c, 0xc09058, n, 0.16); if (y > 2) c.lerp(_rust, c01((y - 2) / 4)); return c; }
       paintCol(c, 0xc9a168, n, 0.12);
       c.multiplyScalar(1 + Math.sin(x * 0.75 + Math.sin(z * 0.28) * 2.2) * 0.035);    // wind ripples
-      if (near(Math.abs(x), z, [[27, -6], [17, 0], [13.5, 0]], 2) || near(Math.abs(x), z, [[27, 6], [20, 32], [18, 32]], 2)) c.multiplyScalar(0.88);
+      const e = Math.abs(x);
+      if (near(e, z, [[55, 0], [48, -16], [38, -28]], 2) || near(e, z, [[55, 2], [34, 10], [21, 22]], 2) || near(e, z, [[34, -26], [18, -30]], 2) || near(e, z, [[34, 10], [14, -6], [0, -12], [0, 9]], 1.8)) c.multiplyScalar(0.88);
       if (wet(x, z, 1.8)) paintCol(c, 0x8f9a52, n);                                   // green round the water
     },
     build() {
-      const brick = std(0xb07a4a), cap = std(0xe0c08c), sand = std(0xb39c72), rock = std(0x96663c);
+      const brick = std(0xb07a4a), cap = std(0xe0c08c), sand = std(0xb39c72), rock = std(0x96663c), clay = std(0x8a5a36), canvas = [0xc8553d, 0x2f6f9f, 0xd9a03f];
       both(s => {
-        // Parapets and towers on the forts.
-        wall(s * 36.6, 0, [[1.6, 1.0], [2.2, 2.2], [1.6, 1.0]], -Math.PI / 2, brick, cap);
-        for (const z of [-10, 10]) wall(s * 36.6, z, [[2, 2.2]], -Math.PI / 2, brick, cap);
-        for (const z of [-9, 9]) {
-          const base = groundHeight(s * 48.5, z);
-          cyl(s * 48.5, base + 2.6, z, 1.5, 1.8, 5.2, std(0x8a5a36), 8);
-          cyl(s * 48.5, base + 5.4, z, 1.9, 1.9, 0.5, cap, 8);
-          addCircle(s * 48.5, z, 1.7, base + 5.2, [], base - 0.5);
-        }
-        // The market: a roofless house and a low wall on each flank.
-        const house = {
-          n: [[10, 2.6]], s: [[2.9, 2.6], [4.2, 0], [2.9, 2.0]],
-          w: [[3, 2.6], [1.8, 0.95], [4.2, 2.2]], e: [[2.2, 2.6], [4.4, 0], [2.4, 1.8]],
-        };
-        ruin(s * 26, -34, 10, 9, s < 0 ? house : { n: house.n, s: house.s.slice().reverse(), w: house.e, e: house.w }, brick, 0x9a7048, cap);
-        wall(s * 17, -21, [[2.4, 1.0], [2.6, 0], [2.4, 1.0]], -Math.PI / 2, brick, cap);
-        for (const [x, z, r, h] of [[18, 6, 2, 2.2], [21, -9, 1.8, 2], [28, 18, 2, 2.2], [34, 30, 2.2, 2.4], [41, -26, 1.9, 2.1],
-        [11, 45, 1.8, 2], [30, -46, 2, 2.2], [20, 17, 1.6, 1.8], [44, 40, 2.2, 2.6], [17, -36, 1.6, 1.7]]) makeRock(s * x, z, r, h, rock);
-        crate(s * 34, -23, 1.4, 2, 0.2); barrels(s * 19, -30, [[0, 0], [1, 0.3], [0.4, 1.1]]);
-        for (let i = 0; i < 3; i++) block(s * (33 + i * 2.4), -18, 2.2, 0.1, 1.8, std([0xc8553d, 0x2f6f9f, 0xd9a03f][i]), 0, 2.3);   // market awnings
-        for (let i = 0; i < 3; i++) for (const dz of [-0.8, 0.8]) block(s * (33 + i * 2.4), -18 + dz, 0.12, 2.3, 0.12, std(0x5a4028));
-        for (const [x, z] of [[15.5, 8.5], [15.5, -8.5], [8, 17]]) palm(s * x, z);
-        for (const [x, z] of [[31, -13], [46, 30], [16, -44], [44, -38], [38, 44], [8, -24]]) cactus(s * x, z, 1.1);
-        // The aqueduct along the north edge.
-        for (const x of [4, 12, 20]) column(s * x, -44, 5, sand, cap);
-        block(s * 8, -44, 9.4, 0.7, 1.3, sand, 0, 5.2);
-        block(s * 16, -44, 9.4, 0.7, 1.3, sand, 0, 5.2);
-        // Columns on the buried temple.
-        column(s * 8.5, 35.5, 3, sand, cap);
-        column(s * 3.6, 4.2, 2.4, sand, cap);
+        // Parapets round the forts: whoever holds the flag can also just drop off.
+        wall(s * 51, 24.6, flipped(s, [[2.2, 2.2], [2.2, 0.95], [2.6, 0], [2.4, 2.2]]), 0, brick, cap);
+        wall(s * 64.3, 24.6, [[3.4, 2.2]], 0, brick, cap);
+        wall(s * 46.6, 28.6, [[2.3, 2.2], [2, 0.95], [2.4, 0], [1.8, 2.2]], -Math.PI / 2, brick, cap);
+        wall(s * 46.6, 41.6, [[2.4, 2.2], [2.2, 0.95]], -Math.PI / 2, brick, cap);
+        tower(s * 47, 24.9, 1.5, 5.2, clay, cap);
+        tower(s * 64.4, 42.6, 1.5, 5.6, clay, cap);
+        wall(s * 57, 30.4, [[2.2, 0.95], [2.4, 2.2], [2.2, 0.95]], 0, brick, cap);          // the screen before the flag
+        wall(s * 51, 36, [[2.4, 2.2], [2, 0.95]], -Math.PI / 2, brick, cap);                 // and the one across the ramp
+        wall(s * 45.4, 6, [[2.6, 2.2], [2, 0.95], [2.8, 2.4]], -Math.PI / 2, brick, cap);     // nobody shoots into a camp from the shore
+        // The market in the west, a camp in the east.
+        const house = { n: [[3.6, 2.6], [4.4, 0], [2, 2.4]], s: [[2, 2.2], [1.8, 0.95], [6.2, 2.6]], w: [[4.6, 2.6], [4.4, 0]], e: [[2.4, 2.6], [1.8, 0.95], [4.8, 2.6]] };
+        ruin(s * 39, -7, 10, 9, s < 0 ? { n: house.n.slice().reverse(), s: house.s.slice().reverse(), w: house.e, e: house.w } : house, brick, 0x9a7048, cap);
+        // Round the near point.
+        wall(s * 27.4, -31, [[2.6, 2.2], [2.4, 0.95], [2.4, 0], [2.4, 1]], -Math.PI / 2, sand, cap);
+        wall(s * 38, -20.4, flipped(s, [[2.6, 1], [2.6, 0], [2.2, 0.95], [2.4, 2.2]]), 0, brick, cap);
+        // Along the shore, and across the open ground under the temple.
+        wall(s * 27, 14, [[2.6, 2.2], [2, 0.95], [2.6, 2.2]], -Math.PI / 2, brick, cap);
+        wall(s * 12, -4.5, [[2.4, 2.2], [2, 0.95], [2.6, 0], [2.2, 1]], -Math.PI / 2, sand, cap);
+        for (const [x, z, r, h] of [[47, -29, 2, 2.2], [22, -20, 2.1, 2.3], [62, -20, 2.2, 2.4], [31, 27, 1.8, 2], [19.5, 5.2, 2.3, 2.5], [30, 42, 2, 2.2], [48, 10, 1.6, 1.8], [24, -41, 1.8, 2]]) makeRock(s * x, z, r, h, rock);
+        for (const [x, z] of [[23, 12.5], [28, 23], [15, 6], [9, 6.6], [28.5, 34]]) palm(s * x, z);
+        for (const [x, z] of [[46, -22], [63, -4], [16, -40], [33, -13], [47, 17], [62, -22]]) cactus(s * x, z, 1.1);
+        crate(s * 60, 28, 1.4, 1, 0.2); barrels(s * 62, 36, [[0, 0], [1, 0.3], [0.4, 1.1]]);
+        // Columns on the terrace and round the shrine.
+        for (const [x, z, h] of [[9.6, -35, 3.6], [4.6, -35, 2.4], [9.6, -25, 3.2], [5.4, -25, 2.2]]) column(s * x, z, h, sand, cap);
+        column(s * 6.2, 26.8, 3, sand, cap); column(s * 6.2, 18.9, 2.2, sand, cap);
       });
-      wall(0, -4.6, [[2, 2.2], [1.8, 0.95], [2, 1.6]], 0, sand, cap);                  // the shrine's broken wall
-      wall(0, 27.7, [[2.2, 1.0], [2.4, 2.4], [2.2, 0.95], [2.4, 0], [2.2, 0.95], [2.4, 2.4], [2.2, 1.0]], 0, sand, cap);
-      block(0, 36, 2.2, 1.2, 2.2, sand); solid(0, 36, 2.2, 2.2, 3.4);
-      block(0, 36, 1.3, 2.2, 1.3, sand, 0.5, 1.2);                                     // a broken statue
+      for (let i = 0; i < 3; i++) {                                                     // awnings in the market
+        block(-52 + i * 2.5, -11, 2.3, 0.1, 1.9, std(canvas[i]), 0, 2.4);
+        for (const dz of [-0.85, 0.85]) block(-52 + i * 2.5, -11 + dz, 0.12, 2.4, 0.12, std(0x5a4028));
+      }
+      wall(0, 31.8, [[2.4, 2.2], [2, 0.95], [2.6, 2.6], [2, 0.95], [2.4, 2.2]], 0, sand, cap);
+      block(0, -34.3, 2.4, 1.2, 2.4, sand); solid(0, -34.3, 2.4, 2.4, 3.6);
+      block(0, -34.3, 1.4, 2.4, 1.4, sand, 0.5, 1.2);                                   // a broken statue
+      // The obelisk that stood before the temple, lying where it fell. It is what
+      // keeps one side of the open ground from looking straight at the other.
+      const lie = 1.35, c = Math.cos(lie), n = Math.sin(lie);
+      for (const [u, w, h, len] of [[-3.9, 2.1, 1.9, 3.6], [-0.1, 1.9, 1.75, 3.6], [3.6, 1.65, 1.55, 3.4]]) block(u * c, -1 - u * n, len, h, w, sand, lie);
+      addMesh(new THREE.ConeGeometry(1.1, 1.6, 4), cap, 6 * c, 0.8, -1 - 6 * n).rotation.set(0, lie, -Math.PI / 2, 'YXZ');
+      solid(0.1 * c, -1 - 0.1 * n, 11.8, 1.9, 1.75, lie);
+      block(-7.6 * c + 1.2, -1 + 7.6 * n, 2.6, 0.7, 2.6, sand, 0.3); solid(-7.6 * c + 1.2, -1 + 7.6 * n, 2.6, 2.6, 0.7, 0.3);
       const green = std(0x4f7a3a);
-      scatter(120, 4, [
+      scatter(130, 4, [
         { geo: new THREE.CylinderGeometry(0.3, 0.34, 1, 7), mat: green, shadow: true, at: s => ({ y: s * 1.2, sx: s, sy: s * 2.4, sz: s }) },
         { geo: new THREE.CylinderGeometry(0.2, 0.2, 1, 6), mat: green, at: s => ({ y: s * 1.5, dx: s * 0.5, sx: s, sy: s * 1.1, sz: s }) },
-      ], 150);
-      scatter(90, 5, [{ geo: new THREE.DodecahedronGeometry(1, 0), mat: std(0x8f5236), at: s => ({ y: 0.3 * s, sx: s * 1.4, sy: s * 0.8, sz: s * 1.2 }) }], 150);
+      ], 160);
+      scatter(100, 5, [{ geo: new THREE.DodecahedronGeometry(1, 0), mat: std(0x8f5236), at: s => ({ y: 0.3 * s, sx: s * 1.4, sy: s * 0.8, sz: s * 1.2 }) }], 160);
     },
     zones: {
-      2: sidesAt([[-42, 0], [42, 0]], [
-        { name: 'Drift', x: -26, z: -21, r: 7.5 },
-        { name: 'Shrine', x: 0, z: 0, r: 4.5 },          // on the island: two bridges in
-        { name: 'Scarp', x: 26, z: -21, r: 7.5 },
-      ]),
-      3: sidesAt([[-40, 38], [40, 38], [0, -36]], [
-        { name: 'Palms', x: -21, z: 0, r: 5.5 },
-        { name: 'Temple', x: 0, z: 32.5, r: 5 },         // up on the temple floor
-        { name: 'Wells', x: 21, z: 0, r: 5.5 },
-      ], [[0, 1, 2], [1, 2, 0], [2, 0, 1]]),
-      4: sidesAt([[-38, -40], [38, -40], [-40, 38], [40, 38]], [
-        { name: 'Palms', x: -21, z: 0, r: 5.5 },
-        { name: 'Temple', x: 0, z: 32.5, r: 5 },
-        { name: 'Wells', x: 21, z: 0, r: 5.5 },
-        { name: 'Arches', x: 0, z: -36, r: 5.5 },        // under the aqueduct
-      ], [[0, 3, 1, 2], [3, 2, 0, 1], [1, 0, 2, 3], [2, 1, 3, 0]]),
+      2: sidesAt({
+        at: [[-55, 1, -42, -20], [55, 1, 42, -20]], posts: [[[-34, 18]], [[34, 18]]],
+        flags: [[-57, 36], [57, 36]],
+        points: [
+          { name: 'Market', x: -36, z: -30, r: 6 },
+          { name: 'Shrine', x: 0, z: 25.5, r: 5 },        // on the island: three bridges in
+          { name: 'Camp', x: 36, z: -30, r: 6 },
+        ],
+      }),
+      // The third side holds the terrace, with its flag in the garden behind it.
+      3: sidesAt({
+        at: [[-38, 12, -30, -4], [38, 12, 30, -4], [0, -28, 0, 0]],
+        flags: [[-57, 36], [57, 36], [0, -40]],
+        points: [{ name: 'West Fort', x: -57, z: 36, r: 5 }, { name: 'Market', x: -36, z: -30, r: 6 }, { name: 'Camp', x: 36, z: -30, r: 6 }, { name: 'East Fort', x: 57, z: 36, r: 5 }],
+      }),
+      4: sidesAt({
+        at: [[-32, 37, -30, 20], [32, 37, 30, 20], [-55, -13, -44, -24], [55, -13, 44, -24]],
+        flags: [[-57, 36], [57, 36], [-36, -30], [36, -30]],
+        points: [{ name: 'West Fort', x: -57, z: 36, r: 5 }, { name: 'Market', x: -36, z: -30, r: 6 }, { name: 'Shrine', x: 0, z: 25.5, r: 5 }, { name: 'Camp', x: 36, z: -30, r: 6 }, { name: 'East Fort', x: 57, z: 36, r: 5 }],
+      }),
     },
   },
   {
-    key: 'works', name: 'Harbour Works', blurb: 'A canal cuts the docks in two: one drawbridge, one footbridge, quays and warehouses',
-    card: ['#7f8c99', '#1f4a5e', '#c8553d'], shape: 'square', arena: 46, big: true,
+    // Turned half round again, but this one is all corners: two canals with a step
+    // in them cut a pier out of the docks, and each has a wide bridge at one end
+    // and a narrow one at the other.
+    key: 'works', name: 'Harbour Works', blurb: 'Two canals and the pier between them: a drawbridge and a footbridge on each side, containers everywhere',
+    card: ['#7f8c99', '#1f4a5e', '#c8553d'], shape: 'square', arena: 62, deep: 46, big: true,
     sky: 0x8a96a3, hemi: [0xd8e2ec, 0x3a3e44, 0.68], sun: [0xfff6ea, 0.78],
     look: { top: 0x8a949d, side: 0x4a545d, trim: 0xf5c542, ramp: 0x737b83, chevron: 0xf5c542, band: 0x59636c, deck: 0x8a6a45, rail: 0x45331f },
     water: [-0.7, 0x1f4a5e], bank: 0x5a6068, line: [0xf5c542, 0.8],
-    spawns: [[0, -38], [0, 38], [-40, -36], [40, 36], [40, -36], [-40, 36], [-41, -14], [41, 14]],
+    spawns: [[-54, 12], [54, -12], [-4, -38], [4, 38], [-50, -40], [50, 40], [-30, 24], [30, -24]],
     land() {
-      land.pit(-100, -6, 100, 6, 3);
-      land.bridge(-5.5, -6.8, 5.5, 6.8, 'z', { deck: 0x646b72, seam: 0x40464c, rail: 0xd8a13c });
-      land.bridge(-33, -6.8, -27.6, 6.8, 'z');
       both(s => {
-        land.deck(13, s * 9, 25, s * 19, 2.6);
-        land.ramp(25, s * 11, 32, s * 17, '-x', 2.6);
+        land.pit(s * -30, s * -100, s * -22, s * -2, 3); land.pit(s * -30, s * -10, s * -10, s * -2, 3); land.pit(s * -18, s * -10, s * -10, s * 100, 3);
+        land.bridge(s * -31, s * -31, s * -21, s * -21, 'x', { deck: 0x646b72, seam: 0x40464c, rail: 0xd8a13c });
+        land.bridge(s * -19, s * 20, s * -9, s * 24.8, 'x');
+        // A loading dock over the bend in the canal.
+        land.deck(s * -42, s * -7, s * -32.4, s * 3, 2.6);
+        land.ramp(s * -40, s * 3, s * -34, s * 11.4, turnRise(s, '-z'), 2.6);
       });
+      // The lock: the high ground in the waist of the pier.
+      land.deck(-6, -6, 6, 6, 2.4);
+      land.ramp(-3.5, -13, 3.5, -6, '+z', 2.4);
+      land.ramp(-3.5, 6, 3.5, 13, '-z', 2.4);
     },
     paint(c, x, z, y, d, n) {
       if (y < -0.1) return paintCol(c, 0x23303a, n);
       paintCol(c, d < 0 ? 0x4c5056 : 0x6f767d, n, 0.14);
-      const edge = Math.abs(z) - 6;
-      if (edge > 0 && edge < 1.2 && d < 0) paintCol(c, Math.floor((x + 200) / 1.3) % 2 ? 0xd9b23a : 0x23262a, n, 0.06);   // hazard stripes
+      if (d < 0 && wet(x, z, 1.1)) paintCol(c, Math.floor((x + z + 200) / 1.3) % 2 ? 0xd9b23a : 0x23262a, n, 0.06);     // hazard stripes
+      return c;
     },
     build() {
-      const brick = std(0x8f5a48), cap = std(0xc9c2b4), steel = std(0x6f747b);
+      const brick = std(0x8f5a48), cap = std(0xc9c2b4), steel = std(0x6f747b), yellow = std(0xd8a13c), slate = std(0x46505a);
+      steeple(0, 0, 2.8, 3.4, brick, slate, 0.4);                                       // the lock keeper's house
       both(s => {
-        wall(19, s * 9.6, [[2.6, 2.2], [2.2, 0.95], [2.4, 0], [2.2, 0.95], [2.6, 2.2]], 0, steel, cap);
-        // A warehouse on each bank, with a capture point inside.
-        const canal = [[3, 3.2], [2, 0.95], [1.4, 3.2], [4.4, 0], [1.4, 3.2], [2, 0.95], [1.8, 2.4]];
-        const back = [[5.8, 3.2], [4.4, 0], [5.8, 3.2]];
-        const west = [[11, 3.2]], east = [[3.3, 3.2], [4.4, 0], [3.3, 2]];
-        ruin(-20, s * 22, 16, 11, {
-          n: s > 0 ? canal : back, s: s < 0 ? canal : back,
-          w: west, e: s < 0 ? east : east.slice().reverse(),
-        }, brick, 0x6a6e74, cap);
-        container(-6, s * 16, -s * Math.PI / 2, 1, 0);
-        container(8, s * 24, -s * 0.35, 1, 1);
-        container(-36, s * 16, 0, 1, 2);
-        container(36, s * 24, Math.PI / 2, 2, 3);
-        container(22, s * 30, 0, 1, 4);
-        container(-10, s * 33, 0, 1, 5);
-        container(38, s * 9.5, Math.PI / 2, 1, 1);
-        barrels(3, s * 15, [[0, 0], [1, 0.2]]); barrels(-38, s * 26, [[0, 0], [1.1, 0.3], [0.4, 1]]);
-        crate(14, s * 26, 1.4, 2, 0.2); crate(-3, s * 27, 1.3, 1, 0.5); crate(21.6, s * 16.6, 1.2, 1, 0.3);
-        sandbags(-24, s * 10.5, 5, 0);
-        lamp(-7.5, s * 8.8); lamp(7.5, s * 8.8);
-        for (let x = -44; x <= 44; x += 4) {
-          if (Math.abs(x) < 7 || (x > -35 && x < -26)) continue;
-          cyl(x, 0.22, s * 6.45, 0.18, 0.22, 0.44, std(0x2b2f33), 6);
+        ruin(s * -49, s * -24, 16, 12, turnWalls(s, {
+          n: [[3.4, 3], [4.4, 0], [2.4, 3], [2, 0.95], [3.8, 2.4]],
+          s: [[2.6, 2.4], [2, 0.95], [3, 3], [4.4, 0], [4, 3]],
+          w: [[12, 3]],
+          e: [[3.4, 3], [5.2, 0], [3.4, 2.6]],
+        }), brick, 0x6a6e74, cap);
+        wall(s * -37.2, s * -6.5, flipped(s, [[2.4, 0.95], [2, 0], [2.4, 0.95]]), 0, steel, cap);
+        wall(s * -5.4, 0, [[3.4, 0.95], [2.4, 0], [3.4, 0.95]], -Math.PI / 2, steel, cap);
+        for (const [x, z, rot, stack, tint] of [
+          // On the dock: what the camp stands behind, and the yard round the wharf.
+          [-45.6, 13, 90, 2, 0], [-27, 13, 0, 1, 1], [-36, 27, 0, 1, 3], [-26.4, 31, 90, 2, 2], [-44.6, 34, 90, 1, 5], [-31, 44, 0, 1, 4], [-57, -8.4, 0, 1, 2], [-36, -14.6, 90, 1, 1], [-58.6, 41, 90, 1, 0],
+          // On the pier: a screen before the lock, and lanes round the gantry.
+          [-16, -15, 90, 1, 3], [-3, -19.4, 0, 2, 4], [6.6, -27, 90, 1, 0], [-18.4, -38, 90, 1, 2], [-6, -41, 0, 2, 5],
+        ]) container(s * x, s * z, rot * Math.PI / 180, stack, tint);
+        gantry(s * -19.6, s * 7.2, s * -32.6, yellow, steel);
+        crane(s * -37, s * -40);
+        barrels(s * -20, s * -13, [[0, 0], [1, 0.2]]); barrels(s * -60, s * 33, [[0, 0], [0.4, 1.1]]); crate(s * -40.6, s * 20, 1.4, 2, 0.2); crate(s * 7.4, s * -16, 1.3, 1, 0.5); crate(s * -50, s * 42.5, 1.3, 1, 0.3);
+        sandbags(s * -21, s * 18.4, 4, 0); sandbags(s * -33, s * -19, 3.4, 0); sandbags(s * -8, s * -13.6, 3.4, 0);
+        lamp(s * -32.4, s * -32.6); lamp(s * -20.4, s * -19.4); lamp(s * -20.2, s * 26.4); lamp(s * -7.6, s * 18.6);
+        // A barge tied up under the crane.
+        block(s * -26, s * -40, 5, 1.5, 10.5, std(0x7a3f30), 0, 1.7);
+        block(s * -26, s * -40, 4.4, 0.12, 9.8, std(0x5d5148), 0, 3.2);
+        block(s * -26, s * -43.4, 3, 1.7, 2.6, std(0xc9c2b4), 0, 3.3);
+        for (let z = -44; z <= 44; z += 4) {                                            // bollards along the quays
+          const [w, e] = z < -10 ? [-30.7, -21.3] : [-18.7, -9.3];
+          for (const x of [w, e]) if (!inRect(rect(-31, -32, -21, -20), x, z) && !inRect(rect(-19, 19, -9, 26), x, z) && Math.abs(z + 6) > 5) cyl(s * x, 0.22, s * z, 0.18, 0.22, 0.44, std(0x2b2f33), 6);
         }
-        crane(36, s * 36);
       });
-      // A barge tied up in the canal.
-      block(21, 0, 11, 1.4, 4.4, std(0x7a3f30), 0, 2);
-      block(24, 0, 3, 1.6, 3, std(0xc9c2b4), 0, 3.4);
       const outside = [0xc8553d, 0x2f6f9f, 0x3f8a5a, 0xd9a03f, 0x7a4f8f, 0x9aa3ab].map(c => new THREE.Color(c));
-      scatter(90, 8, [{ geo: new THREE.BoxGeometry(6.1, 2.5, 2.4), mat: std(0xffffff, { roughness: 0.7 }), per: 2, colors: outside, shadow: true, at: (s, j) => ({ y: 1.25 + j * 2.6, sx: 1, sy: 1, sz: 1 }) }], 130);
+      scatter(100, 8, [{ geo: new THREE.BoxGeometry(6.1, 2.5, 2.4), mat: std(0xffffff, { roughness: 0.7 }), per: 2, colors: outside, shadow: true, at: (s, j) => ({ y: 1.25 + j * 2.6, sx: 1, sy: 1, sz: 1 }) }], 140);
     },
     zones: {
-      2: sidesAt([[0, -38], [0, 38]], [
-        { name: 'Wharf', x: -20, z: -22, r: 4.8 },       // inside the north warehouse
-        { name: 'Lock', x: 0, z: 0, r: 4.5 },            // on the drawbridge itself
-        { name: 'Slip', x: -20, z: 22, r: 4.8 },         // inside the south warehouse
-      ]),
-      3: sidesAt([[-36, -38], [25, -38], [0, 38]], [
-        { name: 'Wharf', x: -20, z: -22, r: 4.8 },
-        { name: 'Quay', x: 19, z: -14, r: 4.5 },         // up on the north quay
-        { name: 'Slip', x: -20, z: 22, r: 4.8 },
-      ], [[0, 2, 1], [1, 0, 2], [2, 0, 1]]),
-      4: sidesAt([[-36, -38], [24, -38], [-36, 38], [24, 38]], [
-        { name: 'Wharf', x: -20, z: -22, r: 4.8 },
-        { name: 'North Quay', x: 19, z: -14, r: 4.5 },
-        { name: 'Slip', x: -20, z: 22, r: 4.8 },
-        { name: 'South Quay', x: 19, z: 14, r: 4.5 },
-      ], [[0, 2, 1, 3], [1, 0, 2, 3], [2, 0, 3, 1], [3, 2, 0, 1]]),
+      2: sidesAt({
+        at: [[-54, 12, -30, 24], [54, -12, 30, -24]], posts: [[[-55, 34]], [[55, -34]]],
+        flags: [[-49, -24], [49, 24]],
+        points: [
+          { name: 'Wharf', x: -36, z: 36, r: 5 },
+          { name: 'Gantry', x: -9, z: -29, r: 5 },
+          { name: 'Slip', x: 49, z: 24, r: 5 },
+        ],
+      }),
+      3: sidesAt({
+        at: [[-54, 12, -30, 24], [54, -12, 30, -24], [11, 24, 0, 8]],
+        flags: [[-49, -24], [36, -36], [6, 38]],
+        points: [{ name: 'Wharf', x: -36, z: 36, r: 5 }, { name: 'Gantry', x: -9, z: -29, r: 5 }, { name: 'Slip', x: 6, z: 36, r: 5 }, { name: 'Quay', x: 36, z: -36, r: 5 }],
+      }),
+      // One on each dock and one on each end of the pier. Every side has a
+      // neighbour close by, and is the neighbour close by of another.
+      4: sidesAt({
+        at: [[-54, 25, -36, 20], [54, -25, 36, -20], [-13, -26, -2, -13], [13, 26, 2, 13]],
+        flags: [[-57, -3], [57, 3], [4, -38], [-4, 38]],
+        points: [{ name: 'Depot', x: -57, z: -2, r: 5 }, { name: 'Gantry', x: 4, z: -38, r: 5 }, { name: 'Slip', x: -4, z: 38, r: 5 }, { name: 'Yard', x: 57, z: 2, r: 5 }],
+      }),
     },
   },
 ];
@@ -777,7 +877,7 @@ function applyTheme(m) {
   sun.target.updateMatrixWorld();
 }
 
-// Free-for-all spawns, facing the middle. They are listed in opposite pairs.
+// Where tanks stand about in the lobby, facing the middle.
 function ffaSpawn(slot) {
   const [x, z] = MAP.spawns[slot % MAP.spawns.length];
   return { x, z, h: Math.atan2(-x, -z) };
@@ -800,7 +900,7 @@ function loadMap(key) {
   clearTerrain();
   clearTransient();
   MAP = def;
-  ARENA = def.arena || CFG.arena;
+  ARENA = def.arena || CFG.arena; DEEP = def.deep || ARENA;
   srand(keySeed(def.key));
   applyTheme(def);
   def.land();

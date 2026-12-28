@@ -79,6 +79,22 @@ function banner(t, s, color, dur) {
 }
 function bannerOff() { clearTimeout(bannerTimer); if (!bannerNow) return; bannerNow = null; $('#banner').hidden = true; }
 
+// An air strike is on its way: whether it is meant for you, but never where. Your
+// own needs no telling.
+let raidT = 0;
+function raid(p) {
+  const me = mine();
+  if (!Room.as || !me || p === me) return;
+  const foe = isEnemy(p, me), el = $('#raid');
+  el.classList.toggle('ours', !foe);
+  el.querySelector('b').textContent = foe ? 'Enemy air strike inbound' : 'Friendly air strike inbound';
+  el.querySelector('span').textContent = foe ? 'Keep moving' : `Called by ${p.name}`;
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(raidT); raidT = setTimeout(() => { el.hidden = true; }, 2600);
+  if (foe && me.alive) buzz([140, 60, 140]);
+  sfxSiren();
+}
+
 // The feed is short lines in a corner of a small screen. Crates coming down and
 // being picked up can be seen, so they are left out.
 function feedText(text, color) {
@@ -99,7 +115,7 @@ function feedLine(html) {
   $('#feed').prepend(el);
   setTimeout(() => el.remove(), 4600);
 }
-const zoneLetter = z => 'ABCD'[zones.indexOf(z)] || '';
+const zoneLetter = z => 'ABCDEF'[zones.indexOf(z)] || '';
 
 // Something out of a crate. Only your own is worth a line across the screen, and
 // not over the menu.
@@ -109,7 +125,7 @@ function popup(p, def) {
 
 // ---------------- Pages ----------------
 const UI = (() => {
-  const GUN_LINE = { cannon: 'The all-rounder', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
+  const GUN_LINE = { cannon: 'Fires the fastest', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
   const ON = {                               // what is up when
     '#start': ['start'], '#wait': ['wait'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
     '#hud': ['warm', 'play', 'dead', 'out', 'watch'], '#touch': ['warm', 'play'], '#warmOut': ['warm'],
@@ -342,7 +358,7 @@ const UI = (() => {
   const guns = now => WEAPON_KEYS.map(k => {
     const w = WEAPONS[k];
     return `<button type="button" class="gun" data-gun="${k}" aria-pressed="${now === k}" style="--c:${w.tint}"><b>${w.name}</b><p>${GUN_LINE[k]}</p>
-      <dl><div><dt>Hit</dt><dd>${pct(w)}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload}s</dd></div></dl></button>`;
+      <dl><div><dt>Hit</dt><dd>${pct(w)}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload.toFixed(1)} s</dd></div></dl></button>`;
   }).join('');
   function paintReady() {
     const me = mine(), rows = crew(), d = modeDef(), host = Room.as === 'host';
@@ -483,7 +499,7 @@ const UI = (() => {
   let toastT = 0;
   function toast(title, text, color, secs, ic) {
     const el = $('#toast');
-    el.innerHTML = `${ic ? icon({ shield: 'shield', triple: 'triple', big: 'big', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
+    el.innerHTML = `${ic ? icon({ shield: 'shield', kill: 'kill', hole: 'hole', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
     el.style.setProperty('--c', color || '#ffd34d');
     el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, (secs || 2) * 1000);

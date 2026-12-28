@@ -30,6 +30,17 @@ function banner(t, s, color, dur) {
 }
 function bannerOff() { clearTimeout(bannerTimer); bannerNow = null; $('#banner').hidden = true; }
 
+// An air strike is on its way: whose it is, but not where. A strip under the
+// score that is gone when the shells are down.
+let raidT = 0;
+function raid(p) {
+  const by = match.teams ? TEAMS[p.team] : { name: p.name, hex: p.color }, el = $('#raid');
+  el.querySelector('span').innerHTML = `from <i style="color:${by.hex}">${esc(by.name)}</i>`;
+  el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+  clearTimeout(raidT); raidT = setTimeout(() => { el.hidden = true; }, 2600);
+  sfxSiren();
+}
+
 function feedText(text, color) {
   const el = document.createElement('div'); el.className = 'kf';
   el.textContent = text; el.style.color = color || '#fff';
@@ -149,8 +160,8 @@ function updateLabels() {
     p.tagCh.style.opacity = p.charging && !p.dragAim ? 1 : 0;       // a dragged ring has no charge to show
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
-    const badge = phase === 'ready' && p.ready ? 'READY' : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : p.next ? OFFENSIVE[p.next].badge : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
-    if (p.tagBadge.textContent !== badge) p.tagBadge.textContent = badge;
+    const badge = phase === 'ready' && p.ready ? 'READY' : p.next ? pickupOf(p.next).name.toUpperCase() : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
+    if (p.tagBadge.textContent !== badge) { p.tagBadge.textContent = badge; p.tagBadge.style.color = p.next ? pickupOf(p.next).css : ''; }
   }
 }
 

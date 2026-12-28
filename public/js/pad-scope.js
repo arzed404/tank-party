@@ -13,7 +13,7 @@ const Sight = (() => {
   const FINE = 2.2;                             // how gently it starts: half way over is a fifth of the speed
   const DEAD = 0.07, STICKY = 0.55;             // it slows down with somebody under the crosshair
   const box = $('#scope'), btn = $('#scopeBtn'), fireBtn = $('#scopeFire');
-  const read = { who: $('#scopeRead b'), at: $('#scopeRead span') };
+  const read = { who: $('#scopeRead b'), at: $('#scopeRead span') }, note = $('#toast');
   let frame = null, eye = null, failed = false, asked = '', loadT = 0;
   let on = false, sure = false, waited = 0, hp = 1;
   let yaw = 0, pitch = 0, vx = 0, vy = 0, sent = '', sentAt = 0;
@@ -68,6 +68,7 @@ const Sight = (() => {
     vx = vy = 0; sent = '';
     fingers.clear(); pinch = null; setZoom(1);   // and zoomed right out
     box.classList.add('wait'); box.classList.remove('off', 'foe', 'hit', 'down', 'hurt');
+    box.append(note);                            // what there is to say is said in here, not behind it
     raw('{"t":"scope","on":1}');
     if (eye) eye.wake(true);
     buzz(15);
@@ -76,6 +77,7 @@ const Sight = (() => {
     if (!on) return;
     on = false;
     box.classList.add('off'); box.classList.remove('wait');
+    $('#overlay').before(note);
     stick.drop(); vx = vy = 0; trigger(false);
     fingers.clear(); pinch = null;
     if (eye) eye.wake(false);

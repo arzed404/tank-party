@@ -108,6 +108,13 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #banner{position:absolute;left:0;right:0;top:38%;text-align:center;transform:translateY(-50%);pointer-events:none}
 #banner h2{font-size:clamp(40px,7vw,92px);color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 40px rgba(0,0,0,.35)}
 #banner p{margin:10px 0 0;font-weight:700;font-size:20px;color:#fff;text-shadow:0 2px 6px #000}
+#raid{display:flex;align-items:center;gap:10px;margin-top:4px;padding:9px 20px 9px 14px;border-radius:10px;background:#a11d14;border:1px solid #ff8a7a;box-shadow:0 6px 22px rgba(0,0,0,.45);animation:raid .5s ease-in-out 3}
+#raid svg{width:24px;height:24px;fill:#ffd9a0;flex:none}
+#raid .cut{stroke:#a11d14;stroke-width:2.6;stroke-linecap:round}
+#raid b{font:900 21px/1 var(--display);text-transform:uppercase;letter-spacing:.05em;color:#fff}
+#raid span{font-weight:800;font-size:15px;color:#ffe3df;white-space:nowrap}
+#raid i{font-style:normal;background:#12161a;padding:2px 8px;border-radius:6px;margin-left:3px}
+@keyframes raid{50%{background:#e23524}}
 #feed{position:absolute;right:16px;top:62px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .kf{padding:6px 10px;border-radius:8px;background:var(--panel);font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;animation:kfin .2s ease-out}
 .kf .v{opacity:.7;font-weight:600}
@@ -292,7 +299,8 @@ body.scope>:not(#c){display:none!important}
 
 <section id="hud" hidden>
   <div id="roundTag"></div>
-  <div id="topMid"><div id="scorebar"></div><div id="objbar" hidden></div></div>
+  <div id="topMid"><div id="scorebar"></div><div id="objbar" hidden></div>
+    <div id="raid" role="status" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 1.6 21h20.8L12 2z"/><path class="cut" d="M12 9v6M12 17.4v.6"/></svg><b>Air strike inbound</b><span></span></div></div>
   <div id="topRight"><button class="btn ghost small" id="muteBtn" type="button">Sound on</button><button class="btn ghost small" id="endBtn" type="button">End session</button></div>
   <div id="feed"></div>
 </section>
@@ -372,6 +380,7 @@ body.scope>:not(#c){display:none!important}
 <script src="js/maps.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
+<script src="js/blackhole.js"></script>
 <script src="js/tanks.js"></script>
 <script src="js/airstrike.js"></script>
 <script src="js/ai.js"></script>

@@ -270,6 +270,12 @@ input:focus{outline:none;border-color:var(--fg)}
   padding:8px 18px;border-radius:14px;background:#12161a;border:2px solid var(--tc);box-shadow:0 8px 24px rgba(0,0,0,.5);white-space:nowrap}
 #toast b{font:900 18px var(--display);text-transform:uppercase;letter-spacing:.04em;color:var(--tc)}
 #toast span{font-weight:700;font-size:13px}
+#toast.alarm{background:#a11d14;border-color:#ff8a7a;animation:raid .5s ease-in-out 3}
+@keyframes raid{50%{background:#e23524}}
+/* Down the scope it is one line at the top edge, clear of the crosshair. */
+#scope #toast{top:6px;padding:5px 14px}
+#scope #toast span{display:none}
+@media (orientation:portrait){ #scope #toast{top:64px} }
 
 /* Getting ready: the gun, the side and the button. The same panel serves the
    lobby, the start of a round and the way back in after being destroyed. */
@@ -479,7 +485,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 5;
+const PAGE_BUILD = 6;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -648,6 +654,7 @@ function onMessage(data){
   else if (m.t === 'plan' || m.t === 'mp') StrikeMap.feed(m);
   else if (m.t === 'hit') Sight.hit(!!m.k);
   else if (m.t === 'got') showPickup(PICKUPS[m.k]);
+  else if (m.t === 'raid') showRaid(!!m.foe, m.by);
   else if (m.t === 'buzz') buzz(m.ms || 40);
   else if (m.t === 'hello?') hello();
 }
@@ -656,13 +663,24 @@ function onMessage(data){
 let toastT = 0;
 function showPickup(def){
   if (!def) return;
+  toast(def.name, def.does, def.css, 3200);
+}
+function toast(title, text, color, ms, alarm){
   const t = $('#toast');
-  t.style.setProperty('--tc', def.css);
-  t.firstElementChild.textContent = def.name;
-  t.lastElementChild.textContent = def.does;
+  t.style.setProperty('--tc', color);
+  t.classList.toggle('alarm', !!alarm);
+  t.firstElementChild.textContent = title;
+  t.lastElementChild.textContent = text;
   t.hidden = false;
   clearTimeout(toastT);
-  toastT = setTimeout(() => { t.hidden = true; }, 3200);
+  toastT = setTimeout(() => { t.hidden = true; }, ms);
+}
+// Somebody has called an air strike. Whether it is meant for you, but not where.
+function showRaid(foe, by){
+  if (!$('#overlay').hidden) return;                    // not in the fight right now
+  if (!foe) { toast('Friendly air strike', `Inbound, called by ${by}`, '#7cc4ff', 2600); return; }
+  toast('Enemy air strike inbound', 'Keep moving', '#fff', 2600, true);
+  buzz([140, 60, 140]);
 }
 // The two things a phone decides: which gun, and before a team match, which side.
 const GUNS = `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>

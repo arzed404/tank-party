@@ -46,10 +46,10 @@ const StrikeMap = (() => {
   // ---- picking the spot ----
   function put(e) {
     if (!plan) return;
-    const r = cv.getBoundingClientRect(), lim = plan.a - CFG.tankR;
+    const r = cv.getBoundingClientRect(), lim = plan.a - CFG.tankR, deep = plan.b - CFG.tankR;
     let x = ((e.clientX - r.left) * dpr - ox) / k, z = ((e.clientY - r.top) * dpr - oy) / k;
     if (plan.c) { const d = Math.hypot(x, z); if (d > lim) { x *= lim / d; z *= lim / d; } }
-    else { x = clamp(x, -lim, lim); z = clamp(z, -lim, lim); }
+    else { x = clamp(x, -lim, lim); z = clamp(z, -deep, deep); }
     if (!mark) buzz(10);
     mark = { x, z };
   }
@@ -74,7 +74,7 @@ const StrikeMap = (() => {
     const w = Math.round(cv.clientWidth * (dpr = Math.min(devicePixelRatio || 1, 2))), h = Math.round(cv.clientHeight * dpr);
     if (!w || !h) return false;
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; ground = null; }
-    if (plan) k = Math.min(w, h) / (2 * plan.a + 2.5);
+    if (plan) k = Math.min(w / (2 * plan.a + 2.5), h / (2 * plan.b + 2.5));
     ox = w / 2; oy = h / 2;
     return true;
   }

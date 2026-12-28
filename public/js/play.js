@@ -125,7 +125,8 @@ const Play = (() => {
 
   // ---------------- The frame loop ----------------
   let last = performance.now(), bornWas = -1, drawn = null, gaze = 0;
-  const dress = p => { if (p !== mine()) return; updateAimGuide(p, true); if (!p.charging) p.guide.count = 0; };
+  // Our own aim, and the line of a CPU sniper that is taking aim at somebody.
+  const dress = p => { const me = p === mine(); if (me || p.laser || p.beam.visible) updateAimGuide(p, me || p.laser); if (!me || !p.charging) p.guide.count = 0; };
   function frame(now) {
     if (leaving) return;
     requestAnimationFrame(frame);
@@ -139,8 +140,9 @@ const Play = (() => {
     if (Room.as === 'guest') {
       View.apply(dt);
       const p = mine();
-      if (p) { Own.step(p, dt); dress(p); }
-      updateStrikes(dt);
+      if (p) Own.step(p, dt);
+      for (const q of players) dress(q);
+      updateStrikes(dt); updateHoles(dt);
     } else stepMatch(dt, now, dress);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);

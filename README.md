@@ -17,7 +17,7 @@ Four modes, two to four teams, four guns, and seven arenas full of roofless ruin
 
 | The lobby on the phone that hosts | Artillery: drag the circle, let go to fire |
 |---|---|
-| ![Lobby on a phone: QR code, room code, the players, the arena and Start](docs/screenshots/play-lobby.jpg) | ![The camera high up behind the tank, with a red circle on an enemy 25 m away](docs/screenshots/play-lob.jpg) |
+| ![Lobby on a phone: QR code, room code, the players, the arena and Start](docs/screenshots/play-lobby.jpg) | ![The camera high up behind the tank, with a red circle on an enemy 27 m away](docs/screenshots/play-lob.jpg) |
 
 | Down the sniper's scope | Calling an air strike |
 |---|---|
@@ -136,7 +136,7 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 |---|---|---|
 | **Last Tank Standing** | Free-for-all rounds, one life each. Last tank alive takes the round. | 3 / 5 / 7 / 10 rounds |
 | **Team Deathmatch** | Two to four teams, endless respawns, first team to the kill target. | 15 / 25 / 40 kills |
-| **Domination** | Two to four teams and three capture points, or four with four teams. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
+| **Domination** | Two to four teams and three to five capture points, depending on the arena. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
 | **Capture the Flag** | Two to four teams, a flag each. Drive an enemy flag back to your stand. Yours has to be home for it to count. | 3 / 5 / 7 captures |
 
 ### Teams, and picking your side
@@ -151,11 +151,13 @@ Once it has started, the sides are settled: being destroyed offers you another g
 
 Before each round, each phone shows the four guns and a **Start** button, and the round begins once every player has pressed it. That goes for the winner, the runner-up and whoever went out first alike. CPU tanks need no press, a keyboard player presses fire, a guest screen has its own Start button, and the main screen has **Start now** for when somebody has wandered off. The team modes, where you respawn, ask once at the start of the match.
 
-The team modes use the three big arenas. Each has its own bases, flags and capture points for two, three and four teams.
+The team modes use the three big arenas. Each has its own camps, flags and capture points for two, three and four teams, [laid out so that where you go matters](#camps-flags-and-points).
 
 ### Destroyed? Change your gun and go again
 
 In the team modes a destroyed tank goes back in by itself after **3 seconds**, counting down on the phone's **Spawn** button. Press Spawn to go sooner. Pick a different gun and the clock stops, so you can take your time: you go back in when you press Spawn. Somebody who joins in the middle of a match gets the same screen, with 12 seconds to pick a gun.
+
+You come back at your side's camp or at another of its places nearby, whichever is quietest: away from the enemy, and out of their sight if there is a choice.
 
 In Last Tank Standing you are out until the next round, and can change your gun while you wait.
 
@@ -179,14 +181,16 @@ So your first point falls quickly, the second is a fight, and taking theirs is a
 
 The gun is the only thing you choose. Pick it on the phone in the lobby, before each round, or while you are out; a small 3D preview replays the one you have selected so you can see what it does before you commit.
 
+**Every gun takes the same time to destroy a healthy tank: 2.4 seconds**, from its first clean hit to its last. The cannon gets there in four quick hits, the other three in two slow ones. A gun that hits harder reloads for longer, so what you choose is how far you want to be from the other tank and how you like to aim.
+
 For three of the four the **solid line on screen is exactly where the shot goes**, including the way the cannon and the shotgun sink into the ground at the end of their reach. What separates them is how far that line goes and how hard it lands:
 
 | Gun | Reach | Hit | How it fires | Reload |
 |---|---|---|---|---|
-| **Cannon** | ~22 m, flat then falls | 25% direct, splash to 3.4 m | Push the dial out and it fires; hold it out to keep firing. The all-rounder. | 0.9 s |
-| **Shotgun** | ~12 m, flat then falls | 80% point blank, fading with range, splash to 2.8 m | Seven pellets in a cone. You have to be right on top of them. | 1.5 s |
-| **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit. Comes with a scope, which also aims up and down. | 2.0 s |
-| **Artillery** | Lobbed, 9 to 45 m | 50% direct, big splash | Drag the circle to where you want it and let go. Clears cover. | 1.25 s |
+| **Cannon** | ~22 m, flat then falls | 25% direct, splash to 3.4 m | Push the dial out and it fires; hold it out to keep firing. The all-rounder, and the one that forgives a miss. | 0.8 s |
+| **Shotgun** | ~12 m, flat then falls | 80% point blank, fading with range, splash to 2.8 m | Seven pellets in a cone. You have to be right on top of them. | 2.4 s |
+| **Sniper** | Until something stops it | 60% | One straight line across the whole arena, one heavy hit. Comes with a scope, which also aims up and down. Miss, and you wait. | 2.4 s |
+| **Artillery** | Lobbed, 9 to 45 m | 50% direct, big splash | Drag the circle to where you want it and let go. Clears cover. | 2.4 s |
 
 The shotgun is the only one whose damage changes with distance: every pellet lands out to 4 m, and by 12 m each one is worth a quarter of that.
 
@@ -240,16 +244,24 @@ Broken walls are the sniper's friend. The tall stretches stop everything; the lo
 | **Red Canyon** | A ravine with one plank bridge across it, a sniper's mesa and adobe ruins |
 | **Container Yard** | A roofless warehouse, a raised loading dock and a derailed train |
 | **Green Atoll** | A broken tower on an islet with one bridge in, temple ruins and a wreck |
-| **Highland Pass** *(big)* | A walled keep, a chapel across the stream (two bridges), and a village on each side |
-| **Dune Fortress** *(big)* | Two brick forts, an oasis shrine on an island (two bridges) and a buried temple |
-| **Harbour Works** *(big)* | A canal with a drawbridge and a footbridge, quays, warehouses and cranes |
+| **Highland Pass** *(big)* | A stream that bends twice on its way across, with a gatehouse bridge in the middle and one near each end, a windmill and a chapel up on the knolls, a farm and a forge |
+| **Dune Fortress** *(big)* | Two forts facing each other across a bay, a shrine on the island between them, a temple terrace above it all and a fallen obelisk in the middle |
+| **Harbour Works** *(big)* | Two canals with a pier between them, a gantry crane astride it, bridges at four places, warehouses and stacks of containers |
 | **Mix** | A different arena every round |
 
-The free-for-all arenas are lopsided on purpose, with spawns in opposite pairs. The three team arenas give two teams the same ground, dressed differently; with three or four, each corner has its own ground to work with.
+**In a free-for-all you start somewhere else every round.** The places are drawn afresh each time, far apart, behind cover and out of sight of each other.
+
+### Camps, flags and points
+
+The three team arenas are wider than they are deep, and two teams get the same ground, dressed differently. With three or four, each side has its own ground to work with.
+
+- **Your flag does not stand in your camp.** It is some 40 m away, and three times as far from theirs, so somebody has to decide to look after it. From one flag to the other is around 130 m of driving, and there are always several ways: the short one over the bridge in the middle, where everybody can see you, or a long one round the back.
+- **From one point to the next is 65 to 90 m of driving.** One is close to your camp, and one or two are in somebody else's back yard. Going for a far one leaves the near one open.
+- **No camp can see another** with two teams, and straight lines from one to the other run into rocks, ruins or water.
 
 ## Keeping a match interesting
 
-- **Supply drops.** Every ~7 s **two crates** parachute in, up to six at a time, painted with what is inside so you can decide from across the map whether the detour is worth it. They come down on open ground, on decks and inside the ruins, never half in a wall and never where a tank cannot drive. It is the only way to get a shield, a speed boost or an attack power-up. A crate waits 30 seconds. For the last three it turns see-through and can still be picked up; if nobody does, it is gone and comes down somewhere else. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
+- **Supply drops.** Every ~7 s **two crates** parachute in, up to six at a time, painted with what is inside so you can decide from across the map whether the detour is worth it. The two are never alike. They come down on open ground, on decks and inside the ruins, never half in a wall and never where a tank cannot drive. It is the only way to get a shield, a speed boost or an attack power-up. A crate waits 30 seconds. For the last three it turns see-through and can still be picked up; if nobody does, it is gone and comes down somewhere else. The crate carries its name, and when you drive over it the name and what it does appear above your tank and on your phone.
 - **Streaks and multi-kills.** Two kills in four seconds is a Double Kill; the feed calls out runs of three, five, seven and ten, and tells everyone who ended them.
 - **Match point.** When a side is one good push from winning, everybody's phone buzzes.
 - **The last 30 seconds.** The clock turns red and pulses.
@@ -264,12 +276,24 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 | Crate | Colour | Effect |
 |---|---|---|
 | **Shield** | cyan | A bubble that blocks all damage and softens knockback, up the moment you grab it. No clock on it: it holds until something lands, a direct hit or a blast at the rim alike, and that one hit is what takes it. Breaking it leaves a moment's grace, so a single shotgun volley costs you the shield rather than the shield and the tank behind it. A teammate's blast does not waste it |
-| **Triple Shot** | orange | Your next shot fires 3 shells |
-| **Heavy Shell** | red | Your next shot has a much bigger blast and more damage |
+| **Kill Shot** | red | Your next shot destroys whoever it hits, however healthy they are. **A shield stops it**, and a near miss is only an ordinary blast. It is the rarest crate, one in nine, and the glow at the muzzle shows everybody who has one loaded |
+| **Black Hole** | orange | Your next shot tears open a black hole where it lands. [What it does](#the-black-hole) |
 | **Air Strike** | purple | Yours to keep until you use it. **Call** turns your phone into a live map: mark a spot, press **Drop** |
 | **Speed Boost** | lime | Twice as fast for 5 seconds |
 
+A Kill Shot and a Black Hole work with every gun, and go exactly where the gun's own shot would go.
+
 A controller shows what you are holding next to the Repair button, and a phone of its own above the health bar. CPU tanks go for crates too, and more eagerly when they are hurt.
+
+### The black hole
+
+It stays open for about three seconds and pulls on everything within 10 m, friend, enemy or you:
+
+- **Tanks are dragged in**, faster the closer they are. At full speed you can still drive out of it from about 4 m away. Closer than that you need a speed boost.
+- **Shells bend** as they fly past, and the ones that come too close are swallowed. You can hide behind one, or shoot round a corner with it.
+- **Then it goes off.** Being in the middle costs 40% of your health, at the edge of the blast 12%, and it throws you clear. A shield stops the damage, not the pull. Your teammates are pulled in as well, but not hurt.
+
+Drop one on a capture point and nobody stays there. Drop one behind somebody and they cannot run.
 
 ### The air strike
 
@@ -277,7 +301,9 @@ You hold on to it and play on as normal, gun and all. When you want it, press **
 
 Tap or drag to put the mark down, then press **Drop**. **Back** closes the map and keeps the strike for later.
 
-Two jets then cross the map one behind the other and each drops **one heavy shell**, about 1.5 and 2 seconds after the call. The big screen shows the jets and the explosions but **never the mark**, so nobody knows where it is coming down.
+Two jets then cross the map one behind the other and each drops **one heavy shell**, about 1.5 and 2 seconds after the call. The big screen shows the jets and the explosions but **never the mark**.
+
+**Everybody is told that it is coming, and nobody where.** The big screen says whose side it is from. The other players' phones say **Enemy air strike inbound** and buzz, or, if it is their own side's, who called it. That leaves a second and a half to get moving.
 
 What it costs you depends on **how much of your hull is inside the circle**, not on where in it the shells land, and walls do not help:
 
@@ -310,7 +336,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 - Or: arrows to drive, `,` / `.` to swing the turret, Enter to fire, right Shift to lock, `/` to repair, `'` / `;` to tilt the sniper. L sends an air strike to the enemy your gun is closest to pointing at.
 - Before a match, left and right pick your side. Press fire to say you are ready, and to go back in after being destroyed.
 
-**CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank.
+**CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank. They aim the way people do: they need a moment to line up, they are less exact the further away you are and the faster you move, and they miss. One with a sniper keeps its line on you for a second before it fires, so you can see it coming and get out of the way.
 
 ## When a session ends
 
@@ -335,10 +361,11 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/core.js` | Constants shared by screen and phone: guns, modes, teams, power-ups |
 | `public/js/world.js` | Renderer, lights, camera, the height field and map building blocks |
 | `public/js/maps.js` | The seven arenas, their terrain and their objectives |
-| `public/js/nav.js` | Where a tank can drive: bot routes, team spawns and the places crates may land |
+| `public/js/nav.js` | Where a tank can drive: bot routes, where everybody starts and comes back in, and the places crates may land |
 | `public/js/fx.js` | Particles, scorch marks, screen shake and all the sound |
 | `public/js/tanks.js` | Tank models, driving over terrain, ballistics, aim guide, damage |
 | `public/js/airstrike.js` | The air strike: calling it in, jets, shells and impacts |
+| `public/js/blackhole.js` | The black hole: what it pulls on, how it bends shells, its bang and its looks |
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
 | `public/js/step.js` | One step of the match, the same on a big screen and on a phone that hosts |
@@ -362,8 +389,8 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS`, the speed boost in `BOOST`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
-- Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, its spawn points, and `zones` for the team modes: a set of bases and capture points for each number of teams. The same lists drive the meshes and the driving rules, so what you see is what stops you.
+- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `KILL` above them is how long every gun takes to destroy a tank, and each gun's reload follows from it and from how many hits it needs, so change a gun's damage and adjust the number of hits in `gapFor()` with it. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS` and how often each one turns up in `DROP_BAG`, the speed boost in `BOOST`, the black hole in `HOLE` at the top of `blackhole.js`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, and `zones` for the team modes: camps (`at`), flags and capture points for each number of teams, and optionally the other places a side comes back to (`posts`), which are looked for if there are none. Where people start in a free-for-all is worked out from the ground itself. The same lists drive the meshes and the driving rules, so what you see is what stops you.
 - **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - On the phone version, how far behind the tank the camera sits is in `Cam` in `public/js/play-cam.js`, and how much the turret turns for every bit you drag is at the top of `public/js/play-touch.js`.

@@ -75,17 +75,18 @@ const Radar = (() => {
 // ---------------- The strike map ----------------
 // Everybody who is still in it, live, for whoever picked the strike up. It is
 // turned the way you were looking, as near as a quarter turn, so the stick beside
-// it still drives where you push it.
+// it still drives where you push it. An arena that is wider than it is deep lies
+// along the screen, for the size of it, and is only turned half round.
 const Plan = (() => {
   const box = $('#plan'), cv = $('#plan canvas'), g = cv.getContext('2d'), tip = $('#planTip');
-  let on = false, ground = null, of = null, size = '', turn = 0, dpr = 1, k = 1, ox = 0, oy = 0, mark = null, finger = null;
+  let on = false, ground = null, painted = '', of = null, size = '', turn = 0, dpr = 1, k = 1, ox = 0, oy = 0, wideHalf = 1, mark = null, finger = null;
   const at = (x, z) => { const c = Math.cos(turn), s = Math.sin(turn); return [ox + (x * c - z * s) * k, oy + (x * s + z * c) * k]; };
 
   function open() {
     const p = mine();
     if (on || !p || !p.strike || !p.alive || phase !== 'play') return;
     on = true; finger = null; mark = { x: 0, z: 0 };
-    turn = Math.round((Eye.yaw - Math.PI) / (Math.PI / 2)) * Math.PI / 2;
+    size = '';                                   // laid out afresh, by where they are looking now
     document.body.classList.add('planning'); show(box, true);
   }
   function close() {
@@ -100,8 +101,14 @@ const Plan = (() => {
     const key = `${w} ${h} ${d}`;
     if (size === key && of === thePlan()) return true;
     size = key; of = thePlan(); dpr = d; cv.width = Math.round(w * d); cv.height = Math.round(h * d);
-    const wide = w > h, x0 = wide ? Safe.l + 128 : Safe.l, x1 = w - Safe.r - (wide ? 208 : 0), y0 = wide ? 8 : Safe.t, y1 = wide ? h - 8 : h - Safe.b - 190;
-    k = Math.min(x1 - x0, y1 - y0) / (2 * of.a + 1) * d; ox = (x0 + x1) / 2 * d; oy = (y0 + y1) / 2 * d;
+    const wide = w > h, long = of.a > of.b * 1.05, step = long ? Math.PI : Math.PI / 2, from = long && !wide ? Math.PI / 2 : 0;
+    turn = from + Math.round((Eye.yaw - Math.PI - from) / step) * step;
+    const on = Math.round(turn / (Math.PI / 2)) % 2 !== 0;      // on its side?
+    const x0 = wide ? Safe.l + 128 : Safe.l, x1 = w - Safe.r - (wide ? 208 : 0), y0 = wide ? 8 : Safe.t, y1 = wide ? h - 8 : h - Safe.b - 190;
+    wideHalf = on ? of.b : of.a;
+    k = Math.min((x1 - x0) / (2 * wideHalf + 1), (y1 - y0) / (2 * (on ? of.a : of.b) + 1)) * d; ox = (x0 + x1) / 2 * d; oy = (y0 + y1) / 2 * d;
+    if (painted === MAP.key + k) return true;
+    painted = MAP.key + k;
     ground = document.createElement('canvas'); ground.width = ground.height = Math.ceil((2 * of.a + 4) * k);
     paintPlan(ground, of, k, ground.width / 2, ground.height / 2, d);
     return true;
@@ -112,7 +119,7 @@ const Plan = (() => {
   }
   cv.addEventListener('pointerdown', e => {
     // Beside the map it is still the drive stick.
-    if (Safe.w > Safe.h && e.clientX * dpr < ox - of.a * k && Thumbs.stickFree()) { Thumbs.take(e, cv, 'stick'); return; }
+    if (Safe.w > Safe.h && e.clientX * dpr < ox - wideHalf * k && Thumbs.stickFree()) { Thumbs.take(e, cv, 'stick'); return; }
     e.preventDefault();
     if (finger !== null) return;
     finger = e.pointerId; try { cv.setPointerCapture(finger); } catch (err) {}
