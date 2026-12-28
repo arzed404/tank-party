@@ -105,6 +105,11 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
     @keyframes clkpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
 #topRight{position:absolute;top:12px;right:14px;display:flex;gap:8px;pointer-events:auto}
 #topRight .btn{background:var(--panel)}
+#lobVoice{display:flex;align-items:center;gap:12px}
+#lobVoice .vc:not([data-now=off]) .vcMic span{display:none}
+#lobVoice .vcWho b{max-width:4em}
+#talk{position:fixed;right:14px;top:54px;z-index:4;display:none}
+#hud:not([hidden])~#talk,#results:not([hidden])~#talk,#vhud:not([hidden])~#talk{display:block}
 #banner{position:absolute;left:0;right:0;top:38%;text-align:center;transform:translateY(-50%);pointer-events:none}
 #banner h2{font-size:clamp(40px,7vw,92px);color:#fff;text-shadow:0 4px 0 rgba(0,0,0,.35),0 0 40px rgba(0,0,0,.35)}
 #banner p{margin:10px 0 0;font-weight:700;font-size:20px;color:#fff;text-shadow:0 2px 6px #000}
@@ -115,7 +120,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #raid span{font-weight:800;font-size:15px;color:#ffe3df;white-space:nowrap}
 #raid i{font-style:normal;background:#12161a;padding:2px 8px;border-radius:6px;margin-left:3px}
 @keyframes raid{50%{background:#e23524}}
-#feed{position:absolute;right:16px;top:62px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+#feed{position:absolute;right:16px;top:98px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
 .kf{padding:6px 10px;border-radius:8px;background:var(--panel);font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;animation:kfin .2s ease-out}
 .kf .v{opacity:.7;font-weight:600}
 @keyframes kfin{from{transform:translateX(20px);opacity:0}}
@@ -321,6 +326,7 @@ body.readying #vPair,body.spawning #vPair,body.keyed #vPair,#results:not([hidden
 body.scope>:not(#c){display:none!important}
 @media (prefers-reduced-motion:reduce){ .kf,.tile.lit{animation:none} .zc.con{animation:none} #roundTag .clk.hot{animation:none} }
 </style>
+<link rel="stylesheet" href="voice.css">
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -343,7 +349,7 @@ body.scope>:not(#c){display:none!important}
   </div>
   <div class="spacer"></div>
   <div class="panel">
-    <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Players</h2><span class="eyebrow" id="countTag">0 / 8</span></div>
+    <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Players</h2><div id="lobVoice"><span class="eyebrow" id="countTag">0 / 8</span></div></div>
     <div id="slots"></div>
     <div class="row">
       <button class="btn ghost small" id="addCpu" type="button">+ CPU tank</button>
@@ -426,6 +432,7 @@ body.scope>:not(#c){display:none!important}
   </div>
 </section>
 
+<div id="talk"></div>
 <div id="serverMsg" hidden></div>
 <div id="vmsg" hidden></div>
 
@@ -436,6 +443,7 @@ body.scope>:not(#c){display:none!important}
 <script src="js/link.js"></script>
 <script src="js/world.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/voice.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
@@ -445,6 +453,7 @@ body.scope>:not(#c){display:none!important}
 <script src="js/ai.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/net.js"></script>
+<script src="js/voice-hub.js"></script>
 <script src="js/view.js"></script>
 <script src="js/step.js"></script>
 <script src="js/scope.js"></script>

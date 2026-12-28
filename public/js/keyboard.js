@@ -171,9 +171,9 @@ const Keys = (() => {
     const s = layout(p), el = document.createElement('div'), codes = gunKeys(p);
     el.className = 'seat'; el.style.setProperty('--me', p.color);
     el.innerHTML = `<p class="word" hidden></p><p class="how">${how(p)}</p>
-      <div class="tiles">${many ? `<b class="who">${esc(p.name)}</b>` : ''}${WEAPON_KEYS.map((w, i) => tile('gun', cap(codes[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}<u></u>${tile('fix', cap(s.ab.h), 'Repair', '#6ee08c')}${tile('strike', cap(s.call), 'Air strike', pickupOf('strike').css)}${tile('lock', cap(s.lock), 'Lock', '#ffd34d')}${tile('tilt', cap(s.raise) + cap(s.lower), 'Tilt', '#7fe3ff')}${tile('shot', '', '', '#fff')}${tile('shield', '', 'Shield', pickupOf('shield').css)}${tile('speed', '', 'Speed', pickupOf('speed').css)}</div>`;
+      <div class="tiles">${many ? `<b class="who">${esc(p.name)}</b>` : ''}${WEAPON_KEYS.map((w, i) => tile('gun', cap(codes[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}<u></u>${tile('fix', cap(s.ab.h), 'Repair', '#6ee08c')}${tile('strike', cap(s.call), 'Air strike', pickupOf('strike').css)}${tile('lock', cap(s.lock), 'Lock', '#ffd34d')}${tile('tilt', cap(s.raise) + cap(s.lower), 'Tilt', '#7fe3ff')}${tile('shot', '', '', '#fff')}${tile('shield', '', 'Shield', pickupOf('shield').css)}${tile('speed', '', 'Speed', pickupOf('speed').css)}${tile('mic', cap('KeyV'), '', '#6ee08c')}</div>`;
     const q = c => el.querySelector('.' + c);
-    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: printed, word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], fix: q('fix'), strike: q('strike'), lock: q('lock'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed') };
+    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: printed, word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], fix: q('fix'), strike: q('strike'), lock: q('lock'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed'), mic: q('mic') };
   }
   // Only what has changed is touched.
   const text = (el, t) => { const s = el.querySelector('span'); if (s._was !== t) { s._was = t; s.textContent = t; } };
@@ -209,6 +209,9 @@ const Keys = (() => {
     if (p.next) { const d = pickupOf(p.next); text(r.shot, `${d.name}: next shot`); if (r.shot._c !== d.css) { r.shot._c = d.css; r.shot.style.setProperty('--c', d.css); } state(r.shot, 'on'); }
     show(r.shield, !out && !!(p.shieldHold || p.shieldT > 0)); state(r.shield, 'on');
     show(r.speed, !out && p.boostT > 0); state(r.speed, 'on');
+    // One microphone at one computer, once somebody has turned the voice chat on.
+    const mic = Voice.mode();
+    show(r.mic, mic !== 'off' && here()[0] === p); text(r.mic, mic === 'talk' ? 'Mic on' : 'Muted'); state(r.mic, mic === 'talk' ? 'on' : '');
   }
 
   // The ring under the pointer while a strike is being placed. It is only drawn when nobody

@@ -407,3 +407,7 @@ $('#again').addEventListener('click', openSetup);
 $('#toLobby').addEventListener('click', toLobby);
 $('#endBtn').addEventListener('click', () => { if (phase !== 'over' && phase !== 'lobby') endSession(); });
 $('#muteBtn').addEventListener('click', () => { muted = !muted; $('#muteBtn').textContent = muted ? 'Sound off' : 'Sound on'; if (muted) players.forEach(stopTone); else initAudio(); });
+
+// Voice chat: its button in the lobby, and in the corner of everything else.
+Voice.mount($('#lobVoice'), { cls: 'box', label: true, first: true });
+Voice.mount($('#talk'), { cls: 'box', label: true });

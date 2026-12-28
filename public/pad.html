@@ -229,7 +229,7 @@ input:focus{outline:none;border-color:var(--fg)}
 #mapDrop:not(:disabled){animation:abpulse 1.2s ease-in-out infinite}
 #mapBack{flex:none;height:48px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--fg);font:800 13px var(--body);letter-spacing:.06em;text-transform:uppercase;touch-action:manipulation}
 #mapDrop:active,#mapBack:active{transform:scale(.97)}
-.mapping #abil,.mapping #aimZone,.mapping #status{display:none}
+.mapping #abil,.mapping #aimZone,.mapping .line{display:none}
 @media (max-height:460px) and (orientation:landscape){ .mapping .bar{display:none} }
 
 /* Looking down the scope. The picture is the game itself, drawn from the end of
@@ -314,7 +314,7 @@ input:focus{outline:none;border-color:var(--fg)}
   .prep>*,.prep .loadout>*{grid-column:2}
   .prep .pvslot{grid-column:1;grid-row:2/span 5;position:relative;min-height:84px}
   .prep .pv{position:absolute;inset:0;height:auto}
-  .covered #status{display:none}               /* the panel already says it */
+  .covered .line{display:none}                 /* the panel already says it */
   .prep h2{font-size:18px}
   .prep .last{font-size:11px}
   .prep .opt{padding:9px 5px;justify-content:center;min-height:42px}
@@ -376,6 +376,7 @@ input:focus{outline:none;border-color:var(--fg)}
 #fsBtn,#menuBtn{font-size:11px;padding:7px 9px}
 #fsBtn svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .sidebtns{display:flex;gap:6px}
+.line .vc{display:none}
 /* This page and the big screen are different versions of the game. */
 #stale{align-items:center;justify-content:center;gap:16px;text-align:center;z-index:30;background:var(--bg)}
 #stale p{margin:0;max-width:440px;line-height:1.5}
@@ -383,6 +384,13 @@ input:focus{outline:none;border-color:var(--fg)}
 @media (orientation:portrait){
   .bar{gap:8px}
   #ping:not(.bad){display:none}
+  /* The bar is full, so the microphone is on the line below it. */
+  .bar .vc{display:none}
+  .line{display:flex;align-items:center;gap:8px;height:38px}
+  .line .vc:not([hidden]){display:inline-flex}
+  .line .vcWho b{max-width:4.2em}
+  #status{flex:1;max-height:38px;overflow:hidden;line-height:1.15}
+  #status.big{font-size:17px}
   .controls{flex-direction:column}
   #mapZone{flex:3;flex-direction:column;order:-1}
   #mapCv{width:100%;height:0}
@@ -398,7 +406,9 @@ input:focus{outline:none;border-color:var(--fg)}
   #abil.scoped #buff{min-width:74px;padding:0 3px}
   #abil.scoped #lockBtn{width:64px}
 }
+@media (orientation:portrait) and (max-width:380px){ .bar{gap:6px} #ping{min-width:0;white-space:nowrap} #teamTag:not([hidden])~#ping{display:none} }
 </style>
+<link rel="stylesheet" href="voice.css">
 </head>
 <body>
 
@@ -435,7 +445,7 @@ input:focus{outline:none;border-color:var(--fg)}
       <button id="fsBtn" class="btn ghost" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     </div>
   </div>
-  <div id="status">Connecting...</div>
+  <div class="line"><div id="status">Connecting...</div></div>
   <div class="controls">
     <div id="stickZone" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Drive</div></div>
     <div id="abil">
@@ -501,11 +511,12 @@ input:focus{outline:none;border-color:var(--fg)}
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/link.js"></script>
+<script src="js/voice.js"></script>
 <script>
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 7;
+const PAGE_BUILD = 8;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -544,7 +555,7 @@ const modeReady = findMode().then(found => {
 const link = makeLink({
   id: myId, role: 'pad', onText: onMessage, say: t => setStatus(t, false),
   onOpen(){ setStatus(link.quiet ? 'The game is not answering. Its screen may be asleep or in the background.' : 'Connected. Waiting for the screen...'); if (asking) ask(); else hello(); },
-  onDown(){ clearTimeout(askT); linkLost(); if (!giveUpIfLost()) setStatus('Reconnecting...', false); },
+  onDown(){ clearTimeout(askT); Voice.lost(); linkLost(); if (!giveUpIfLost()) setStatus('Reconnecting...', false); },
 });
 
 // Everything we know about why this phone is not talking to the big screen,
@@ -558,6 +569,7 @@ async function showDiag(el){
     'page     ' + location.host + location.pathname + '   version ' + PAGE_BUILD,
     'mode     ' + (mode || 'deciding') + (room ? '   room ' + room : ''),
     ...link.info(),
+    Voice.info(),
     'library  ' + (window.Peer ? 'loaded' : 'MISSING') + '   webrtc ' + (window.RTCPeerConnection ? 'yes' : 'NO') + '   ice cfg #' + rtcPickName(),
     'ice test ' + ice,
     'session  ' + (everOpen ? 'was live' : 'never started') + (window.__fault ? '   fault ' + window.__fault : ''),
@@ -565,7 +577,11 @@ async function showDiag(el){
   ].join('\n');
 }
 
-function hello(){ if (!barred) raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined })); }
+function hello(){
+  if (barred) return;
+  raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined }));
+  if (mode === 'online') Voice.up(raw, true);
+}
 let askedAt = 0;
 const connect = () => { askedAt = performance.now(); link.start(mode, room); };
 
@@ -643,6 +659,7 @@ setInterval(() => raw(`p,${performance.now().toFixed(1)}`), 1000);
 
 // Closing the tab gives up the slot straight away, so nobody is left as a ghost.
 function sayGoodbye(){
+  Voice.down();
   if (!link.wanted) return;
   raw(JSON.stringify({ t:'bye' }));
   link.close();
@@ -690,6 +707,7 @@ function onMessage(data){
     return;
   }
   if (/^\{"t":"[wf]"/.test(data)) { Sight.feed(data); return; }      // the match itself, for the scope's picture
+  if (c0 === 118 || c0 === 86) { Voice.hear(data); return; }         // 'v', 'V' = somebody talking
   let m; try { m = JSON.parse(data); } catch(e){ return; }
   if (m.t === 'p') {
     const rtt = Math.round(performance.now() - m.ts);
@@ -711,6 +729,7 @@ function onMessage(data){
     if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
     else setStatus('Open the game on the big screen.', false);
   }
+  else if (m.t === 'vt' || m.t === 'vr') Voice.news(m);
   else if (m.t === 'here') answered(m);
   else if (m.t === 'play') toPhone();           // it is a phone that runs this game: there is no big screen to look at
   else if (m.t === 'full') setStatus('The game is full.', false);
@@ -999,6 +1018,8 @@ function goFullscreen(){
   } catch(e){}
 }
 $('#fsBtn').addEventListener('click', goFullscreen);
+Voice.mount($('.sidebtns'), { cls: 'box', first: true });
+Voice.mount($('.line'), { cls: 'box' });
 $('#fsBtn').hidden = !(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);      // iPhones have none
 
 // ---------- Power-ups ----------

@@ -107,6 +107,7 @@ function roomCode(fresh) {
 const links = new Map();            // client id -> { direct, relay, use }
 function startOnline() {
   net.mode = 'online';
+  Voice.up(VoiceHub.here);
   const code = { now: roomCode(false) };
   const live = l => (l && l.use === 'direct' && l.direct && l.direct.open ? 'direct' : l && l.relay ? 'relay' : l && l.direct && l.direct.open ? 'direct' : '');
   const linkOf = id => { let l = links.get(id); if (!l) links.set(id, l = { direct: null, relay: null, use: '' }); return l; };
@@ -255,7 +256,7 @@ function startOnline() {
 // calls in again. Joining afresh, on purpose, is always allowed.
 const removed = new Set();
 function kick(p) {
-  if (p.kind === 'pad') { removed.add(p.id); sendTo(p, { t: 'kick' }); }
+  if (p.kind === 'pad') { removed.add(p.id); sendTo(p, { t: 'kick' }); VoiceHub.drop(p.id); }
   removePlayer(p);
   netWorld();
 }
@@ -316,6 +317,7 @@ function onClientMsg(id, body) {
     if (p && p.scope && Number.isFinite(yaw) && Number.isFinite(pitch)) { p.scope.yaw = yaw; p.scope.pitch = clamp(pitch, -CFG.scopeDown, CFG.scopeUp); }
     return;
   }
+  if (c0 === 118) { VoiceHub.from(id, body); return; }        // 'v' = a bit of what they are saying
   let m; try { m = JSON.parse(body); } catch (e) { return; }
   let p = byId.get(id);
   const cl = clients.get(id);
@@ -340,6 +342,7 @@ function onClientMsg(id, body) {
     // brought one along, so they are asked to play on their phone like the rest.
     if (kind === 'pad' && joinPath !== '/pad' && !m.via && !p) { rawTo(id, '{"t":"play"}'); return; }
     clients.set(id, { kind, name, hand: !!m.hand });
+    VoiceHub.greet(id);
     if (kind === 'view') {
       rawTo(id, JSON.stringify({ t: 'welcome', v: BUILD, room: roomCodeNow, pad: padBase, tv: joinPath === '/pad' ? 1 : 0 }));
       netWorld(id);
@@ -358,8 +361,10 @@ function onClientMsg(id, body) {
     return;
   }
   if (m.t === 'need') { if (cl) netWorld(id); return; }
+  if (m.t === 'vc') { if (cl) VoiceHub.set(id, m); return; }
   if (m.t === 'bye' || m.t === 'close') {
     clients.delete(id);
+    VoiceHub.drop(id);
     if (!p) { refreshLobby(); return; }
     p.connected = false; p.input.x = p.input.y = p.input.ax = p.input.ay = 0; p.input.f = false; p.input.lock = false;
     p.scope = null; p.mapT = 0;
@@ -534,6 +539,7 @@ function netEvent(ev) { if (ROLE === 'host' && streamIds().length) { pendingEven
 
 function netWorld(onlyId) {
   if (ROLE !== 'host') return;
+  VoiceHub.touch();
   const ids = onlyId ? [onlyId] : streamIds();
   if (!ids.length) return;
   if (!onlyId) worldVer++;

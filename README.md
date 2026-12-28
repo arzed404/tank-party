@@ -7,7 +7,7 @@ A multiplayer tank battle for up to **8 players**, in the same room or far apart
 - **On phones alone.** Open it on a phone, press **Host a game**, and your friends join on theirs. Everybody sees the battle from right behind their own tank. [More about it](#on-phones-alone)
 - **On a big screen.** Open it on a laptop or TV and scan the QR code: the phones become the controllers and the whole arena is on the screen. (Anyone who would rather have the battle on their own phone picks that instead.) Friends who are not in the room can open the same game on **their own screen**.
 
-Four modes, two to four teams, four guns, and seven arenas full of roofless ruins, bridges and sniper nooks. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
+Four modes, two to four teams, four guns, and seven arenas full of roofless ruins, bridges and sniper nooks, and [voice chat](#voice-chat) for whoever wants it. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
 
 | On a phone of its own | On a big screen, with phones as controllers |
 |---|---|
@@ -86,6 +86,7 @@ The menu, at the top right, has the aim speed, the sound, the invitation for one
 | Start | Open your site, e.g. `https://tanks.yourdomain.com` | Double-click `start.bat` (or `node server.js`) |
 | Phones join | Scan the QR code, or type the room code | Scan the QR code (same Wi-Fi) |
 | Phones alone | Open the site on a phone | Open the PC's address on a phone, with `/play` after it. One game at a time |
+| [Voice chat](#voice-chat) | Yes | No |
 | How phones connect | Directly to the screen or phone that hosts (WebRTC) where the network allows it, otherwise through a relay on your own site | Through the small server on your PC |
 | Internet needed | Yes | No |
 
@@ -131,6 +132,25 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 **If a phone will not connect**, tap **Connection details**, on its join screen or on the panel that comes up when it has been trying for a while. It says which way in the phone is using, what the direct link and the relay are each doing, what the last error was, and which kinds of address the phone's network gives it. A screenshot of that is usually enough to tell what is wrong.
 
 **If the big screen closes mid-game**, or the phone that hosts, it says so on the way out and every phone drops straight back to the join screen rather than sitting there holding a controller for a game that is gone. Should the screen vanish without warning — a crash, a flat battery — the phones try to reconnect for 25 seconds and then give up the same way.
+
+## Voice chat
+
+| Ben is talking | Everything about it |
+|---|---|
+| ![A battle on a phone: a green mark beside Ben's name over his tank and at the top, next to the microphone](docs/screenshots/voice-talk.jpg) | ![The voice chat panel: Mute, Turn off, Everyone, My team, and who is in](docs/screenshots/voice-panel.jpg) |
+
+**It is off until you turn it on**, every time you open the game. Until then the microphone is not used, and you neither hear nor are heard.
+
+- **The microphone button** turns it on, and your browser asks whether the page may use the microphone. Press it again to **mute** yourself: you still hear the others. It is at the top right on a phone and on a controller, and beside **Players** and in the top right corner on a big screen. At a keyboard, `V` does the same once voice chat is on.
+- **The pill beside it** says how many are in, or who is talking. It opens the panel, where you can **just listen**, talk to **My team** only in a team game, silence one person for yourself, or turn it off.
+- Whoever is talking has a mark beside the name over their tank, and the game gets quieter while they do.
+- **People in the same room are not played to each other.** Everybody looking at one big screen counts as one room. If that screen has voice chat on, it plays the others to the whole room and the controllers stay silent. If you hold a controller but are somewhere else, on a video call for instance, tick **I am not in the same room as this game's screen**.
+- Two phones that each show their own picture cannot tell that they are side by side. If you sit together like that, one of you should leave it off, or wear headphones.
+- **Headphones are best.** Without them the game listens for its own loudspeaker and does not send that back, but two people talking at once over loudspeakers will cut each other off now and then.
+
+What you say goes to the screen or phone that hosts, and from there to the others, on the same line as the game: directly where the network allows it, otherwise through the relay on your site. Nothing is recorded. It takes about 2.5 KB a second for each person you hear, and only while they are talking.
+
+It needs a page opened over `https`, so it works on the website but not in local mode. An iPhone needs iOS 15 or later.
 
 ## Modes
 
@@ -345,6 +365,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 | Air strike | `E`, to the spot under the pointer | `L`, to the enemy your gun is closest to pointing at |
 | Lock | left `Shift` | right `Shift` |
 | Tilt the sniper | `R` and `F`, or the mouse wheel | `'` and `;` |
+| Mute or unmute yourself, once [voice chat](#voice-chat) is on | `V` | |
 
 <img src="docs/screenshots/keyboard.jpg" alt="The bar with the keys, and an air strike being placed" width="640">
 
@@ -395,10 +416,14 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/scope.js` | The picture inside the controller's scope, drawn there from the same stream |
 | `public/js/pad-scope.js` | The scope's controls on the controller |
 | `public/js/pad-map.js` | The air strike map on the controller |
+| `public/js/voice.js`, `public/voice.css` | Voice chat on every page: the microphone button, the panel, on and off |
+| `public/js/voice-hub.js` | Voice chat where the game is hosted: who hears whom |
+| `public/js/voice-worklet.js` | The sound itself: hearing when somebody talks, telling them from an echo, and playing the others smoothly |
+| `public/js/voice-worker.js` | Packs and unpacks voices with the Opus codec |
 | `public/js/keyboard.js` | Playing at a computer: keys, mouse and the bar that shows them |
 | `public/js/main.js` | The big screen's camera framing and frame loop |
 | `public/img/` | Pictures of the arenas for the phone's set-up page, and the app icon |
-| `public/vendor/` | Three.js r128, qrcode-generator, PeerJS 1.5.4 and the Saira Condensed font, stored locally |
+| `public/vendor/` | Three.js r128, qrcode-generator, PeerJS 1.5.4, the Opus codec and the Saira Condensed font, stored locally |
 | `server.js` | Local mode only: static server and relay (Node built-ins only) |
 | `api/relay.js` | The relay on the website, a Vercel Function |
 | `lib/relay.js` | The relay itself, used by both of those |

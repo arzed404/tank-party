@@ -282,7 +282,11 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 @keyframes blink{50%{opacity:.45}}
 #menuBtn{position:absolute;right:calc(var(--sr) - 4px);top:calc(var(--st) - 4px);width:44px;height:40px;display:grid;place-items:center;pointer-events:auto;color:rgba(255,255,255,.85);filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
 #menuBtn svg{width:24px;height:24px}
-#feed{position:absolute;right:calc(var(--sr) + 42px);top:var(--st);display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:calc(50% - var(--sr) - 180px);font-size:14.5px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
+#hud .vc{position:absolute;right:calc(var(--sr) + 41px);top:calc(var(--st) - 4px)}
+#ready .vc{margin:6px 0 0 -10px}
+#crew{position:relative}
+#crew .vc{display:none}
+#feed{position:absolute;right:calc(var(--sr) + 4px);top:calc(var(--st) + 38px);display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:calc(50% - var(--sr) - 84px);font-size:14.5px;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
 #feed div{max-width:100%;display:flex;align-items:center;gap:5px;padding:1px 8px;background:rgba(9,14,18,.5);white-space:nowrap;animation:feed 4.6s linear both}
 #feed svg{width:13px;height:13px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.9))}
 #feed div:nth-child(n+4){display:none}
@@ -367,7 +371,8 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 @keyframes jets{50%{box-shadow:inset 0 0 0 1.5px rgba(230,200,255,.8),0 0 0 8px rgba(201,139,255,.26)}}
 #nope{background:rgba(10,15,19,.7)}
 #nope.over{background:var(--hot);transform:scale(1.18)}
-body.lobbing #fix,body.lobbing #ads,body.lobbing #jets,body.lobbing #menuBtn,body.lobbing #feed{opacity:0;pointer-events:none}
+body.lobbing #fix,body.lobbing #ads,body.lobbing #jets,body.lobbing #menuBtn,body.lobbing #feed,body.lobbing #hud .vc{opacity:0;pointer-events:none}
+body.lobbing #hud .vc button{pointer-events:none}
 #tip{position:absolute;left:50%;top:calc(var(--st) + 60px);transform:translateX(-50%);padding:5px 14px;background:var(--glass);font-size:16px;color:#e9f0f4;white-space:nowrap}
 
 /* ---------- the scope ---------- */
@@ -389,7 +394,7 @@ body.lobbing #fix,body.lobbing #ads,body.lobbing #jets,body.lobbing #menuBtn,bod
 #pinchTip{position:absolute;left:0;right:0;top:14%;text-align:center;font-size:17px;text-shadow:0 1px 4px rgba(0,0,0,.9);opacity:0}
 #glass.new #pinchTip{animation:tip 4s ease-out both}
 @keyframes tip{0%,100%{opacity:0}10%,75%{opacity:1}}
-body.scoped #sight,body.scoped #fix,body.scoped #ads,body.scoped #jets,body.scoped #menuBtn,body.scoped #labels .tag,body.scoped #feed,body.scoped #radar,body.scoped #top,body.scoped #tip{display:none!important}
+body.scoped #sight,body.scoped #fix,body.scoped #ads,body.scoped #jets,body.scoped #menuBtn,body.scoped #hud .vc,body.scoped #labels .tag,body.scoped #feed,body.scoped #radar,body.scoped #top,body.scoped #tip{display:none!important}
 body.scoped #vital{z-index:1;left:calc(var(--sl) + 8px);top:calc(var(--st) + 8px);bottom:auto;transform:none}
 body.scoped #vital .hp{width:clamp(80px,14vw,130px);background:rgba(255,255,255,.2)}
 body.scoped #chips{order:1}
@@ -459,6 +464,12 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #menu,#menu.bare{width:100%}
   #menu .scroll{grid-template-columns:1fr}
   #warmBtn i{display:none}
+  #lobby .vc.flat{display:none}
+  #crew .vc:not([hidden]){display:inline-flex;position:absolute;right:12px;top:8px}
+  #crew>h3{line-height:30px}
+  #over .vcWho.talks :is(b,i){display:none}
+  #hud .vc{right:auto;left:calc(var(--sl) - 12px);top:calc(var(--st) + 90px);flex-direction:row-reverse}
+  #hud .vc::before,#hud .vc::after{right:auto!important;left:14px}
   #over header{flex-wrap:wrap}
   #over header>div:first-child{flex:1 1 100%}
   #over .tools{flex:1}
@@ -557,6 +568,7 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
 }
 /* And the smallest there are. */
 @media (orientation:landscape) and (max-width:600px){
+  #hud .vcWho b{max-width:3.8em}
   .gun dl div:nth-child(3){display:none}
   .guns.slim .gun{padding:0 9px}
   .guns.slim .gun b{font-size:15.5px}
@@ -572,6 +584,7 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   body.scoped #toast span{display:none}
 }
 @media (orientation:landscape) and (max-height:265px){
+  #feed div:nth-child(n+3){display:none}
   #rWho li{height:17px;font-size:13px}
   #matchBtn em{display:none}
   #tip{top:calc(var(--st) + 54px);font-size:15px}

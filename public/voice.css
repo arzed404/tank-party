@@ -1,0 +1,90 @@
+/* Voice chat (js/voice.js), the same on all three pages: the microphone button, the pill
+   beside it that says how many are in or who is talking, and the panel the pill opens. */
+.vc{position:relative;display:inline-flex;align-items:center;gap:4px;flex:none;color:#f3f6f8;font-weight:700;font-size:15px;line-height:1;white-space:nowrap}
+.vc[hidden],.vc [hidden],#voiceBox[hidden],#voiceBox [hidden]{display:none!important}
+.vc.left{flex-direction:row-reverse;justify-content:flex-end}
+.vc button,#voiceBox button{appearance:none;-webkit-appearance:none;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;cursor:pointer;pointer-events:auto;touch-action:manipulation;display:flex;align-items:center;justify-content:center;gap:6px}
+.vc svg,#voiceBox svg{display:block;width:22px;height:22px;flex:none;fill:currentColor;overflow:visible}
+.vc .o,#voiceBox .o{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.vc .cut{fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round}
+.vc .cut.b{stroke:#0b1014;stroke-width:6}
+.vcMic{position:relative}
+.vcMic svg{width:24px;height:24px}
+.vc:not(.box):not(.tool) .vcMic{width:44px;height:40px}
+.vc:not(.box):not(.tool) .vcMic svg{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.vc[data-now=off] .vcMic{color:rgba(243,246,248,.72)}
+.vc[data-now=listen] .cut:not(.b){stroke:#ff6a57}
+.vc[data-now=talk] .vcMic{color:#4fdc8a}
+.vc[data-now=talk] .cut,.vc[data-now=asking] .cut{display:none}
+.vc[data-now=asking] .vcMic{animation:vcAsk 1s ease-in-out infinite}
+@keyframes vcAsk{50%{opacity:.35}}
+/* This person is talking, and being heard. */
+.vc.hot .vcMic::before{content:"";position:absolute;left:50%;top:50%;width:36px;height:36px;margin:-18px 0 0 -18px;border-radius:50%;background:rgba(79,220,138,.3);box-shadow:0 0 0 2px rgba(79,220,138,.75)}
+.vc.hot .vcMic svg{position:relative}
+.vcWho{height:28px;padding:0 9px 0 7px!important;border-radius:14px;background:rgba(11,16,20,.7)!important}
+.vcWho svg{width:16px;height:16px}
+.vcWho b{max-width:5.6em;overflow:hidden;text-overflow:ellipsis;font-weight:800;line-height:1.3}
+.vcWho i{font-style:normal;opacity:.75}
+.vcWho.talks svg{color:#4fdc8a}
+/* As a button among the others: on the controller and the big screen, and on the pages of the phone that plays. */
+.vc.box{gap:6px;font-size:13px}
+.vc.box .vcMic{min-width:36px;height:34px;padding:0 9px;border:1px solid var(--line);border-radius:11px;background:var(--panel)}
+.vc.box .vcMic svg{width:19px;height:19px}
+.vc.box .vcMic span{font-weight:800;font-size:12px;letter-spacing:.05em;text-transform:uppercase}
+.vc.box .vcWho{height:34px;border-radius:11px;border:1px solid var(--line);background:var(--panel)!important}
+.vc.tool{gap:6px}
+.vc.tool .vcMic{min-width:44px;height:36px;padding:0 10px;background:rgba(255,255,255,.13);clip-path:var(--cut)}
+.vc.tool .vcMic svg{width:20px;height:20px}
+.vc.tool .vcWho{height:36px;border-radius:0;background:rgba(255,255,255,.13)!important;clip-path:var(--cut)}
+.vc:is(.box,.tool).hot .vcMic{background:#1f4c38}
+.vc:is(.box,.tool).hot .vcMic::before{display:none}
+/* The first time somebody else has it on: a word about it, right where it is turned on. */
+.vc[data-tip]::before,.vc[data-tip]::after{position:absolute;right:0;pointer-events:none;animation:vcTip .25s ease-out both}
+.vc[data-tip]::before{content:"";z-index:7;right:15px;top:calc(100% + 1px);border:7px solid transparent;border-top:0;border-bottom-color:#f3f6f8}
+.vc[data-tip]::after{content:attr(data-tip);z-index:6;top:calc(100% + 7px);width:max-content;max-width:290px;padding:8px 12px;border-radius:9px;background:#f3f6f8;color:#0c1115;font-size:15px;font-weight:700;line-height:1.25;letter-spacing:0;text-transform:none;text-align:left;white-space:normal;box-shadow:0 6px 22px rgba(0,0,0,.5)}
+.vc.left[data-tip]::before{right:auto;left:15px}
+.vc.left[data-tip]::after{right:auto;left:0}
+@keyframes vcTip{0%{opacity:0;transform:translateY(-5px)}}
+
+/* Not quite solid: Chrome leaves out the picture just above a solid panel that scrolls. */
+#voiceBox{position:fixed;z-index:70;top:calc(max(env(safe-area-inset-top,0px),10px) + 46px);right:max(env(safe-area-inset-right,0px),12px);width:min(330px,calc(100% - 24px));max-height:calc(100% - max(env(safe-area-inset-top,0px),10px) - 54px);
+  padding:12px 14px 14px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;outline:0;border-radius:12px;background:rgba(18,26,32,.985);color:#f3f6f8;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 14px 44px rgba(0,0,0,.6);font-weight:600;font-size:15px;line-height:1.3;text-align:left}
+#voiceBox header{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:0}
+#voiceBox h2{margin:0;font-size:19px;line-height:1;letter-spacing:.01em}
+#voiceBox header button{width:36px;height:32px;margin:-4px -8px -4px 0}
+#voiceBox header svg{width:18px;height:18px}
+#voiceBox p{margin:8px 0 0;font-size:15px;line-height:1.3;color:#c3d0d9;max-width:none;text-align:left}
+#voiceBox p:empty,#voiceBox ul:empty{display:none}
+#voiceBox .bad{color:#ffb0a3}
+#voiceBox .acts,#voiceBox .to{display:flex;gap:6px;margin-top:10px}
+#voiceBox .acts button,#voiceBox .to button{flex:1;height:40px;padding:0 10px;border-radius:9px;background:rgba(255,255,255,.12);font-weight:800;font-size:15px;white-space:nowrap}
+#voiceBox .acts .main{background:#ffd34d;color:#14100a}
+#voiceBox .to button{height:34px}
+#voiceBox .to button[aria-pressed=true]{background:#f3f6f8;color:#0c1115}
+#voiceBox ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:4px}
+#voiceBox li{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 2px 0 0;background:rgba(255,255,255,.06);border-left:4px solid var(--c);border-radius:4px}
+#voiceBox li b{margin-left:8px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:3.4em}
+#voiceBox li small{flex:1;font-size:13px;color:#9fb0bb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;padding-right:8px}
+#voiceBox li.on{background:rgba(79,220,138,.18)}
+#voiceBox li.on small{color:#8df0b4}
+#voiceBox li button{width:42px;height:38px}
+#voiceBox li button svg{width:20px;height:20px}
+#voiceBox li button[aria-pressed=true]{color:#ff6a57}
+#voiceBox .far{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:#c3d0d9;line-height:1.25}
+#voiceBox .far input{width:20px;height:20px;margin:0;flex:none;accent-color:#ffd34d}
+
+/* A phone on its side is not high: wider instead. */
+@media (max-height:350px){
+  #voiceBox{width:min(440px,calc(100% - 24px));padding:9px 12px 11px}
+  #voiceBox p{margin-top:5px}
+  #voiceBox .rows{display:flex;gap:6px}
+  #voiceBox .rows>*{flex:1;margin-top:8px}
+  #voiceBox :is(.acts,.to) button{height:36px;font-size:14px}
+  #voiceBox ul{margin-top:8px}
+  #voiceBox li{min-height:34px}
+  #voiceBox li button{height:34px}
+}
+
+/* The mark beside the name over a tank, while whoever drives it is talking. */
+.tag.talks .tn::before{content:"";display:inline-block;width:1.15em;height:1.15em;margin:-.2em .3em -.2em 0;vertical-align:baseline;background:no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%234fdc8a' stroke='%230b1014' stroke-width='1.6' paint-order='stroke'%3E%3Cpath d='M3 8.7h4.2L13 4v16l-5.8-4.7H3z'/%3E%3Cpath fill='none' stroke='%234fdc8a' stroke-width='2.4' stroke-linecap='round' d='M16.3 8.8a4.5 4.5 0 0 1 0 6.4M19 6a8.5 8.5 0 0 1 0 12'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:reduce){ .vc[data-now=asking] .vcMic{animation:none} }

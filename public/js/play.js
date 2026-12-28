@@ -58,7 +58,7 @@ const Play = (() => {
     if (leaving) return;
     leaving = true; document.body.classList.add('leaving');
     keep.set('tp_host', null); keep.set('tp_in', null);
-    if (Room.as === 'guest') View.hangUp(); else if (Room.as === 'host') announceEnd();
+    if (Room.as === 'guest') View.hangUp(); else if (Room.as === 'host') { Voice.down(); announceEnd(); }
     Room.as = '';
     setTimeout(() => location.replace(location.pathname + (/[?&]here\b/.test(location.search) ? '?here' : '')), 60);
   }

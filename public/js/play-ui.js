@@ -483,6 +483,15 @@ const UI = (() => {
     Play.quit();
   });
 
+  // ---- voice chat ----
+  // The button is over the picture and on every page round a match. In the lobby of a phone
+  // held upright there is no room for it at the top, so it is with the players there.
+  Voice.mount($('#hud'), { cls: 'air' });
+  Voice.mount($('#ready .title'), { cls: 'air left' });
+  Voice.mount($('#lobby .tools'), { cls: 'tool flat', first: true });
+  Voice.mount($('#crew'), { cls: 'tool tall' });
+  Voice.mount($('#over .tools'), { cls: 'tool', first: true });
+
   // ---- a word ----
   // One question or one piece of news, over everything else.
   let onGo = null, onNo = null;
