@@ -105,7 +105,7 @@ A phone and the screen or phone that hosts first try to talk **directly** (WebRT
 
 - **Nothing to set up.** `vercel.json` already switches it on. It needs Fluid compute, which is the default for Vercel projects.
 - **Where it runs.** `"regions"` in `vercel.json` says which data centre the relay is in: `bom1`, Mumbai. Everything a phone does travels there and back, so set it to [the one nearest to where you play](https://vercel.com/docs/regions). If a region is not available to your project the deployment fails and the site stays as it was; pick the next nearest.
-- **What it uses.** Vercel's free plan has a monthly allowance for functions. The host only stays connected to the relay around the time people join and while somebody is actually playing through it. A phone playing on its own picture takes about 6 KB a second through it, a controller under half a KB. The 10 GB of traffic in the free plan come to roughly 45 hours a month of eight phones all going through the relay, and to far more with a big screen and controllers. Phones that reach the host directly cost nothing.
+- **What it uses.** Vercel's free plan has a monthly allowance for functions. The host only stays connected to the relay around the time people join and while somebody is actually playing through it. A phone playing on its own picture takes about 6 KB a second through it, a controller under half a KB. The 10 GB of traffic in the free plan come to roughly 45 hours a month of eight phones all going through the relay, and to far more with a big screen and controllers. Phones that reach the host directly cost nothing, unless they use [voice chat](#voice-chat): whoever has it on stays connected to the relay as long as there is somebody to talk to, and takes about 3 KB a second through it while talking, and as much for each person who hears it.
 - **Long games.** Vercel ends every connection after five minutes (`maxDuration`). Both ends open the next one before that, and nobody notices.
 
 Local mode always needs everyone on the same Wi-Fi, and never uses the relay.
@@ -145,10 +145,14 @@ Guest screens get a 20 Hz stream of the match and smooth it out locally, so the 
 - **The pill beside it** says how many are in, or who is talking. It opens the panel, where you can **just listen**, talk to **My team** only in a team game, silence one person for yourself, or turn it off.
 - Whoever is talking has a mark beside the name over their tank, and the game gets quieter while they do.
 - **People in the same room are not played to each other.** Everybody looking at one big screen counts as one room. If that screen has voice chat on, it plays the others to the whole room and the controllers stay silent. If you hold a controller but are somewhere else, on a video call for instance, tick **I am not in the same room as this game's screen**.
-- Two phones that each show their own picture cannot tell that they are side by side. If you sit together like that, one of you should leave it off, or wear headphones.
-- **Headphones are best.** Without them the game listens for its own loudspeaker and does not send that back, but two people talking at once over loudspeakers will cut each other off now and then.
+- **Phones side by side find that out by themselves**, once both of you have your microphone on and have said a few words. Both phones hear the same voices at the same moment, so they stop playing you to each other and say so. Otherwise your words would go round and round between them. If one of you walks out of the room, it is noticed after a few sentences. To hear each other all the same, with headphones on for instance, tap the loudspeaker beside the name in the panel.
+- **Headphones are best.** Without them the game listens for its own loudspeaker and does not send that back. Loud ones can still cut you off when two of you talk at once.
 
-What you say goes to the screen or phone that hosts, and from there to the others, on the same line as the game: directly where the network allows it, otherwise through the relay on your site. Nothing is recorded. It takes about 2.5 KB a second for each person you hear, and only while they are talking.
+**How it stays smooth.** Speech travels in pieces of 40 ms, and each of them takes two ways at once: down the line the game has, to the screen or phone that hosts and from there to the others, and straight to them through the relay on your site. Whichever comes first is played, so a busy phone or a hiccup on one of the ways is seldom heard. A piece that gets lost on both is made up from those around it. Every phone measures how evenly the others arrive and keeps only as much in hand as that takes, about a tenth of a second on a good line. When it needs more or less, it stretches or shortens the vowels a little instead of stopping. On a good line it takes 0.15 to 0.2 seconds from one mouth to the other ear.
+
+Nothing is recorded.
+
+**If somebody still sounds choppy**, tap **Details** at the bottom of the panel on the phone that hears it. It says how unevenly that voice arrives (`behind`, `ran dry`, `made up`), whether the phone itself could not keep up (`stood still`), and whether its loudspeaker comes back into its microphone (`echo`). A screenshot of that is usually enough to tell what is wrong.
 
 It needs a page opened over `https`, so it works on the website but not in local mode. An iPhone needs iOS 15 or later.
 
@@ -417,9 +421,9 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/pad-scope.js` | The scope's controls on the controller |
 | `public/js/pad-map.js` | The air strike map on the controller |
 | `public/js/voice.js`, `public/voice.css` | Voice chat on every page: the microphone button, the panel, on and off |
-| `public/js/voice-hub.js` | Voice chat where the game is hosted: who hears whom |
+| `public/js/voice-hub.js` | Voice chat where the game is hosted: who hears whom, and who is in the same room |
 | `public/js/voice-worklet.js` | The sound itself: hearing when somebody talks, telling them from an echo, and playing the others smoothly |
-| `public/js/voice-worker.js` | Packs and unpacks voices with the Opus codec |
+| `public/js/voice-worker.js` | Packs and unpacks voices with the Opus codec, sends them straight to the others as well, repairs what got lost, and listens for people in the same room |
 | `public/js/keyboard.js` | Playing at a computer: keys, mouse and the bar that shows them |
 | `public/js/main.js` | The big screen's camera framing and frame loop |
 | `public/img/` | Pictures of the arenas for the phone's set-up page, and the app icon |

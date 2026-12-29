@@ -124,7 +124,7 @@ const View = (() => {
     if (asking) { asking = 1; ask(); return; }
     vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen', v: BUILD, hand: PHONE ? 1 : undefined }));
     if (wantSeat) vsend(JSON.stringify({ t: 'seat', name: viewerName(), back: seated ? 1 : 0 }));
-    if (mode === 'online') Voice.up(vsend);
+    if (mode === 'online') Voice.up(vsend, { room: () => room, hurry: link.hurry });
   }
   function viewerName() {
     let n = null; try { n = localStorage.getItem('tp_name'); } catch (e) {}
@@ -141,7 +141,7 @@ const View = (() => {
       if (m.t === 'p') { pingMs = performance.now() - m.ts; face.ping(Math.round(pingMs)); return; }
       if (m.t === 'w') return applyWorld(m);
       if (m.t === 'f') return applyFrame(m);
-      if (m.t === 'vt' || m.t === 'vr') { Voice.news(m); return; }
+      if (/^v[ter]$/.test(m.t)) { Voice.news(m); return; }
       if (m.t === 'welcome') { if (m.v !== BUILD) { outdated(m.v || 0); return; } padUrl = m.pad || padUrl; room = m.room || room; face.welcome(m); return; }
       if (m.t === 'here') { here(m); return; }
       if (m.t === 'nohost') { clearTimeout(askT); face.news('nohost'); return; }

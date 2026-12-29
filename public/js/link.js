@@ -26,6 +26,28 @@ async function findMode() {
   return { mode: 'online', info: null };
 }
 
+// A second channel on a direct link, for what people say. The game's own channel delivers
+// everything, and in order, so that one lost packet holds up all that come after it. A word
+// is no use to anybody when it is late. This channel never waits for one. Instead every
+// message brings the one before it along once more, so it takes two lost in a row to miss any.
+const LANE = 77;                     // its number, the same at both ends: neither has to ask the other
+function makeLane(conn, onText) {
+  let dc = null, n = 0, last = '';
+  try { dc = conn.peerConnection.createDataChannel('voice', { negotiated: true, id: LANE, ordered: false, maxRetransmits: 0 }); } catch (e) { return null; }
+  // <number>|<message>|<the one before it>. Each is passed on once, and not always in order.
+  const had = new Set();
+  const pass = (k, text) => { if (!text || had.has(k)) return; had.add(k); if (had.size > 99) had.delete(had.values().next().value); onText(text); };
+  dc.onmessage = e => textOf(e.data, t => { const [k, now, was] = t.split('|'); pass(k - 1, was); pass(+k, now); });
+  return {
+    // Did it take it? If not, there is still the other channel.
+    send(text) {
+      if (dc.readyState !== 'open') return false;
+      if (dc.bufferedAmount < 8e3) { try { dc.send(`${++n}|${text}|${last}`); } catch (e) { return false; } last = text; }
+      return true;
+    },
+  };
+}
+
 // id: this device's own id · role: 'pad' or 'client'
 // onOpen(way, moved): there is a line to the game (moved: the same game, by another way)
 // onText(text): something the game said · onDown(): the line went dead; it redials by itself
@@ -153,7 +175,7 @@ function makeLink({ id, role, onOpen, onText, onDown = () => {}, say = () => {} 
       clearTimeout(limit); calls.delete(c);
       if (!want) { end(c); return; }
       const old = direct;
-      direct = c;
+      direct = c; c.lane = makeLane(c, heard);
       if (old) end(old);
       for (const other of [...calls]) end(other);
       up('direct');
@@ -228,6 +250,8 @@ function makeLink({ id, role, onOpen, onText, onDown = () => {}, say = () => {} 
     const s = way === 'relay' ? relay : way === 'local' ? ws : null;
     if (s && s.readyState === 1) s.send(text);
   }
+  // Something that is of no use when it is late: what somebody here is saying.
+  function hurry(text) { if (way !== 'direct' || !direct || !direct.lane || !direct.lane.send(text)) send(text); }
   // Hanging up for good. The goodbye that was just said gets a moment to leave.
   function close() {
     want = false; way = '';
@@ -254,5 +278,5 @@ function makeLink({ id, role, onOpen, onText, onDown = () => {}, say = () => {} 
     'last     ' + (lastErr || 'nothing reported'),
   ];
 
-  return { start, send, close, wake, info, get way() { return way; }, get wanted() { return want; }, get mode() { return mode; }, get quiet() { return quiet; } };
+  return { start, send, hurry, close, wake, info, get way() { return way; }, get wanted() { return want; }, get mode() { return mode; }, get quiet() { return quiet; } };
 }

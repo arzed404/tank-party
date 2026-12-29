@@ -6,7 +6,8 @@
 
 // net.send: to one of them. net.cast: the same words to several, which anyone who
 // is falling behind may miss - there is another picture of the match right after.
-const net = { mode: null, send: () => {}, cast: (ids, s) => { for (const id of ids) net.send(id, s); } };
+// net.hurry: the same, for what is no use to anybody when it is late.
+const net = { mode: null, send: () => {}, cast: (ids, s) => { for (const id of ids) net.send(id, s); }, hurry: (ids, s) => net.cast(ids, s) };
 const clients = new Map();         // client id -> { kind, name }
 // Where the controllers of this room open, and where people it invites are sent:
 // the same page, unless the game is running on a phone and there is no big screen.
@@ -18,6 +19,7 @@ let nextUp = () => 0;
 
 function rawTo(id, s) { if (ROLE === 'host') net.send(id, s); }
 function castTo(ids, s) { if (ROLE === 'host') net.cast(ids, s); }
+function hurryTo(ids, s) { if (ROLE === 'host') net.hurry(ids, s); }
 // News for one player alone. Whoever is playing on this very page is told directly.
 let tellMe = () => {};
 function sendTo(p, obj) { if (p && p.kind === 'touch') tellMe(obj); else if (p && p.kind === 'pad' && p.connected) rawTo(p.id, JSON.stringify(obj)); }
@@ -104,13 +106,13 @@ function roomCode(fresh) {
 // through the relay on this website where it does not (see link.js for the other
 // end of both). The relay is only used while somebody may need it: it has a
 // monthly allowance, and a game nobody is stuck outside of has no use for it.
-const links = new Map();            // client id -> { direct, relay, use }
+const links = new Map();            // client id -> { direct, lane, relay, use }
 function startOnline() {
   net.mode = 'online';
-  Voice.up(VoiceHub.here);
   const code = { now: roomCode(false) };
+  Voice.up(VoiceHub.here, { room: () => code.now });
   const live = l => (l && l.use === 'direct' && l.direct && l.direct.open ? 'direct' : l && l.relay ? 'relay' : l && l.direct && l.direct.open ? 'direct' : '');
-  const linkOf = id => { let l = links.get(id); if (!l) links.set(id, l = { direct: null, relay: null, use: '' }); return l; };
+  const linkOf = id => { let l = links.get(id); if (!l) links.set(id, l = { direct: null, lane: null, relay: null, use: '' }); return l; };
   net.send = (id, s) => {
     const l = links.get(id), way = live(l);
     if (way === 'direct') { try { l.direct.send(s); } catch (e) {} } else if (way === 'relay' && l.relay.readyState === 1) l.relay.send(`${id}|${s}`);
@@ -124,6 +126,10 @@ function startOnline() {
       else if (way === 'relay') { if (!by.has(l.relay)) by.set(l.relay, []); by.get(l.relay).push(id); }
     }
     for (const [ws, list] of by) if (ws.readyState === 1 && ws.bufferedAmount < 96e3) ws.send(`~${list.join(',')}|${s}`);
+  };
+  net.hurry = (ids, s) => {
+    const rest = ids.filter(id => { const l = links.get(id); return live(l) !== 'direct' || !l.lane || !l.lane.send(s); });
+    if (rest.length) net.cast(rest, s);
   };
   // Somebody's line opened or closed. With two of them, the newer is the one in use.
   const opened = (id, way, what) => { const l = linkOf(id); l[way] = what; l.use = way; onClientMsg(id, '{"t":"open"}'); };
@@ -225,6 +231,7 @@ function startOnline() {
       else setTimeout(() => { if (!conn.open) needRelay(60); }, 1300);
       conn.on('open', () => {
         const l = linkOf(id), old = l.direct;
+        l.lane = makeLane(conn, m => onClientMsg(id, m));
         opened(id, 'direct', conn);
         if (old && old !== conn) { try { old.close(); } catch (e) {} }
       });
@@ -361,7 +368,7 @@ function onClientMsg(id, body) {
     return;
   }
   if (m.t === 'need') { if (cl) netWorld(id); return; }
-  if (m.t === 'vc') { if (cl) VoiceHub.set(id, m); return; }
+  if (m.t === 'vc' || m.t === 'vn') { if (cl) VoiceHub.news(id, m); return; }
   if (m.t === 'bye' || m.t === 'close') {
     clients.delete(id);
     VoiceHub.drop(id);

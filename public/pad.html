@@ -516,7 +516,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 8;
+const PAGE_BUILD = 9;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -580,7 +580,7 @@ async function showDiag(el){
 function hello(){
   if (barred) return;
   raw(JSON.stringify({ t:'hello', v: PAGE_BUILD, name: myName, as:'pad', via: viaScreen || undefined, back: seated ? 1 : undefined }));
-  if (mode === 'online') Voice.up(raw, true);
+  if (mode === 'online') Voice.up(raw, { room: () => room, hurry: link.hurry, controller: true });
 }
 let askedAt = 0;
 const connect = () => { askedAt = performance.now(); link.start(mode, room); };
@@ -729,7 +729,7 @@ function onMessage(data){
     if (everOpen) leaveRoom('The game screen closed. Tap Join game when it is back.');
     else setStatus('Open the game on the big screen.', false);
   }
-  else if (m.t === 'vt' || m.t === 'vr') Voice.news(m);
+  else if (/^v[ter]$/.test(m.t)) Voice.news(m);
   else if (m.t === 'here') answered(m);
   else if (m.t === 'play') toPhone();           // it is a phone that runs this game: there is no big screen to look at
   else if (m.t === 'full') setStatus('The game is full.', false);
