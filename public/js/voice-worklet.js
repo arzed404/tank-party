@@ -65,7 +65,9 @@ class Gate {
       this.lag = -1; this.leak = Math.max(Math.min(this.leak, this.most + 3), this.leak - 2, -50); this.clean = this.leak < -34;
     }
   }
-  // And over the last half second: is the microphone only doing again what was played?
+  // And over the last half second: is the microphone only doing again what was played? As long as
+  // nobody knows how much later that would be, there are forty distances to try, and one of them is
+  // alike by chance: two people who begin to talk are, for a moment. So it takes a little more then.
   echoes(want) {
     if (this.clean) return false;
     const N = 26, from = this.lag < 0 ? 0 : Math.max(0, this.lag - 2), to = this.lag < 0 ? LATE - 1 : Math.min(LATE - 1, this.lag + 2);
@@ -81,7 +83,7 @@ class Gate {
       const r = xy / Math.sqrt(xx * yy);
       if (r > best && w > 2) { best = r; by = d / w; }
     }
-    if (best < want || by > Math.min(15, this.most + 12)) return false;
+    if (best < want + (this.lag < 0 ? 0.09 : 0) || by > Math.min(15, this.most + 12)) return false;
     if (this.lag >= 0) this.leak += 0.5 * Math.max(0, by - this.leak);
     return true;
   }

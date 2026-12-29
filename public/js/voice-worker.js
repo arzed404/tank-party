@@ -201,6 +201,7 @@ function fft(re, im) {                                       // two steps at onc
 // the game tells who has which, and who is to hear the person here (`ears`): p play it, and
 // k only have to know about it.
 let url = '', ws = null, dialing = null, tries = 0, timer = 0, ears = { p: [], k: [] }, to = ['', ''], names = new Map();
+let others = [], goal = '', moves = 0, going = 0;
 function dial() {
   clearTimeout(timer);
   if (!url || dialing) return;
@@ -212,9 +213,9 @@ function dial() {
     const d = JSON.parse(text), old = ws;
     if (d.t !== 'relay' || dialing !== s) return;
     clearTimeout(limit);
-    dialing = null; tries = 0; ws = s; s.i = d.i; aim();
+    dialing = null; tries = 0; ws = s; s.i = d.i; aim(); meet();
     if (old) setTimeout(() => old.close(), 2000);            // there may be something on its way yet
-    if (d.life) timer = setTimeout(dial, d.life * (700 + Math.random() * 120));   // the website cuts it off after a while
+    if (d.life) timer = setTimeout(() => { moves = 0; dial(); }, d.life * (700 + Math.random() * 120));   // the website cuts it off after a while
     postMessage({ way: `${d.i}.${d.me}` });
   };
   s.onclose = () => {
@@ -222,6 +223,16 @@ function dial() {
     if (dialing === s) dialing = null; else if (ws === s) { ws = null; postMessage({ way: '' }); } else return;
     if (!dialing) { clearTimeout(timer); timer = setTimeout(dial, Math.min(30e3, 800 * 2 ** tries++)); }
   };
+}
+// They can only meet at one and the same copy of the relay, and now and then the website is
+// running two. Then everybody goes to where most of them are, by dialing until they get there.
+function meet() {
+  if (!ws || dialing || going) return;
+  const n = { [ws.i]: 1 };
+  for (const a of others) { const i = a.split('.')[0]; n[i] = (n[i] || 0) + 1; }
+  const best = Object.keys(n).sort((a, b) => n[b] - n[a] || (a < b ? -1 : 1))[0];
+  if (best !== goal) { goal = best; moves = 0; }
+  if (best === ws.i) moves = 0; else if (++moves < 8) going = setTimeout(() => { going = 0; dial(); }, 200 + Math.random() * 800);
 }
 // Those of them that are at the same copy of the relay. The others get it the other way.
 function aim() { to = [ears.p, ears.k].map(l => ws ? l.filter(a => a.startsWith(ws.i + '.')).map(a => a.slice(ws.i.length + 1)).join(',') : ''); }
@@ -249,7 +260,7 @@ onmessage = e => {
   } else if (d.round) mouth = { postMessage: (play, give) => postMessage({ play }, give || []) };
   else if (d.said) said(d.said);
   else if (d.line !== undefined) { if (d.line && d.line === url && ws && !d.again) return; url = d.line; tries = 0; if (url) dial(); else { clearTimeout(timer); for (const s of [ws, dialing]) if (s) s.close(); } }
-  else if (d.names) { names = new Map(d.names); ears = d.ears; aim(); }
+  else if (d.names) { names = new Map(d.names); ears = d.ears; others = d.others || []; aim(); meet(); }
   else if (!m) return;
   else if (d.gone !== undefined) gone(d.gone);
   else heard(d);

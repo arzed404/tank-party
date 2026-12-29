@@ -78,7 +78,7 @@ const Voice = (() => {
   function own(again) {
     if (!worker) return;
     const away = list.filter(r => r.n !== me && !r.near);
-    worker.postMessage({ names: away.filter(r => r.way && !hushed.has(r.n)).map(r => [r.way, r.n]), ears });
+    worker.postMessage({ names: away.filter(r => r.way && !hushed.has(r.n)).map(r => [r.way, r.n]), ears, others: list.filter(r => r.way && r.n !== me).map(r => r.way) });
     if (line && away.length && codeOf()) worker.postMessage({ line: relayUrl({ role: 'voice', room: codeOf(), id: secret }), again });
   }
   function broken(e) {
@@ -378,7 +378,7 @@ const Voice = (() => {
       `sound    ${ctx ? `${ctx.state} ${ctx.sampleRate}, ${Math.round(1000 * (ctx.outputLatency || ctx.baseLatency || 0))} ms to the loudspeaker` : 'none'}, stood still ${still} ms${round ? ', by way of the page' : ''}`,
       `line     ${way ? `its own (${way.split('.')[0]}) and that of the game` : 'only that of the game'}`];
     if (echo) l.push(`sends    ${echo.sent} % of the time, ${echo.clean ? 'no echo' : echo.late < 0 ? 'no echo found so far' : `echo after ${echo.late} ms at ${echo.leak} dB`}`);
-    for (const [n, late, dry, made, cut] of played) l.push(`hears    ${(list.find(r => r.n === n) || { name: n }).name}: ${late} ms behind, ran dry ${dry} times, ${made} ms made up, ${cut} left out, ${short.get(n) || 0} % by the short way`);
+    for (const [n, late, dry, made, cut] of played) l.push(`hears    ${(list.find(r => r.n === n) || { name: n }).name}: ${late} ms behind, ran dry ${dry} times, ${made} ms made up, ${cut} left out${short.has(n) ? `, ${short.get(n)} % by the short way` : ''}`);
     return l.join('\n');
   }
   return { able, mount, up, lost, down, hear, news, info, turn, mode: () => mode };
