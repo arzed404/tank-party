@@ -10,7 +10,7 @@ const Own = (() => {
   const GAIN = 0.16, LOST = 2.6;               // how much of the difference is made up every time we hear, and when to give up and jump
   let g = null, said = null, idx = -1;         // the tank as worked out here; the last word on it; and its place on the list
   const trail = [];                            // where it has been: what we hear now is about back then
-  let loadedAt = 0, shotAt = -9, queued = null, rapid = 0, pulled = false;
+  let loadedAt = 0, shotAt = -9, rapid = 0, pulled = false;
   const now = () => performance.now() / 1000;
   const lag = () => Math.min(0.6, View.ping() / 1000) + 0.02;         // from a thumb moving to hearing what came of it
 
@@ -21,7 +21,7 @@ const Own = (() => {
     if (!said || !(said[6] & 1)) return;
     const t = now(), cool = said[9] || 0;
     // Loaded or not is the game's to say, once it has had time to hear about our last shot.
-    if (t - shotAt > lag() + 0.15) { loadedAt = cool > 0 ? t + cool - lag() : Math.min(loadedAt, t); rapid = said[6] >> 12 & 3; }
+    if (t - shotAt > lag() + 0.15) { loadedAt = cool > 0 ? t + cool - lag() : Math.min(loadedAt, t); rapid = said[6] >> 13 & 3; }
     if (!g) return;
     let past = trail[0];
     for (let i = trail.length - 1; i >= 0; i--) if (trail[i].t <= t - lag()) { past = trail[i]; break; }
@@ -42,10 +42,12 @@ const Own = (() => {
   function step(p, dt) {
     for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
     fly(dt);
-    if (!p.alive || !said || !(said[6] & 1)) { g = null; queued = null; return; }
+    if (!p.alive || !said || !(said[6] & 1)) { g = null; p.queuedShot = null; return; }
     if (!g) { start(); loadedAt = now() + said[9]; Thumbs.face(g.h); Thumbs.say(true); }
-    const go = phase === 'play' || phase === 'lobby', w = weaponOf(p), scoped = Thumbs.scoped();
-    g.boostT = p.boostT; g.carrying = p.carrying; g.scope = scoped;
+    const go = phase === 'play' || phase === 'lobby', aims = Thumbs.aiming();
+    p.scope = aims ? p : null;
+    const w = weaponOf(p);
+    g.weapon = p.weapon; g.boostT = p.boostT; g.carrying = p.carrying; g.scope = p.scope;
     const c = go ? Thumbs.drive(g) : { move: 0, turn: 0 };
     swing(g, c.turn, dt); roll(g, c.move, dt, c.way); offWalls(g); jostle(p);
     trail.push({ t: now(), x: g.x, y: g.y, z: g.z, h: g.h });
@@ -53,8 +55,9 @@ const Own = (() => {
 
     Object.assign(p, { x: g.x, y: g.y, z: g.z, h: g.h, vx: g.vx, vz: g.vz });
     p.cool = Math.max(0, loadedAt - now()); p.rapid = rapid;
-    p.scope = scoped ? p : null; p.elev = scoped ? Eye.pitch : 0;
-    p.tr = wrap((w.flat && !scoped ? assistAngle(p, Eye.yaw) : Eye.yaw) - p.h);
+    const by = aims && heldGun(p, Eye.yaw, Eye.pitch);
+    p.elev = by ? by.pitch : 0;
+    p.tr = wrap((by ? by.yaw : w.flat ? assistAngle(p, Eye.yaw) : Eye.yaw) - p.h);
     if (go) pull(p, w, Thumbs.gun(p));
     poseTank(p); fumes(p, dt);
   }
@@ -66,12 +69,9 @@ const Own = (() => {
       return;
     }
     if (gun.shot) View.sendInput(JSON.stringify({ t: 'lob', a: Math.round(gun.shot.ang * 1000), d: Math.round(gun.shot.dist * 10) }));
-    if (gun.lob) queued = null;
-    const shot = gun.shot || (queued && p.cool <= 0 ? queued : null);
-    if (shot) {
-      queued = null;
-      if (p.cool <= 0) { layGun(p, shot); shoot(p, w); } else if (p.cool < 0.3) queued = shot; else clunk(p);
-    }
+    if (gun.lob) p.queuedShot = null;
+    if (gun.shot) p.queuedShot = lobSpot(p, gun.shot);
+    if (p.queuedShot && p.cool <= 0) { layGun(p, lobAt(p, p.queuedShot)); p.queuedShot = null; shoot(p, w); }
     if (gun.lob) layGun(p, gun.lob);
     p.charging = p.dragAim = !!gun.lob;
     if (!gun.lob) p.charge = 0;
@@ -102,7 +102,7 @@ const Own = (() => {
     };
     const n = kind ? 1 : w.pellets;                         // a special shell is a single one, from a shotgun too
     for (let i = 0; i < n; i++) n > 1 ? add((i / (n - 1) - 0.5) * 2 * w.spread + rand(-0.02, 0.02), rand(-0.035, 0.035), rand(0.95, 1.08)) : add(0, 0, 1);
-    if (kind) sfxKill();
+    if (kind) sfxSpecial(kind);
     p.next = null;
     const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
     muzzleFx(p.x + fx * CFG.muzzleFwd, p.y + CFG.muzzleY, p.z + fz * CFG.muzzleFwd, fx, fz, w.key, n);

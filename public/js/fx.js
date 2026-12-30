@@ -151,9 +151,23 @@ function shake(a, x, z) {
 const SMOKE = PHONE ? { size: 0.7, grow: 0.66, op: 0.7 } : { size: 1, grow: 1, op: 1 };
 
 // A blast looks the same whoever simulated it, so guest screens replay it from an event.
-// A Kill Shot goes off red, with sparks.
-function blastFx(x, y, z, size, kill) {
-  const vs = size || 1;
+// A Kill Shot goes off red, with sparks. Of a shotgun's pellets there are seven at once and
+// more right behind them, so each of those is a spurt of its own and they share one bang.
+let burstAt = 0;
+function blastFx(x, y, z, size, how) {
+  const vs = size || 1, kill = how === 1;
+  if (how === 2) {
+    emit(x, y + 0.2, z, { count: 4, color: [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.5, grow: 2.2, life: 0.3, speed: 4.5, up: 2 });
+    emit(x, y + 0.2, z, { count: 3, color: [0x3a3632, 0x6b6157], size: 0.15, grow: 0.9, life: 0.6, speed: 7, up: 5, gravity: 22 });
+    emit(x, y + 0.4, z, { count: 1, color: [0x8b8f93, 0xa7abae], size: 0.7 * SMOKE.size, grow: 3 * SMOKE.grow, life: 1, speed: 1.6, up: 2, opacity: 0.5 * SMOKE.op });
+    if (Math.random() < 0.5) scorch(x, z, 0.8);
+    const now = performance.now();
+    if (now - burstAt < 60) return;
+    burstAt = now;
+    flash(x, y + 1, z, 2.6); shake(0.3, x, z);
+    soundAt(x, z); sfxBoom(0.75); soundAt();
+    return;
+  }
   emit(x, y + 0.3, z, { count: kill ? 26 : 18, color: kill ? [0xffffff, 0xff5a3c, 0xff2418] : [0xfff1a8, 0xffb347, 0xff6a2b], size: 0.6 * vs, grow: 2.6, life: 0.42, speed: 7 * vs, up: 3 });
   if (kill) {
     emit(x, y + 0.8, z, { count: 26, color: [0xff3b28, 0xffd0b8, 0xff7a4a], size: 0.2, grow: 0.3, life: 1, speed: 17, up: 8, gravity: 18 });
@@ -221,9 +235,12 @@ function sfxFire(weaponKey) {
   else if (weaponKey === 'cannon') { sfxNoise(0.2, 2600, 260, 0.33); sfxTone(0.18, 190, 55, 0.38); }
   else { sfxNoise(0.25, 2200, 200, 0.35); sfxTone(0.2, 160, 50, 0.4); }
 }
-// A Kill Shot leaves the barrel with a note of its own on top. After a quick shot the
+// A special shell leaves the barrel with a note of its own on top. After a quick shot the
 // next one goes in with a clack, and a higher one the fewer there are left.
-function sfxKill() { sfxTone(0.5, 1400, 180, 0.2, 'sawtooth'); sfxTone(0.4, 2100, 300, 0.08, 'square'); }
+function sfxSpecial(kind) {
+  if (kind === 'kill') { sfxTone(0.5, 1400, 180, 0.2, 'sawtooth'); sfxTone(0.4, 2100, 300, 0.08, 'square'); }
+  else { sfxTone(0.6, 120, 520, 0.2, 'sine'); sfxTone(0.6, 90, 380, 0.12, 'triangle'); }
+}
 function sfxQuick(left) { if (left) { sfxNoise(0.05, 5200, 2400, 0.22); sfxTone(0.06, 1500 - left * 240, 700, 0.12, 'square', 0.05); } }
 function sfxBoom(size) { sfxNoise(0.9 * size, 1400, 60, 0.7); sfxTone(0.7 * size, 90, 28, 0.6); }
 // A jet going over: noise that rises to a scream as it arrives and drops away behind it.

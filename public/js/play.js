@@ -178,7 +178,7 @@ const Play = (() => {
       const p = mine();
       if (p) Own.step(p, dt);
       for (const q of players) dress(q);
-      updateStrikes(dt);
+      updateStrikes(dt); updateHoles(dt);
     } else stepMatch(dt, now, dress);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
@@ -205,7 +205,7 @@ const Play = (() => {
     const at = UI.at();
     if (at === 'ready') return { way: 'front', who: me, p: me };
     if (at === 'play' || at === 'warm') {
-      if (Thumbs.scoped()) return { way: 'scope', who: me, p: me, yaw: Eye.yaw, pitch: Eye.pitch, zoom: Eye.zoom, kick: Thumbs.kick() };
+      if (Thumbs.aiming()) return { way: Thumbs.scoped() ? 'scope' : 'shoulder', who: me, p: me, yaw: Eye.yaw, pitch: Eye.pitch, zoom: Eye.zoom, kick: Thumbs.kick() };
       if (Thumbs.lobbing()) return { way: 'lob', who: me, p: me, yaw: Eye.yaw, dist: Eye.dist };
       return { way: 'chase', who: me, p: me, yaw: Eye.yaw, el: Eye.el };
     }

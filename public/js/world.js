@@ -232,9 +232,9 @@ function indexObstacles() {
       }
   }
 }
-function obstacleAt(x, y, z) {
+function obstacleAt(x, y, z, pad = 0) {
   for (const o of oCells.get(cellKey(Math.floor(x / OGRID), Math.floor(z / OGRID))) || NO_OBSTACLES) {
-    if (y < o.top && y > o.base - 0.3 && insideObstacle(o, x, z)) return o;
+    if (y < o.top + pad && y > o.base - 0.3 - pad && insideObstacle(o, x, z, pad)) return o;
   }
   return null;
 }
@@ -379,6 +379,10 @@ function crateIcon(kind, mat, ink) {
       add(new THREE.ConeGeometry(0.08, 0.2, 4), 0, -0.13, s * 0.53, ink);
       for (const x of [-0.16, 0, 0.16]) add(new THREE.BoxGeometry(0.045, 0.24, 0.05), x, -0.55, s * 0.325, ink);
     }
+  } else if (kind === 'hole') {
+    // The dark, with a ring of light around it.
+    add(new THREE.SphereGeometry(0.46, 18, 14), 0, 0, 0, ink);
+    for (const [r, thick, tip] of [[0.86, 0.085, 0.42], [0.64, 0.05, 0.42]]) { const o = add(new THREE.TorusGeometry(r, thick, 6, 36), 0, 0, 0); o.rotation.set(Math.PI / 2 - tip, 0.25, 0); o.scale.z = 0.5; }
   } else if (kind === 'rapid') {
     // Three shells in a row.
     for (const x of [-0.62, 0, 0.62]) {

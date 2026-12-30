@@ -292,8 +292,9 @@ function applyPickup(p, kind) {
     p.rapid = RAPID.shots; p.cool = 0;               // loaded there and then, and three times over
     for (let i = 0; i < RAPID.shots; i++) { sfxTone(0.06, 520 + i * 260, 420 + i * 260, 0.16, 'square', i * 0.09); sfxTone(0.05, 1800, 900, 0.07, 'triangle', i * 0.09); }
   } else {
-    p.next = kind;                                   // arms the next shot
-    sfxTone(0.16, 300, 300, 0.16, 'square'); sfxTone(0.3, 450, 900, 0.16, 'square', 0.14);
+    p.next = kind;                                   // arms the next shot, in place of anything armed before
+    if (kind === 'kill') { sfxTone(0.16, 300, 300, 0.16, 'square'); sfxTone(0.3, 450, 900, 0.16, 'square', 0.14); }
+    else { sfxTone(0.5, 90, 340, 0.24, 'sine'); sfxTone(0.5, 180, 640, 0.1, 'triangle'); }
   }
   emit(p.x, p.y + 1.4, p.z, { count: 14, color: [def.tint, 0xffffff], size: 0.26, grow: 1.5, life: 0.6, speed: 4.5, up: 2.4 });
   return def;

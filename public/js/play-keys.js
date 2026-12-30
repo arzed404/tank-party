@@ -8,9 +8,10 @@ const Desk = (() => {
   const DEG = Math.PI / 180;
   const TURN = 0.115 * DEG, RISE = 0.055 * DEG;          // radians for every pixel the mouse is moved
   const GLASS = 0.07 * DEG, EASE = 0.85;                 // down the scope, and how that slows down as it is zoomed in
+  const SHOULDER = 0.075 * DEG;                          // and with the camera at the gun's shoulder
   const SLOW = 18 * DEG, FAST = 140 * DEG, RAMP = 0.55;  // the arrow keys start out slow and are at full speed after so many seconds
   const JUMP = 600;                                      // more pixels than this at once is not a hand
-  const PEEK = 450;                                      // a right button held for longer than this has the scope only while it is held
+  const PEEK = 450;                                      // a right button held for longer than this aims only while it is held
   const K = KB_SCHEMES[0], GO = ['Space', 'Enter', 'NumpadEnter'];
   const cap = KeyName.cap, word = t => `<kbd>${t}</kbd>`, glyph = n => `<kbd class="m">${icon(n)}</kbd>`;
   const WASD = () => [K.up, K.left, K.down, K.right].map(cap).join('');
@@ -79,18 +80,20 @@ const Desk = (() => {
     if (Plan.isOpen()) { Plan.close(); return; }
     if (phase !== 'play') return;
     if (!p.strike) { UI.toast('No air strike', 'Drive over one first', pickupOf('strike').css, 1.4); return; }
-    if (Thumbs.scoped()) Thumbs.scope(false); else Thumbs.drop();
+    Thumbs.scope(false); Thumbs.drop();
     trig = ''; Plan.open();
   }
-  // The right button: the sniper's scope, or, with artillery in the air as it were, not this shot.
+  // The right button: the sniper's scope and the cannon's shoulder, or, with artillery in the
+  // air as it were, not this shot.
   function sight(on) {
-    if (!on) { if (peek && performance.now() - peek > PEEK && Thumbs.scoped()) Thumbs.scope(false); peek = 0; return; }
+    if (!on) { if (peek && performance.now() - peek > PEEK && Thumbs.aiming()) Thumbs.scope(false); peek = 0; return; }
     if (Plan.isOpen()) { Plan.close(); return; }
     if (Thumbs.lobbing()) { Thumbs.callOff(); trig = ''; return; }
-    if (Thumbs.scoped()) { Thumbs.scope(false); return; }
-    if (!weaponOf(mine()).elev) { UI.toast('No scope', 'Only the sniper has one', WEAPONS.sniper.tint, 1.2); return; }
-    trig = '';
+    if (Thumbs.aiming()) { Thumbs.scope(false); return; }
+    const w = weaponOf(mine());
+    if (!w.sight) { UI.toast('Nothing to aim down', 'The cannon and the sniper have it', w.tint, 1.4); return; }
     Thumbs.scope(true); peek = performance.now();
+    if (!Thumbs.firing()) trig = '';
   }
   function pull(by) { if (trig) return; Thumbs.squeeze(by); if (Thumbs.firing()) { trig = by; Thumbs.learnt('kFire'); } }
   function letGo(by) { if (trig !== by) return; trig = ''; if (Thumbs.firing()) Thumbs.release(true); }
@@ -102,7 +105,7 @@ const Desk = (() => {
     escaped = t;
     if (Plan.isOpen()) Plan.close();
     else if (Thumbs.lobbing()) { Thumbs.callOff(); trig = ''; }
-    else if (Thumbs.scoped()) Thumbs.scope(false);
+    else if (Thumbs.aiming()) Thumbs.scope(false);
     else if (UI.now() === 'warm') UI.home();
     else UI.menu();
   }
@@ -197,6 +200,7 @@ const Desk = (() => {
     const k = UI.sens();
     if (Thumbs.lobbing()) { Thumbs.turn(-dx * TURN * 0.8 * k, 0); Thumbs.reach(Math.exp(-dy * 0.0036 * k)); }
     else if (Thumbs.scoped()) { const g = GLASS * k / Eye.zoom ** EASE; Thumbs.turn(-dx * g, -dy * g); }
+    else if (Thumbs.aiming()) Thumbs.turn(-dx * SHOULDER * k, -dy * SHOULDER * 0.8 * k);
     else Thumbs.turn(-dx * TURN * k, -dy * RISE * k);
     if ((moved += Math.abs(dx)) > 700) Thumbs.learnt('kLook');
   }
@@ -258,7 +262,7 @@ const Desk = (() => {
     document.body.classList.toggle('aim', want && !Plan.isOpen() || locked);
     if (p && p.wish && !fixed(p)) { const w = p.wish; p.wish = null; Do.gun(w, true); }
     if (trig && !Thumbs.firing()) trig = '';
-    const live = Thumbs.live(), glass = Thumbs.scoped(), x = held(K.right) - held(K.left), y = held(K.up) - held(K.down);
+    const live = Thumbs.live(), glass = Thumbs.scoped(), aims = Thumbs.aiming(), x = held(K.right) - held(K.left), y = held(K.up) - held(K.down);
     Thumbs.push(x, y);
     if (live && (x || y)) Thumbs.learnt('kDrive');
     // The arrow keys look about, for a laptop without a mouse.
@@ -271,7 +275,7 @@ const Desk = (() => {
     lx = clamp(lx + edge, -1, 1);
     if (Thumbs.lobbing()) { Thumbs.turn(-lx * v * 0.5, 0); Thumbs.reach(Math.exp(ly * dt * 0.9)); }
     else if (glass) { const g = lerp(6, 34, turning * turning) * DEG * dt / Eye.zoom ** EASE; Thumbs.turn(-lx * g, ly * g * 0.7); }
-    else Thumbs.turn(-lx * v, ly * v * 0.3);
+    else Thumbs.turn(-lx * v * (aims ? 0.55 : 1), ly * v * (aims ? 0.2 : 0.3));
   }
 
   // ---------------- What the keys do, and what is ready ----------------
@@ -289,7 +293,7 @@ const Desk = (() => {
     if (vc) (vc.querySelector('kbd') || vc.appendChild(document.createElement('kbd'))).textContent = KeyName.of('KeyV');
     root.setProperty('--ka', JSON.stringify(KeyName.of(K.left))); root.setProperty('--kd', JSON.stringify(KeyName.of(K.right)));
     for (const el of document.querySelectorAll('.keylist')) el.innerHTML = [
-      [WASD(), 'Drive'], [word('Mouse'), 'Look and aim'], [word('Click') + word('Space'), 'Fire'], [word('Right click'), 'Sniper scope'],
+      [WASD(), 'Drive'], [word('Mouse'), 'Look and aim'], [word('Click') + word('Space'), 'Fire'], [word('Right click'), 'Aim closely'],
       [K.guns.map(cap).join(''), 'Pick a gun'], [cap(K.ab.h), 'Repair'], [cap(K.call), 'Air strike'], [cap('KeyV'), 'Microphone'], [word('Esc'), 'Menu'],
     ].map(([k, t]) => `<div><dt>${k}</dt><dd>${t}</dd></div>`).join('');
   }
@@ -310,7 +314,7 @@ const Desk = (() => {
       fill(el, mineNow && p.alive ? loaded : 0);
     });
     show(parts.fix, !lob && p.alive); show(parts.jets, p.strike && phase === 'play' && !lob && p.alive);
-    show(parts.sight, p.alive && (lob || !!w.elev)); text(parts.sight, lob ? 'Keep the shell' : glass ? 'Close' : 'Scope');
+    show(parts.sight, p.alive && (lob || !!w.sight)); text(parts.sight, lob ? 'Keep the shell' : Thumbs.aiming() ? 'Close' : w.sight === 'glass' ? 'Scope' : 'Aim');
     show(parts.zoom, glass); text(parts.zoom, Eye.zoom.toFixed(1).replace('.0', '') + '×');
     text(parts.fix, cd > 0 ? `Repair<small>${Math.ceil(cd)}</small>` : 'Repair');
     state(parts.fix, cd > 0 || p.hp >= 0.999 ? 'dim' : p.hp < 0.45 ? 'lit need' : 'lit'); fill(parts.fix, 1 - cd / AB.h.total);
@@ -327,7 +331,8 @@ const Desk = (() => {
     if (!k('kLook')) return 'Move the mouse to look and aim';
     if (w.charge && !k('kLob')) return `Hold ${word('Click')}, move the circle, let go`;
     if (!k('kFire')) return `${word('Click')} to fire`;
-    if (w.elev && !k('kScope')) return `${word('Right click')} for the scope`;
+    if (w.sight === 'glass' && !k('kScope')) return `${word('Right click')} for the scope`;
+    if (w.sight === 'shoulder' && !k('kScope2')) return `${word('Right click')} to aim along the barrel`;
     return '';
   }
 

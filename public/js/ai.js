@@ -82,7 +82,7 @@ function aiGoal(p) {
 // does the rest. Stand still close by and it will not miss; keep crossing in
 // front of it and it is about even odds. `lob` is how badly artillery judges
 // where a moving tank will be when the shell comes down.
-const AIM = { still: 0.05, cross: 0.35, own: 0.012, fresh: 0.07, settle: 0.6, lob: 0.45 };
+const AIM = { still: 0.05, cross: 0.35, own: 0.012, fresh: 0.07, settle: 0.6, lob: 1.35 };
 function aiAim(p, tg, w, dist, clear, dt) {
   const ai = p.ai;
   if (ai.eyeOn !== tg) { ai.eyeOn = tg; ai.track = 0; }
@@ -97,14 +97,14 @@ function aiAim(p, tg, w, dist, clear, dt) {
   const k = 1 - Math.exp(-dt * 8);
   ai.sway += (ai.swayTo - ai.sway) * k; ai.farOff += (ai.farTo - ai.farOff) * k;
   if (w.flat) return leadAngle(p, tg, w) + ai.sway * off;
-  // A lobbed shell is in the air for a second and more, so where it has to come
-  // down is a guess at where they will have got to by then.
+  // A lobbed shell is in the air for up to a second, so where it has to come down is
+  // a guess at where they will have got to by then.
   let d = dist, x = tg.x, z = tg.z;
   for (let i = 0; i < 2; i++) {
     const t = lobTime(w, d) * 0.8;
     x = tg.x + tg.vx * t; z = tg.z + tg.vz * t; d = Math.hypot(x - p.x, z - p.z);
   }
-  const miss = AIM.still * d + AIM.lob * Math.hypot(tg.vx, tg.vz) * lobTime(w, d);
+  const miss = AIM.still * d * 1.4 + AIM.lob * Math.hypot(tg.vx, tg.vz) * lobTime(w, d);
   ai.far = d + ai.farOff * miss;
   return Math.atan2(x - p.x, z - p.z) + ai.sway * miss / Math.max(8, d);
 }
@@ -147,9 +147,11 @@ function aiCover(p, tg, reach, dt) {
   return ai.hide;
 }
 // How long it has to have had somebody in its sights before it dares to shoot,
-// and from how close it is worth the shell: a shotgun is saved for close up.
-const AIM_TIME = { cannon: 0.25, shotgun: 0.15, sniper: 1, artillery: 0.3 };
-const AIM_NEAR = { shotgun: 8.5 };
+// and from how close it is worth the shell: a shotgun is saved for close up. After that
+// it is the gun that sets the pace, except where it is a quicker one than a finger's.
+const AIM_TIME = { cannon: 0.25, shotgun: 0.15, sniper: 0.8, artillery: 0.3 };
+const AIM_NEAR = { shotgun: 9.5 };
+const AIM_REST = { shotgun: [0.2, 0.6], sniper: [0.25, 0.65], artillery: [0.2, 0.8] };
 
 function aiControl(p, dt) {
   const ai = p.ai, out = { move: 0, turn: 0, fire: false };
@@ -211,14 +213,14 @@ function aiControl(p, dt) {
       // Laid the way a person lays it: the ring goes down where it is wanted and
       // the shell follows, without a gauge to fill up first.
       out.lob = null;
-      if (p.cool <= 0 && aimErr < 0.06 && ai.track >= AIM_TIME[w.key] && ai.far < reach * 0.98 && ai.far > 8.5) {
+      if (p.cool <= 0 && aimErr < 0.06 && ai.track >= AIM_TIME[w.key] && ai.far < reach * 0.98 && ai.far > lobReach()[0]) {
         ai.react -= dt;
-        if (ai.react <= 0) { out.shot = { ang: p.h + p.tr, dist: ai.far }; ai.react = rand(0.1, 0.4); }
+        if (ai.react <= 0) { out.shot = { ang: p.h + p.tr, dist: ai.far }; ai.react = rand(...AIM_REST.artillery); }
       }
     } else if (p.cool <= 0 && aimErr < 0.05 && clear && ai.track >= AIM_TIME[w.key] && aimDist < (AIM_NEAR[w.key] || reach * 0.92)) {
       // Once they are at it they keep the trigger down. A sniper aims every shot.
       ai.react -= dt;
-      if (ai.react <= 0) { out.fire = true; if (w.key === 'sniper') ai.react = rand(0.4, 0.9); }
+      if (ai.react <= 0) { out.fire = true; const rest = AIM_REST[w.key]; if (rest) ai.react = rand(...rest); }
     } else if (!clear) ai.react = rand(0.15, 0.4);
   }
 
@@ -258,6 +260,12 @@ function aiControl(p, dt) {
     if (danger) {
       const away = wrap(Math.atan2(p.x - danger.x, p.z - danger.z) - p.h);
       out.turn = clamp(away * 3, -1, 1); out.move = Math.abs(away) < 1.6 ? 1 : -1;
+    }
+    // And away from a black hole, straight out, for as long as it is open.
+    const hole = holes.find(h => h.t < HOLE.life && Math.hypot(h.x - p.x, h.z - p.z) < HOLE.reach + 1);
+    if (hole) {
+      const away = wrap(Math.atan2(p.x - hole.x, p.z - hole.z) - p.h);
+      if (Math.abs(away) < 1.7) { out.turn = clamp(away * 3, -1, 1); out.move = 1; } else { out.turn = clamp(wrap(away - Math.PI) * 3, -1, 1); out.move = -1; }
     }
     if (p.cd.h <= 0 && p.hp < 0.5) out.use = 'h';
   }

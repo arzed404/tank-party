@@ -175,8 +175,8 @@ input:focus{outline:none;border-color:var(--fg)}
 #lockBtn{flex:none;height:50px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--dim);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 #lockBtn small{font-weight:600;font-size:10px;opacity:.7}
 #lockBtn.on{border-color:var(--hot);color:#10161b;background:var(--hot)}
-/* The way into the sniper's scope. Only the sniper has one, and it stays clear
-   of the aim dial, where a thumb would keep landing on it. */
+/* The way into the sniper's scope, and to the cannon's shoulder. It stays clear of
+   the aim dial, where a thumb would keep landing on it. */
 #scopeBtn{flex:1;max-height:84px;min-height:46px;padding:0;border-radius:16px;border:2px solid rgba(142,234,255,.65);background:rgba(142,234,255,.13);color:#8eeaff;
   font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
 #scopeBtn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
@@ -264,6 +264,18 @@ input:focus{outline:none;border-color:var(--fg)}
 @keyframes hurt{0%{opacity:1}100%{opacity:0}}
 #scopeRead{position:absolute;left:50%;top:66%;transform:translateX(-50%);text-align:center;white-space:nowrap;font:800 15px var(--body);font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000,0 0 8px #000}
 #scopeRead b{display:block;font-size:17px;min-height:1.2em}
+/* Beside the cannon's barrel there is no glass: only a small cross where the shell will land. */
+#glass #scopeAt{display:none;inset:auto;left:0;top:0;width:76px;height:76px;margin:-38px 0 0 -38px;overflow:visible;stroke:#fff;stroke-width:2.2;stroke-linecap:round}
+#glass #scopeAt .edge{stroke:rgba(0,0,0,.5);stroke-width:4.4}
+#glass #scopeAt .in{stroke:#fff;stroke-width:2.4}
+#glass #scopeAt .dot{stroke:none;fill:#fff}
+#scope.shoulder #glass #scopeAt{display:block}
+#scope.shoulder #glass>svg:not(#scopeAt),#scope.shoulder .rim{display:none}
+#scope.foe #glass #scopeAt .in{stroke:#ff4b38}
+#scope.foe #glass #scopeAt .dot{fill:#ff4b38}
+#glass #scopeAt .mark{stroke-width:3}
+#scope.shoulder #scopeRead{top:auto;bottom:12px}
+#scope.shoulder #scopeTip{bottom:58px}
 /* Until somebody has done it once. */
 #scopeTip{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:none;padding:7px 14px;border-radius:999px;background:rgba(6,10,14,.72);border:1px solid rgba(142,234,255,.5);color:#c9f4ff;font:800 13px var(--body);white-space:nowrap}
 #scope.tip #scopeTip{display:block}
@@ -465,7 +477,7 @@ input:focus{outline:none;border-color:var(--fg)}
       <button type="button" class="ab" data-k="call" id="callBtn" style="--c:#c77dff" aria-label="Call the air strike">
         <svg viewBox="0 0 24 24"><path d="M12 1.5l1.5 3v4.7l8 4.8v2l-8-2.3v4.8l2.7 2v1.7L12 21.3l-4.2.9v-1.7l2.7-2v-4.8l-8 2.3v-2l8-4.8V4.5z"/></svg><span>Call</span></button>
       <div id="buff"><b>&mdash;</b><small>no pickup</small></div>
-      <button type="button" id="scopeBtn" hidden aria-label="Look down the scope">
+      <button type="button" id="scopeBtn" hidden aria-label="Aim down the gun">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg><span>Scope</span></button>
       <button type="button" id="lockBtn">Lock<small>assist</small></button>
     </div>
@@ -492,7 +504,7 @@ input:focus{outline:none;border-color:var(--fg)}
   </div>
 </section>
 
-<section id="scope" class="off" aria-label="Sniper scope">
+<section id="scope" class="off" aria-label="Aiming down the gun">
   <div id="glass">
     <div class="rim"></div>
     <svg viewBox="-100 -100 200 200" aria-hidden="true">
@@ -501,10 +513,14 @@ input:focus{outline:none;border-color:var(--fg)}
       <circle class="dot" r="1"/>
       <path class="mark" d="M-14-14L-7-7M14-14L7-7M-14 14L-7 7M14 14L7 7"/>
     </svg>
+    <svg id="scopeAt" viewBox="-40 -40 80 80" aria-hidden="true">
+      <path class="edge" d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><path class="in" d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><circle class="dot" r="1.6"/>
+      <path class="mark" d="M-15-15l7 7M15-15l-7 7M-15 15l7-7M15 15l-7-7"/>
+    </svg>
     <div id="scopeRead"><b></b><span></span></div>
     <div id="scopeTip">Pinch to zoom in</div>
   </div>
-  <div id="scopeWait">Opening the scope&hellip;</div>
+  <div id="scopeWait">Opening&hellip;</div>
   <div id="scopeHp"><b></b></div>
   <div id="scopeStick" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Turn the gun</div></div>
   <button type="button" id="scopeFire" aria-label="Fire">
@@ -527,7 +543,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 10;
+const PAGE_BUILD = 11;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -1212,7 +1228,7 @@ function dials(now){
   const wn = cls === 'charging' ? `${w.name} ${Math.round(live.charge * 100)}%`
     : cls === 'cool' ? `${w.name} · reloading` : lobbing ? `${w.name} · ${Math.round(lerp(LOB_REACH[0], LOB_REACH[1], lobbing.frac))} m` : w.name;
   if ($('#fireWeapon').textContent !== wn) $('#fireWeapon').textContent = wn;
-  const ht = mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Reloading · hold on' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
+  const ht = mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Let go · it fires once loaded' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
       : live.locked ? 'Locked on · push out to fire' : 'Aim · push out to fire';
   if ($('#aimHint').textContent !== ht) $('#aimHint').textContent = ht;
 

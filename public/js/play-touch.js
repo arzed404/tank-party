@@ -4,11 +4,13 @@
 // one looks: dragging anywhere else turns the turret, and the gun points where
 // you look. FIRE can be dragged as well, so the thumb on it goes on aiming.
 // Holding it with artillery puts up a ring to drag, and letting go is the shot.
-// Down the sniper's scope both go on doing what they did, and two fingers zoom. At a
-// computer the keys and the mouse do all of this, through the same calls (play-keys.js).
+// Down the sniper's scope both go on doing what they did, and two fingers zoom; and so
+// they do with the camera at the cannon's shoulder. At a computer the keys and the mouse
+// do all of this, through the same calls (play-keys.js).
 
 // Where this player is looking: the heading, how high the camera rides over the
-// tank, how far out the artillery's ring is, and the tilt and zoom of the scope.
+// tank, how far out the artillery's ring is, the tilt of the barrel while it is held by
+// hand, and the zoom of the scope.
 const Eye = { yaw: 0, el: Cam.LEVEL, dist: 20, pitch: 0, zoom: 1 };
 
 const Thumbs = (() => {
@@ -18,12 +20,14 @@ const Thumbs = (() => {
   const STICKY = 0.62;                                   // and how much of that is left with an enemy in the sights
   const EDGE = 20, SWEEP = 125 * DEG;                    // out of screen to drag across: it goes on turning by itself
   const GLASS = { drag: 0.15 * DEG, ease: 0.85, sticky: 0.7, closest: 6 };
+  const SHOULDER = 0.62;                                 // and of that, with the camera at the gun's shoulder
   const TWITCH = 14;                                     // how far a finger strays before it means it
   const el = { stick: $('#stick'), knob: $('#stick i'), fire: $('#fire'), fix: $('#fix'), ads: $('#ads'), jets: $('#jets'), nope: $('#nope'), tip: $('#tip'), glass: $('#glass'), zoom: $('#zoomBtn') };
 
   const held = new Map();                                // every finger on the picture or on FIRE
   const st = { f: null, x: 0, y: 0, sx: 0, sy: 0, m: 0 };
-  let trig = null, tapped = false, lob = false, shot = null, scoped = false, pinch = null, kick = 0, wasCool = 0;
+  // `aims`: the barrel is held by hand. `scoped`: and it is the sniper's, through the glass.
+  let trig = null, tapped = false, lob = false, shot = null, aims = false, scoped = false, pinch = null, kick = 0, wasCool = 0;
 
   const live = () => { const p = mine(); return !!p && p.alive && (UI.now() === 'play' || UI.now() === 'warm') && !UI.busy(); };
 
@@ -107,10 +111,10 @@ const Thumbs = (() => {
   }
 
   // ---------------- Looking about ----------------
-  // Round by `a`, and up by `up`: the camera behind the tank, or the gun down the scope.
+  // Round by `a`, and up by `up`: the camera behind the tank, or the gun itself.
   function turn(a, up) {
     Eye.yaw = wrap(Eye.yaw + a);
-    if (scoped) Eye.pitch = clamp(Eye.pitch + up, -CFG.scopeDown, CFG.scopeUp); else Eye.el = clamp(Eye.el - up, Cam.LOW, Cam.HIGH);
+    if (aims) Eye.pitch = clamp(Eye.pitch + up, -CFG.scopeDown, CFG.scopeUp); else Eye.el = clamp(Eye.el - up, Cam.LOW, Cam.HIGH);
   }
   // The artillery's ring, so many times as far out.
   function reach(times) { const [near, far] = lobReach(); Eye.dist = clamp(Eye.dist * times, near, far); }
@@ -130,7 +134,10 @@ const Thumbs = (() => {
     } else if (scoped) {
       const g = GLASS.drag * quick * k * (foe ? GLASS.sticky : 1) / Eye.zoom ** GLASS.ease;
       turn(-dx * g, -dy * g);
-    } else turn(-dx * TURN * quick * k * (foe ? STICKY : 1), -dy * RISE * k);
+    } else {
+      const g = TURN * quick * k * (foe ? STICKY : 1);
+      if (aims) turn(-dx * g * SHOULDER, -dy * g * SHOULDER * 0.7); else turn(-dx * g, -dy * RISE * k);
+    }
     if (f.kind === 'look' && Math.abs(f.x - f.x0) > 60) learnt('look');
   }
 
@@ -188,20 +195,23 @@ const Thumbs = (() => {
   press(el.nope, () => { endLob(false); say(true); });                                      // a finger to spare can call the shot off too
   function fix() { const p = mine(); if (p.cd.h <= 0 && p.hp >= 0.999) UI.toast('No damage', 'Keep it for when you need it', '#4fdc8a', 1.2); else Do.fix(); }
   press(el.fix, fix);
-  press(el.ads, () => scope(true));
+  press(el.ads, () => scope(!aims));
   press($('#adsOut'), () => scope(false));
   press(el.jets, () => { drop(); Plan.open(); });
   press(el.zoom, () => { Eye.zoom = Eye.zoom < 1.5 ? 2 : Eye.zoom < 3.5 ? 4 : 1; learnt('zoom'); });
 
-  // ---------------- The scope ----------------
+  // ---------------- Aiming down the gun ----------------
+  // Through the sniper's scope, or from beside the cannon's barrel.
   function scope(on) {
-    const p = mine();
-    if (on === scoped || (on && (!p || !live() || !weaponOf(p).elev))) return;
-    if (on) { Eye.yaw = wrap(p.h + p.tr); Eye.pitch = 0; Eye.zoom = 1; learnt(atDesk() ? 'kScope' : 'scope'); }       // where the gun points already, and zoomed right out
-    drop(true);
-    scoped = on;
-    document.body.classList.toggle('scoped', on); show(el.glass, on);
-    el.glass.classList.toggle('new', on && !known.has('zoom'));
+    const p = mine(), glass = on && !!p && weaponOf(p).sight === 'glass';
+    if (on === aims || (on && (!p || !live() || !weaponOf(p).sight))) return;
+    if (on) { Eye.yaw = wrap(p.h + p.tr); Eye.pitch = 0; Eye.zoom = 1; learnt((atDesk() ? 'kScope' : 'scope') + (glass ? '' : '2')); }       // where the gun points already, and zoomed right out
+    // At the shoulder nothing else changes, so a thumb that is firing or looking goes on with it.
+    if (glass || scoped) drop(true);
+    aims = on; scoped = glass;
+    document.body.classList.toggle('scoped', glass); show(el.glass, glass);
+    document.body.classList.toggle('shoulder', on && !glass);
+    el.glass.classList.toggle('new', glass && !known.has('zoom'));
     Do.scope(on); say(true);
   }
   // Two fingers on the same side of the picture are a pinch. One on each side is somebody
@@ -235,7 +245,7 @@ const Thumbs = (() => {
   }
   // On the phone that runs the game this is one of its seats.
   localSeats.touch = p => {
-    if (!scoped || !p.scope) return { ...drive(p), ...gun(p), lock: false };
+    if (!aims || !p.scope) return { ...drive(p), ...gun(p), lock: false };
     p.scope.yaw = Eye.yaw; p.scope.pitch = Eye.pitch;
     return { ...drive(p), ...gun(p), aim: null, lock: false };
   };
@@ -246,7 +256,7 @@ const Thumbs = (() => {
     if (Room.as !== 'guest' || !View.seated()) return;
     const t = performance.now();
     if (!now && t - sentAt < 32) return;
-    if (scoped) {
+    if (aims) {
       const z = `z,${Math.round(Eye.yaw * 1000)},${Math.round(Eye.pitch * 1000)}`;
       if (z !== sentZ) { sentZ = z; sentAt = t; View.sendInput(z); }
     } else sentZ = '';
@@ -263,12 +273,12 @@ const Thumbs = (() => {
   function tick(dt) {
     const p = mine(), on = live();
     if (!on && (held.size || trig || lob)) drop();
-    if (scoped && (!p || !p.alive || !on && !UI.busy() || (Room.as === 'host' && !p.scope))) scope(false);
+    if (aims && (!p || !p.alive || !on && !UI.busy() || (Room.as === 'host' && !p.scope) || weaponOf(p).sight !== (scoped ? 'glass' : 'shoulder'))) scope(false);
     if (!on) { say(false); return; }
     for (const f of held.values()) {
       if (f.kind === 'stick' || pinch) continue;
       f.push = f.x > Safe.w - EDGE && f.right ? Math.min(1, f.push + dt * 5) : 0;
-      if (f.push) Eye.yaw = wrap(Eye.yaw - SWEEP * f.push * UI.sens() * dt * (lob ? 0.45 : scoped ? 0.3 / Eye.zoom : 1));
+      if (f.push) Eye.yaw = wrap(Eye.yaw - SWEEP * f.push * UI.sens() * dt * (lob ? 0.45 : scoped ? 0.3 / Eye.zoom : aims ? SHOULDER : 1));
     }
     say(false);
   }
@@ -281,7 +291,7 @@ const Thumbs = (() => {
     wasCool = p.cool;
     const w = weaponOf(p), cd = p.cd.h, total = AB.h.total;
     gauge(el.fire, c01(1 - p.cool / w.reload)); el.fire.classList.toggle('cool', p.cool > 0.02);
-    show(el.ads, !!w.elev); show(el.jets, p.strike && phase === 'play');
+    show(el.ads, !!w.sight); el.ads.classList.toggle('on', aims); show(el.jets, p.strike && phase === 'play');
     gauge(el.fix, c01(1 - cd / total));
     const c = el.fix.classList;
     c.toggle('wait', cd > 0); c.toggle('full', cd <= 0 && p.hp >= 0.999); c.toggle('go', cd <= 0 && p.hp < 0.999); c.toggle('need', cd <= 0 && p.hp < 0.45);
@@ -296,7 +306,8 @@ const Thumbs = (() => {
     if (lob) return known.has('lob') ? '' : 'Drag the ring. Let go to fire.';
     if (!known.has('drive') || !known.has('look')) return 'Left thumb drives. Drag on the right to aim.';
     if (w.charge && !known.has('lob')) return 'Hold Fire, drag the ring, let go.';
-    if (w.elev && !known.has('scope')) return 'Tap the crosshair for the scope.';
+    if (w.sight === 'glass' && !known.has('scope')) return 'Tap the crosshair for the scope.';
+    if (w.sight === 'shoulder' && !known.has('scope2')) return 'Tap the crosshair to aim along the barrel.';
     return '';
   }
 
@@ -306,6 +317,6 @@ const Thumbs = (() => {
   addEventListener('touchmove', e => { if (e.cancelable && !e.target.closest('.scroll,input')) e.preventDefault(); }, { passive: false });
 
   rest();
-  return { tick, paint, drive, gun, face, say, scope, drop, take, stickSide, rest, scoped: () => scoped, lobbing: () => lob, kick: () => kick, live, stickFree: () => !st.f,
+  return { tick, paint, drive, gun, face, say, scope, drop, take, stickSide, rest, scoped: () => scoped, aiming: () => aims, lobbing: () => lob, kick: () => kick, live, stickFree: () => !st.f,
     push, turn, reach, zoom, squeeze, release, callOff, fix, learnt, knows, firing: () => !!trig };
 })();

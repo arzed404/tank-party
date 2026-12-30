@@ -514,12 +514,13 @@ function syncMaps(dt) {
 }
 
 // ---------------- Outgoing: guest screens and scopes ----------------
-// Looking down the scope: the gun follows the phone's crosshair, starting from
-// wherever it was already pointing. Coming out of it levels the barrel again.
+// Aiming down the gun, through the scope or from beside the barrel: it follows the
+// phone's crosshair, starting from wherever it was already pointing. Coming out of it
+// levels the barrel again.
 function openScope(p, on) {
   if (!on) { p.scope = null; p.elev = 0; }
-  else if (p.alive && weaponOf(p).elev && (phase === 'play' || phase === 'lobby')) {
-    p.scope = { yaw: wrap(p.h + p.tr), pitch: p.elev };
+  else if (p.alive && weaponOf(p).sight && (phase === 'play' || phase === 'lobby')) {
+    p.scope = { yaw: wrap(p.h + p.tr), pitch: weaponOf(p).elev ? p.elev : 0 };
     p.lockOn = null;
     netWorld(p.id);
   }
@@ -582,7 +583,7 @@ function netFrame(dt) {
   const f = {
     t: 'f', v: worldVer, ph: phase, cl: r2(clock), rd: round,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 12,
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 13,
       r2(p.charge), r2(p.elev), r2(p.cool), p.alive || !match.respawn ? 0 : p.hold ? -1 : r2(Math.max(0.01, p.respawnT))]),
     s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), shellSize(s.w, s.kind), players.indexOf(s.owner), ...(s.kind ? [SPECIAL.indexOf(s.kind) + 1] : [])]),
   };

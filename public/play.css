@@ -257,10 +257,10 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 #sight .load{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:var(--p,100) 100;transform:rotate(-90deg);opacity:0}
 #sight.cool .load{opacity:.9}
 #sight.cool .cross{opacity:.5}
-.quick{fill:#ffb04a;stroke:rgba(0,0,0,.6);stroke-width:1.4;opacity:0}
+.quick{fill:#ff86c4;stroke:rgba(0,0,0,.6);stroke-width:1.4;opacity:0}
 [data-quick="1"] .quick,[data-quick="2"] .quick,[data-quick="3"] .quick{opacity:1}
 #sight:is(.mate,.bare) .quick{opacity:0}
-[data-quick="1"] .quick :nth-child(n+2),[data-quick="2"] .quick :nth-child(3){fill:rgba(0,0,0,.35);stroke:rgba(255,176,74,.55)}
+[data-quick="1"] .quick :nth-child(n+2),[data-quick="2"] .quick :nth-child(3){fill:rgba(0,0,0,.35);stroke:rgba(255,134,196,.6)}
 .mark{stroke:#fff;stroke-width:3}
 .hit .mark{animation:mark .34s ease-out}
 .down .mark{stroke:#ff4b38;animation:mark .6s ease-out}
@@ -372,6 +372,8 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 #fix.need{animation:need 1s ease-in-out infinite}
 @keyframes need{50%{box-shadow:inset 0 0 0 1.5px rgba(140,255,190,.7),0 0 0 7px rgba(79,220,138,.28)}}
 #ads{right:calc(var(--sr) + 88px);bottom:calc(var(--sb) + 74px);color:var(--lens)}
+#ads.on{background:var(--lens);box-shadow:none;color:#0b1620}
+#ads.on>svg{filter:none}
 #jets{right:calc(var(--sr) + 22px);bottom:calc(var(--sb) + 108px);width:58px;height:58px}
 #nope{right:calc(var(--sr) + 2px);top:calc(var(--st) + 2px);width:58px;height:58px}
 #jets{color:#fff;background:rgba(134,62,196,.82);box-shadow:inset 0 0 0 1.5px rgba(230,200,255,.8);animation:jets 1.4s ease-in-out infinite}
