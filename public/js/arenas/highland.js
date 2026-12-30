@@ -60,8 +60,7 @@
   }
 
   arena({
-    key: 'highland', name: 'Highland Pass', blurb: 'A burn winds through the glen and only bridges cross it: the toll bridge, the old gatehouse, the mill. Standing stones, a crag to snipe from, and sheep in the way',
-    card: ['#b7c6c8', '#8a5f8c', '#62854a'],
+    key: 'highland', name: 'Highland Pass', blurb: 'A burn winds through the glen and only bridges cross it. Standing stones, a gatehouse, a crag to snipe from, and sheep in the way',
     sky: 0xc6d2d2, zenith: 0x6c93a8, hemi: [0xeaf2f2, 0x4a5640, 0.62], sun: [0xfff0d6, 0.84], sunAt: [0.4, 1, 0.42],
     look: { top: 0x928e82, side: 0x55534c, trim: 0xd6c88e, ramp: 0x8a7a58, chevron: 0x3f3a2a, band: 0x69665d, deck: 0x86694a, rail: 0x4f3a28, span: 'plank' },
     water: [[-0.55, 0x3f6f80, 'water', null, 0.8]], bank: [0x6f7a4c, 0x4a4436], line: [0xf5eccc, 0.45], grain: 'grass',

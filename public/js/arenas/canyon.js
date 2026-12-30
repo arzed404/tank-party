@@ -55,8 +55,7 @@
   const stalks = (x0, z0, nx, nz) => { for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const P = piece(x0 + i * 0.9 + mrand(-0.15, 0.15), z0 + j * 1.3, mrand(0, 3)), h = mrand(1.2, 1.8); P.box(0, 0, 0.07, h, 0.07, 0x7f9a42, 0, 0, false); P.slab(0.16, 0, 0.5, 0.04, 0.12, 0x8fae4a, h * 0.7, 0.5); P.slab(-0.16, 0, 0.5, 0.04, 0.12, 0x86a244, h * 0.5, -0.5); if (i % 2) P.box(0.05, 0, 0.13, 0.3, 0.13, 0xe0b84a, h * 0.62, 0, false); } };
 
   arena({
-    key: 'canyon', name: 'Red Canyon', blurb: 'A gorge right across the desert and three ways over it: a rock bridge, the old plank bridge and the railway. Ghost town, clay village and a sniper’s mesa',
-    card: ['#e6c39b', '#b8734a', '#73391f'],
+    key: 'canyon', name: 'Red Canyon', blurb: 'A gorge right across the desert with three ways over it. Ghost town, clay village, a railway and a sniper’s mesa',
     sky: 0xe9c9a2, zenith: 0x5f98b8, hemi: [0xfff0de, 0x80502e, 0.6], sun: [0xffe2b8, 0.84], sunAt: [0.55, 1, 0.38],
     look: { top: 0xb9704a, side: 0x73391f, trim: 0xf0cd8c, ramp: 0xa9693f, chevron: 0x56290f, band: 0x8a4a2a, deck: 0x8d6238, rail: 0x4a2f1a },
     water: [[-6.35, 0x4f9a94]], bank: [0xb06a42, 0x8f4c30, 0xc98a5a, 0x7a3d26, 0x96532f, 0x4a2618], line: [0xfff4e0, 0.42], grain: 'sand',

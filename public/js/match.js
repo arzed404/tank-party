@@ -2,8 +2,13 @@
 // Match flow: rounds, teams, respawns, and the objectives each mode runs on.
 
 const match = {
-  mode: 'lastman', mapKey: 'quarry', rounds: 5, target: 0, time: 0,
+  // Which game it is. That also says which guns there are.
+  get mode() { return this.game; },
+  set mode(k) { this.game = MODES[k] ? k : 'lastman'; gunsNow = gunsOf(this.game); },
+  game: 'lastman', mapKey: 'quarry', rounds: 5, target: 0, time: 0,
   teams: false, teamCount: 2, respawn: false,
+  seed: 1,                           // what is left to chance in a round, the same on every page
+  extra: false,                      // the time is up and nobody is ahead: the next one decides it
   sideOf: new Map(),                 // phone id -> side, for anybody who drops out and comes back
 };
 let phase = 'lobby', phaseT = 0, round = 0, endDelay = -1, clock = 0, outroMsg = '';
@@ -13,6 +18,7 @@ let abandonT = -1;
 
 function setPhase(ph, t = 0) { phase = ph; phaseT = t; syncPads(true); netWorld(); }
 function modeDef() { return MODES[match.mode] || MODES.lastman; }
+const sidesOf = mode => (MODES[mode] && MODES[mode].sides) || MAX_TEAMS;
 // How a team game stands: every side's score, the best of them, and the one
 // side holding it (-1 while it is shared).
 function standing() {
@@ -26,9 +32,19 @@ function scoreLine() {
 }
 
 // Best first: what the table after a session is sorted by.
+const RANK = ['kills', 'caps', '-deaths', 'wins'];
 function ranking() {
-  return players.slice().sort((a, b) =>
-    b.kills - a.kills || b.caps - a.caps || a.deaths - b.deaths || b.wins - a.wins || (b.hits / (b.shots || 1)) - (a.hits / (a.shots || 1)));
+  const by = modeDef().rank || RANK;
+  const worth = (p, k) => (k[0] === '-' ? -(p[k.slice(1)] || 0) : p[k] || 0);
+  return players.slice().sort((a, b) => {
+    for (const k of by) { const d = worth(b, k) - worth(a, k); if (d) return d; }
+    return (b.hits / (b.shots || 1)) - (a.hits / (a.shots || 1));
+  });
+}
+// Who is ahead where everybody plays for themselves: null while it is shared, or nobody has anything.
+function leader() {
+  const k = modeDef().count || 'kills', [a, b] = tanksInRound.slice().sort((p, q) => (q[k] || 0) - (p[k] || 0));
+  return a && a[k] > 0 && !(b && b[k] === a[k]) ? a : null;
 }
 
 // ---------------- Objectives ----------------
@@ -36,6 +52,7 @@ function buildObjectives() {
   if (objGroup) { scene.remove(objGroup); objGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   objGroup = new THREE.Group(); scene.add(objGroup);
   zones = []; flagState = [];
+  setUpRules();
   const z = teamLayout();
   if (modeDef().needs === 'zones') {
     for (const def of z.points) {
@@ -201,11 +218,13 @@ function updateObjectives(dt) {
 // reason to leave cover and meet in the open. One that is left lying there goes
 // up again and comes down in another place.
 let crates = [], dropT = 0;
+// How often and how many: some games have fewer of them.
+const dropsNow = () => ({ ...DROP, ...modeDef().drop });
 
 function resetDrops() {
   for (const c of crates.slice()) removeCrate(c);
   clearPopups();
-  crates = []; dropT = DROP.first;
+  crates = []; dropT = dropsNow().first;
 }
 transientClears.push(() => resetDrops());
 
@@ -218,6 +237,7 @@ function dropSpot(from) {
   for (const z of zones) keep.push([z.x, z.z, 3]);
   for (const f of flagState) keep.push([f.home.x, f.home.z, 5]);
   let free = NAV.drops.filter(s => keep.every(([x, z, d]) => Math.hypot(s.x - x, s.z - z) >= d));
+  if (rule().firm) free = free.filter(s => rule().firm(s.x, s.z));
   const up = free.filter(s => s.y > 1);
   if (up.length && Math.random() < 0.35) free = up;
   return free[(Math.random() * free.length) | 0];
@@ -226,16 +246,17 @@ function dropSpot(from) {
 // The next one out of the bag, but never two of the same thing at once.
 let dropBag = [];
 function drawKind(sent) {
+  const all = modeDef().bag || DROP_BAG;
   if (!dropBag.length) {
-    dropBag = DROP_BAG.slice();
+    dropBag = all.slice();
     for (let i = dropBag.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [dropBag[i], dropBag[j]] = [dropBag[j], dropBag[i]]; }
   }
   const i = dropBag.findIndex(k => !sent.some(d => d.key === k));
-  return i < 0 ? DROP_BAG.find(k => !sent.some(d => d.key === k)) : dropBag.splice(i, 1)[0];
+  return i < 0 ? all.find(k => !sent.some(d => d.key === k)) : dropBag.splice(i, 1)[0];
 }
 function spawnDrops() {
-  const sent = [];
-  for (let i = 0; i < DROP.count && crates.length < DROP.max; i++) {
+  const sent = [], { count, max } = dropsNow();
+  for (let i = 0; i < count && crates.length < max; i++) {
     const at = dropSpot(); if (!at) break;
     const def = pickupOf(drawKind(sent));
     dropCrate(at, def.key);
@@ -320,7 +341,8 @@ function grabDrop(c, p) {
 function updateDrops(dt) {
   if (phase === 'play') {
     dropT -= dt;
-    if (dropT <= 0 && crates.length < DROP.max) { dropT = DROP.every; spawnDrops(); }
+    const { every, max } = dropsNow();
+    if (dropT <= 0 && crates.length < max) { dropT = every; spawnDrops(); }
   }
   for (const c of crates.slice()) {
     if (!c.landed) {
@@ -335,7 +357,7 @@ function updateDrops(dt) {
       }
     } else {
       if (phase === 'play') c.left -= dt;
-      if (c.left <= 0) { moveCrate(c); continue; }
+      if (c.left <= 0 || groundHeight(c.x, c.z) < c.y - 0.5) { moveCrate(c); continue; }       // nobody came for it, or what it lay on is gone
       setCrateAlpha(c, crateAlpha(c.left));
       c.halo.material.opacity = (0.3 + Math.abs(Math.sin(clock * 3)) * 0.35) * c.alpha;
       c.box.position.y = 0.65 + Math.sin(clock * 2.2) * 0.07;
@@ -344,7 +366,7 @@ function updateDrops(dt) {
     }
     if (phase !== 'play') continue;
     for (const t of tanksInRound) {
-      if (!t.alive) continue;
+      if (!t.alive || t.undead) continue;
       // Waiting underneath works too: it is caught as it comes down to the turret.
       if (Math.hypot(t.x - c.x, t.z - c.z) < DROP.grab && Math.abs(t.y - c.y) < 3 && c.h - t.y < 2.8) { grabDrop(c, t); break; }
     }
@@ -406,16 +428,16 @@ function startSession(cfg) {
   if (!canStart()) return;
   initAudio();
   Object.assign(match, {
-    mode: cfg.mode, mapKey: cfg.map, rounds: cfg.rounds || 5, target: cfg.target || 0, time: cfg.time || 0,
+    mode: cfg.mode, mapKey: MODES[cfg.mode].arena ? match.mapKey : cfg.map, rounds: cfg.rounds || 5, target: cfg.target || 0, time: cfg.time || 0,
     teams: !!MODES[cfg.mode].teams, respawn: !!MODES[cfg.mode].respawn,
-    teamCount: clamp(cfg.teams || 2, 2, Math.min(MAX_TEAMS, players.length)),
+    teamCount: clamp(cfg.teams || 2, 2, Math.min(sidesOf(cfg.mode), players.length)),
   });
-  score.fill(0);
+  score.fill(0); dropBag = [];
   // Remember whether anyone joined by phone: a CPU-only session has nobody to lose.
   match.hadPads = players.filter(p => p.kind === 'pad').length;
   for (const p of players) { p.kills = p.deaths = p.wins = p.shots = p.hits = p.caps = p.streak = p.best = 0; p.waiting = false; p.carrying = null; }
-  match.lowClock = false; match.matchPoint = false;
-  match.sideOf = new Map();
+  match.lowClock = false; match.matchPoint = false; match.extra = false;
+  match.sideOf = new Map(); match.first = new Map();
   assignTeams();
   round = 0; match.mixStart = (Math.random() * MAPS.length) | 0;
   showStage('match');
@@ -424,7 +446,8 @@ function startSession(cfg) {
 }
 
 function roundMapKey() {
-  if (match.mapKey !== 'mix') return match.mapKey;
+  if (modeDef().arena) return modeDef().arena;
+  if (match.mapKey !== 'mix') return mapByKey(match.mapKey) ? match.mapKey : MAPS[0].key;
   return MAPS[(match.mixStart + round - 1) % MAPS.length].key;
 }
 
@@ -432,13 +455,13 @@ function nextRound() {
   round++;
   clearTransient();
   for (const p of players) { p.waiting = false; p.carrying = null; p.streak = 0; }
-  match.lowClock = false;
+  match.lowClock = false; match.seed = (Math.random() * 1e6) | 0;
   loadMap(roundMapKey());
   buildObjectives();      // the arena may already have been loaded, so the mode's objectives go in now
   tanksInRound = players.slice();
   if (match.teams) lineUp();
   else {
-    const at = scatterStarts(tanksInRound.length);
+    const at = startSpots(tanksInRound.length);
     tanksInRound.forEach((p, i) => { placeAt(p, at[i]); resetTank(p); });
   }
   for (const p of tanksInRound) for (const k in AB) p.cd[k] = AB[k].total;
@@ -466,9 +489,14 @@ function joinBeforeStart(p) {
   p.ready = false;
   tanksInRound.push(p);
   if (match.teams) { settleSides(); lineUp(); return; }
-  placeAt(p, scatterStarts(1, tanksInRound.filter(q => q !== p))[0]);
+  placeAt(p, startSpots(1, tanksInRound.filter(q => q !== p))[0]);
   resetTank(p);
 }
+// The time that is left - or what it is called when it has run out and nobody is ahead.
+const clockText = () => (match.extra && rule().decider ? rule().decider.name : mmss(clock));
+// Where a free-for-all begins, and where somebody comes back to: all over the arena,
+// unless the game has its own idea of it.
+const startSpots = (n, taken = []) => (rule().starts ? rule().starts(n, taken) : scatterStarts(n, taken));
 // Someone who turns up in the middle of a match with respawns gets a moment to
 // pick a gun, and drives in when they press SPAWN or it runs out. The sides are
 // settled by then, so they go where there are fewest, unless it is somebody who
@@ -500,21 +528,32 @@ function startRound() {
   if (phase !== 'ready') return;
   setPhase('intro', 3);
   const d = modeDef();
-  if (d.rounds) banner(`Round ${round}`, `of ${match.rounds} · ${MAP.name}`);
-  else banner(d.name, `${MAP.name} · first to ${match.target} ${d.unit}`);
+  if (d.rounds) banner(`Round ${round}`, `of ${match.rounds} · ${rule().brief || MAP.name}`);
+  else banner(d.name, `${MAP.name} · ${aimOf(match.mode, match.target, match.time)}`);
   renderReady();
   renderScorebar();
 }
 
+// Who a round goes to: the last one alive, or whoever the game says.
 function finishRound() {
-  const alive = tanksInRound.filter(t => t.alive);
-  if (alive.length === 1) { alive[0].wins++; outroMsg = `${alive[0].name} wins the round`; banner(alive[0].name, 'wins the round', alive[0].color); }
-  else { outroMsg = 'Draw'; banner('Draw', 'Nobody survived'); }
+  const { win, say } = rule().won ? rule().won() : { win: tanksInRound.filter(t => t.alive), say: '' };
+  for (const p of win) p.wins++;
+  if (win.length === 1) { outroMsg = `${win[0].name} wins the round`; banner(win[0].name, say || 'wins the round', win[0].color); }
+  else if (win.length) { outroMsg = `${win.map(p => p.name).join(' + ')} win the round`; banner(say || 'Survivors win', win.map(p => p.name).join(' · '), win[0].color); }
+  else { outroMsg = 'Draw'; banner('Draw', say || 'Nobody survived'); }
   setPhase('outro', 3.2);
   renderScorebar();
 }
 
 function finishMatch(reason) {
+  if (!match.teams) {
+    const top = leader(), d = modeDef(), n = top && top[d.count];
+    outroMsg = top ? `${top.name} wins` : 'Draw';
+    if (top) { top.wins++; banner(`${top.name} wins`, `${n} ${n === 1 ? d.unit.replace(/s$/, '') : d.unit}`, top.color); } else banner('Draw', reason || 'Nobody is ahead');
+    setPhase('outro', 3.6);
+    renderScorebar();
+    return;
+  }
   const { win } = standing();
   outroMsg = win < 0 ? 'Draw' : `${TEAMS[win].name} wins`;
   if (win < 0) banner('Draw', reason || scoreLine());
@@ -528,6 +567,7 @@ function endSession() {
   for (const p of players) {
     p.charging = false; p.strike = false; p.scope = null; p.mapT = 0; p.fresh = false; p.hold = false;
     p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; p.guide.count = 0;
+    p.undead = p.bomb = false; p.slowT = 0;
     stopTone(p);
   }
   setPhase('over');
@@ -544,8 +584,9 @@ function toLobby() {
   score.fill(0);
   match.teams = false; match.respawn = false; match.mode = 'lastman';
   for (const p of players) { p.team = null; p.carrying = null; recolor(p, COLORS[p.colorIdx % COLORS.length].hex); }
-  if (match.mapKey !== 'mix') loadMap(match.mapKey);
-  buildObjectives();      // the arena stays, its flags and points do not
+  // The arena stays, its flags and points do not. One that belongs to a single game is left.
+  if (match.mapKey !== 'mix' && mapByKey(match.mapKey)) loadMap(match.mapKey); else if (MAP.only) loadMap(MAPS[0].key);
+  buildObjectives();
   players.forEach((p, i) => { placeAtSpawn(p, i, CFG.maxPlayers); resetTank(p); });
   setPhase('lobby');
   renderReady();
@@ -570,6 +611,7 @@ const canSpawn = p => !p.alive && !p.waiting && match.respawn && phase === 'play
 // not under the gun of somebody who is waiting there, and never twice the same.
 function returnSpot(p) {
   const live = tanksInRound.filter(t => t.alive), foes = live.filter(t => isEnemy(p, t));
+  if (!match.teams) return startSpots(1, live)[0];
   const camp = NAV.spawns[match.teamCount][p.team];
   let best = camp[0], top = -1e9;
   for (const s of [...camp, ...camp.posts.flat()]) {
@@ -597,7 +639,7 @@ function spawnNow(p) {
 // advance. In the middle of a fight that is only a wish, for when they are next out, and
 // then the clock runs on: they had made up their mind before.
 function pickGun(p, w, ahead) {
-  if (!WEAPONS[w]) return;
+  if (!WEAPON_KEYS.includes(w)) return;
   if (phase === 'play' && p.alive) { if (ahead) p.wish = w; return; }
   if (canSpawn(p) && !ahead) p.hold = true;
   p.weapon = w; p.wish = null;
@@ -609,17 +651,24 @@ function updateFlow(dt) {
     if (!readyLeft() && !oneSided() && (players.some(needsReady) || !match.hadPads)) startRound();
   } else if (phase === 'intro') {
     phaseT -= dt;
-    if (phaseT <= 0) { setPhase('play'); bannerOff(); }
+    if (phaseT <= 0) { setPhase('play'); bannerOff(); if (rule().start) rule().start(); }
   } else if (phase === 'play') {
-    clock += match.time ? -dt : dt;
+    const busy = !!rule().busy && rule().busy();                // a goal is celebrated first, and the clock stands still for it
+    if (!busy) clock += match.time ? -dt : dt;
     tension();
     if (modeDef().rounds) {
-      const alive = tanksInRound.filter(t => t.alive).length;
-      if (alive <= 1 && endDelay < 0) endDelay = 1.3;
+      const over = rule().over ? rule().over() : tanksInRound.filter(t => t.alive).length <= 1;
+      if (over && endDelay < 0) endDelay = 1.3;
       if (endDelay >= 0) { endDelay -= dt; if (endDelay < 0) finishRound(); }
-    } else {
-      if (standing().top >= match.target) finishMatch();
-      else if (match.time && clock <= 0) finishMatch('Time');
+    } else if (!busy) {
+      const ahead = match.teams ? standing().win >= 0 : !!leader();
+      if (match.target && standing().top >= match.target) finishMatch();
+      else if (match.time && clock <= 0) {
+        // Level when the time is up: with `decider` the next one wins it, if it comes in time.
+        const d = rule().decider;
+        if (ahead || !d || clock < -d.time) finishMatch('Time');
+        else if (!match.extra) { match.extra = true; banner(d.name, d.say, '#ffd34d', 2.2); sfxTone(0.7, 420, 840, 0.16, 'triangle'); for (const p of players) sendTo(p, { t: 'buzz', ms: [80, 60, 160] }); }
+      }
     }
   } else if (phase === 'outro') {
     phaseT -= dt;
@@ -651,7 +700,8 @@ function tension() {
   if (top < edge) return;
   match.matchPoint = true;
   const d = modeDef();
-  banner('Match point', `${TEAMS[t].name} needs ${Math.max(1, match.target - top)} more ${d.unit}`, TEAMS[t].hex, 2);
+  const left = Math.max(1, match.target - top);
+  banner('Match point', `${TEAMS[t].name} needs ${left} more ${left === 1 ? d.unit.replace(/s$/, '') : d.unit}`, TEAMS[t].hex, 2);
   sfxTone(0.7, 420, 680, 0.14, 'triangle');
   for (const p of players) sendTo(p, { t: 'buzz', ms: p.team === t ? [40, 30, 40] : 200 });
 }

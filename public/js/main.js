@@ -66,6 +66,7 @@ function updateCamera(dt) {
       }
     }
     ty /= list.length;
+    if (rule().focus) for (const [x, y, z, r] of rule().focus()) take(x, y, z, r);
     // Wide enough to hold the whole arena when the round is spread across it,
     // because the point of framing everybody is that nobody falls off the edge -
     // and close enough to be worth watching when they are all in one corner.
@@ -101,6 +102,7 @@ function frame(now) {
     if (View.seated()) sendViewInput(dt); else Keys.done();
     Keys.update(dt);
     updateStrikes(dt); updateHoles(dt);
+    if (rule().draw) rule().draw(dt);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
     updateCamera(dt); updateLabels(); updateClock();

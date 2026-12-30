@@ -139,19 +139,28 @@ body.guest #matchBtn em,body.guest #goBtn{display:none}
 .sheet{position:absolute;inset:0;background:rgba(9,14,18,.95);padding:var(--st) calc(var(--sr) + 8px) 0 calc(var(--sl) + 8px);display:flex;flex-direction:column;gap:8px}
 .sheet .scroll{flex:1;min-height:0;padding-bottom:calc(var(--sb) + 8px);display:flex;flex-direction:column;gap:8px}
 .sheet .scroll>*{flex:none}
-#modeHint{display:none;margin-left:12px;color:var(--fg);font-weight:600;font-size:15px;letter-spacing:0;text-transform:none}
-#modeCards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-#modeCards button{background:var(--raise);text-align:left;padding:10px 12px;clip-path:var(--cut);display:flex;flex-direction:column;gap:3px}
-#modeCards b{font-weight:800;font-size:18px;text-transform:uppercase;line-height:1.05}
-#modeCards span{font-size:14px;line-height:1.15;color:var(--dim)}
+#modeHint{margin-left:12px;color:#d5dee4;font-weight:600;font-size:15.5px;letter-spacing:0;text-transform:none}
+#modeHint b{margin-right:8px;font-weight:800;color:var(--accent)}
+/* Four in the first row and five in the second, and no gap at the end of either. */
+#modeCards{display:grid;grid-template-columns:repeat(20,minmax(0,1fr));gap:7px}
+#modeCards button{grid-column:span 4;min-height:44px;display:flex;align-items:center;gap:9px;padding:5px 8px 5px 10px;background:var(--raise);text-align:left;clip-path:var(--cut)}
+#modeCards button:nth-child(-n+4){grid-column:span 5}
+#modeCards svg{flex:none;width:25px;height:25px;color:var(--accent)}
+#modeCards b{min-width:0;font-weight:800;font-size:16.5px;letter-spacing:.01em;text-transform:uppercase;line-height:1}
 #modeCards button[aria-pressed=true]{background:var(--accent);color:#14100a}
-#modeCards button[aria-pressed=true] span{color:#4a3c10}
+#modeCards button[aria-pressed=true] svg{color:inherit}
+#mapOwn{display:flex;align-items:center;gap:16px;background:var(--raise);clip-path:var(--cut)}
+#mapOwn i{flex:none;width:clamp(130px,30vw,300px);height:92px;background-size:cover;background-position:center}
+#mapOwn p{padding-right:12px}
+#mapOwn b{display:block;font-weight:800;font-size:21px;text-transform:uppercase;line-height:1.05}
+#mapOwn span{font-size:15px;line-height:1.2;color:#cfd9df}
 #mapCards{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);gap:8px;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;scrollbar-width:none;margin:0 -8px;padding:0 8px}
 #mapCards::-webkit-scrollbar{display:none}
 .map{position:relative;height:92px;overflow:hidden;text-align:left;clip-path:var(--cut);display:flex;flex-direction:column;justify-content:flex-end;padding:8px 10px}
 .map>*:not(.art){position:relative}
 .map b{font-weight:800;font-size:18px;text-transform:uppercase;line-height:1}
 .map span:not(.art){font-size:13px;color:#d5dee4;line-height:1.1}
+.map:last-child{grid-column:span 2}
 .map[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--accent)}
 .map[aria-pressed=true]::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--accent);pointer-events:none}
 .map[aria-pressed=true] b{color:var(--accent)}
@@ -180,6 +189,9 @@ body.guest #matchBtn em,body.guest #goBtn{display:none}
 .gun dl div{display:flex;flex-direction:column-reverse}
 .gun dt{font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);line-height:1.1}
 .gun dd{margin:0;font-weight:800;font-size:16px;line-height:1.05}
+.pips{display:flex;align-items:center;gap:2.5px;height:1.05em}
+.pips i{width:7px;height:10px;background:currentColor;opacity:.24;transform:skewX(-14deg)}
+.pips i.on{opacity:1}
 .gun[aria-pressed=true]{background:var(--c);color:#0c1115}
 .gun[aria-pressed=true] p,.gun[aria-pressed=true] dt{color:rgba(12,17,21,.78)}
 .gun[aria-pressed=true]::before{display:none}
@@ -193,6 +205,7 @@ body.guest #matchBtn em,body.guest #goBtn{display:none}
 #ready button,#out button{pointer-events:auto}
 #ready .title{position:absolute;left:calc(var(--sl) + 6px);top:var(--st);max-width:46%}
 #ready .title .k:not(:empty){color:var(--accent);margin-bottom:3px}
+#rLast svg{display:inline-block;width:18px;height:18px;margin-right:6px;vertical-align:-4px}
 #ready h2{font-size:31px;text-shadow:0 2px 12px rgba(0,0,0,.5)}
 #ready .title p{margin-top:3px;font-size:16px;color:#dbe4ea;text-shadow:0 1px 6px rgba(0,0,0,.7)}
 #ready .title p.warn{color:#ffb59f}
@@ -279,11 +292,21 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 #score .t.hot{color:#ff7a5c}
 #score .p{width:12px;height:12px;margin:8px 2px;background:var(--c);transform:skewX(-14deg)}
 #score .p.out{background:none;box-shadow:inset 0 0 0 1.5px var(--c);opacity:.45}
+#score .m{display:grid;place-items:center;width:18px;margin:0 1px;color:var(--c)}
+#score .m svg{width:17px;height:17px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+#score .m.con{animation:blink .5s steps(2) infinite}
+#score .s svg{display:inline-block;width:15px;height:15px;margin-right:5px;vertical-align:-2px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6))}
+#score .s small{margin-right:6px;font-size:14px;font-weight:800}
+#score .s.up{animation:rose .42s ease-out}
+@keyframes rose{40%{filter:brightness(1.7)}}
 #objs{display:flex;gap:4px}
 #objs>div{position:relative;min-width:26px;height:20px;padding:0 6px;font-weight:800;font-size:14px;line-height:20px;text-align:center;background:var(--glass);overflow:hidden}
 #objs>div>i{position:absolute;left:0;bottom:0;height:100%;background:var(--c);opacity:.85}
 #objs>div>b{position:relative;font-weight:800;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 #objs>div.con{animation:blink .5s steps(2) infinite}
+#objs>.ln{padding:0 9px;border-left:4px solid var(--c);font-weight:600;text-align:left;white-space:nowrap}
+#objs>.ln>b{margin-left:7px;color:#ffe6a6;font-variant-numeric:tabular-nums}
+#objs>.ln.con{animation:none;background:rgba(150,28,16,.82)}
 #objs svg{width:13px;height:13px;margin:3.5px 0;color:var(--c);position:relative}
 #objs .fl{display:flex;gap:5px}
 @keyframes blink{50%{opacity:.45}}
@@ -308,6 +331,13 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 #vital.mid .hp b{background:linear-gradient(180deg,#ffe07a,#f5b21f)}
 #vital.low .hp b{background:linear-gradient(180deg,#ff8f7c,#f0402a)}
 #hpNum{font-weight:800;font-size:18px;line-height:1;min-width:1.7em;text-shadow:0 1px 3px rgba(0,0,0,.8);font-variant-numeric:tabular-nums}
+/* What there is to know right now, for this player. */
+#say{grid-column:1/-1;display:flex;align-items:center;gap:9px;padding:3px 12px 4px;background:var(--glass);font-weight:600;font-size:17px;line-height:1.15;white-space:nowrap}
+#say b{font-weight:800;font-size:23px;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+#say.hot{background:rgba(168,32,18,.9)}
+#say.hot b{color:#ffe08a}
+#vital.bare :is(.hp,#hpNum){display:none}
+#chips:empty{display:none}
 #chips{grid-column:1/-1;display:flex;gap:4px;min-height:22px}
 #chips span{display:flex;align-items:center;gap:5px;height:22px;padding:0 8px 0 6px;background:var(--glass);color:var(--c);font-weight:800;font-size:14px;letter-spacing:.03em;text-transform:uppercase}
 #chips svg{width:14px;height:14px}
@@ -325,11 +355,13 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 .tag .tn{bottom:7px;font-weight:800;font-size:14px;line-height:1;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
 .tag .th{bottom:0;width:44px;height:4.5px;background:rgba(7,11,14,.65);box-shadow:0 0 0 1px rgba(7,11,14,.5)}
 .tag .th b{display:block;height:100%}
+#labels.whole .th{display:none}
 .tag .tb,.tag .tc{display:none}
-.tag.armed .tb{display:block;bottom:24px;font-weight:800;font-size:12px;line-height:1;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
+.tag.armed .tb{display:block;bottom:24px;width:auto;height:auto;border-radius:0;background:none;box-shadow:none;font-weight:800;font-size:12px;line-height:1;letter-spacing:.04em;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.8)}
 .dmg{font-weight:800;font-size:19px;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.9);color:#fff}
 .dmg i{font-style:normal;position:absolute;left:0;bottom:27px;transform:translateX(-50%);animation:dmg .85s ease-out both}
 .dmg.kill{color:#ff7a5c;font-size:23px}
+.dmg.gain{color:#ffd34d;font-size:24px}
 @keyframes dmg{0%{opacity:0;margin-bottom:-6px}12%{opacity:1}70%{opacity:1}100%{opacity:0;margin-bottom:26px}}
 .crate{font-weight:800;font-size:13px;line-height:1;letter-spacing:.04em;text-transform:uppercase;color:var(--c);white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.95),0 0 2px rgba(0,0,0,.9)}
 .crate>i{position:absolute;transform:translate(-50%,-100%);font-style:normal}
@@ -338,7 +370,8 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 .goal>div::before{content:"";position:absolute;inset:3px;background:rgba(9,14,18,.72);box-shadow:0 0 0 2px var(--c);transform:rotate(45deg)}
 .goal>div>b,.goal>div>svg{position:relative;color:var(--c)}
 .goal>div>svg{width:15px;height:15px}
-.goal>small{position:absolute;top:18px;left:0;transform:translateX(-50%);font-size:13px;font-weight:600;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.95)}
+.goal>small{position:absolute;top:18px;left:0;transform:translateX(-50%);font-size:13px;font-weight:600;line-height:1;white-space:nowrap;text-shadow:0 1px 3px rgba(0,0,0,.95)}
+.goal>small>b{font-weight:800}
 .goal>u{position:absolute;left:0;top:0;width:0;height:0}
 .goal>u::after{content:"";position:absolute;left:20px;top:-6px;border:6px solid transparent;border-left:8px solid var(--c)}
 .goal:not(.edge)>u{display:none}
@@ -455,6 +488,18 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
 #turnMe{position:absolute;left:50%;top:calc(var(--st) + 92px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 14px;background:var(--glass);font-size:15px;pointer-events:none;animation:tip 5s ease-out both;white-space:nowrap}
 #turnMe svg{width:22px;height:22px;color:var(--accent)}
 
+/* ---------- a tablet on its side: room for all the arenas at once ---------- */
+@media (orientation:landscape) and (min-height:560px){
+  #mapCards{grid-auto-flow:row;grid-template-columns:repeat(6,1fr);overflow:visible;margin:0;padding:0}
+  .map{height:17vh}
+  #mapOwn i{width:min(420px,38vw);height:clamp(120px,26vh,230px)}
+}
+/* Wide enough for all nine games side by side. */
+@media (orientation:landscape) and (min-width:940px) and (min-height:540px){
+  #modeCards{grid-template-columns:repeat(9,minmax(0,1fr))}
+  #modeCards button,#modeCards button:nth-child(-n+4){grid-column:auto;flex-direction:column;justify-content:flex-start;gap:8px;min-height:86px;padding:11px 5px 8px;text-align:center}
+  #modeCards svg{width:32px;height:32px}
+}
 /* ---------- held upright ---------- */
 @media (orientation:portrait){
   body:is([data-at=start],[data-at=wait]) #shade{background:linear-gradient(0deg,rgba(7,11,14,.96) 0,rgba(7,11,14,.8) 42%,rgba(7,11,14,0) 76%)}
@@ -468,7 +513,15 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #qr{width:118px}
   #roomCode{text-indent:0}
   #matchBtn{min-height:104px}
-  #modeCards{grid-template-columns:1fr 1fr}
+  #modeHint{display:block;margin:3px 0 0}
+  #modeCards{grid-template-columns:repeat(3,minmax(0,1fr))}
+  #modeCards button,#modeCards button:nth-child(-n+4){grid-column:auto;min-height:50px;gap:6px;padding:5px 3px 5px 7px}
+  #modeCards svg{width:22px;height:22px}
+  #modeCards b{font-size:clamp(12.5px,calc(7vw - 12.4px),16px)}
+  #mapOwn i{width:44%;height:clamp(92px,14vh,150px)}
+  #mapCards{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);overflow:visible;margin:0;padding:0}
+  .map{height:clamp(58px,9vh,120px);padding:7px 8px}
+  .map b{font-size:15px}
   .duo{grid-template-columns:1fr}
   #menu,#menu.bare{width:100%}
   #menu .scroll{grid-template-columns:1fr}
@@ -492,6 +545,7 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #out h2{bottom:calc(var(--sb) + 176px)}
   #rSides{min-width:0;width:100%}
   #rSides button{flex:1 1 0;min-width:0;padding:0 4px;font-size:14px}
+  #say{font-size:15.5px}
   #ready .foot{grid-template-columns:minmax(0,1fr)}
   body[data-at=ready] #shade{background:linear-gradient(0deg,rgba(7,11,14,.94) 0,rgba(7,11,14,.5) 44%,rgba(7,11,14,0) 58%,rgba(7,11,14,.5) 100%)}
   #radar{width:92px;height:92px}
@@ -523,6 +577,9 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #plan .side{left:calc(var(--sl) + 6px);width:auto;top:auto}
   #plan .side h2{margin:0}
 }
+@media (orientation:portrait) and (max-width:350px){
+  #modeCards button,#modeCards button:nth-child(-n+4){flex-direction:column;justify-content:center;gap:3px;padding:6px 2px;text-align:center}
+}
 /* A phone on its side: eight in the table without having to scroll. */
 @media (orientation:landscape) and (max-height:420px){
   #over td{padding:2px 10px}
@@ -552,9 +609,10 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #menu .scroll{gap:0 26px}
   .set{min-height:42px}
   .sheet .scroll{gap:6px}
-  #modeCards button{padding:8px 12px;justify-content:center}
-  #modeCards span{display:none}
-  #modeHint{display:inline}
+  #modeCards button{min-height:38px}
+  #modeCards svg{width:22px;height:22px}
+  #modeCards b{font-size:15.5px}
+  #mapOwn i{height:72px}
   #rWho{gap:2px}
   #rWho li{height:20px;font-size:14px}
   #fire{--w:80px}
@@ -640,7 +698,14 @@ html.desk #roomCode{font-size:40px}
 html.desk #inviteS{font-size:15.5px;max-width:230px}
 html.desk #crew .keylist{padding-top:12px;border-top:1px solid var(--line)}
 html.desk #goHint{font-size:15px}
-html.desk .map{height:clamp(92px,17vh,136px)}
+html.desk #mapCards{grid-auto-flow:row;grid-template-columns:repeat(6,1fr);overflow:visible;margin:0;padding:0}
+html.desk .map{height:clamp(64px,15vh,136px)}
+html.desk #mapOwn i{width:min(460px,40vw);height:clamp(118px,28vh,260px)}
+html.desk #mapOwn b{font-size:26px}
+html.desk #mapOwn span{font-size:17px}
+html.desk #say{font-size:20px}
+html.desk #say b{font-size:27px}
+@media (max-width:760px){html.desk #mapCards{grid-template-columns:repeat(3,1fr)}}
 html.desk #menu{width:min(720px,100%);padding-right:calc(var(--sr) + 4px)}
 html.desk #menu .keylist{margin-top:16px;grid-template-columns:1fr 1fr}
 html.desk #menu.bare{width:min(420px,100%)}
@@ -695,4 +760,4 @@ html.desk .gun kbd{font-size:13px;box-shadow:none}
 html.desk .gun[aria-pressed=true] kbd{background:rgba(12,17,21,.2);color:inherit}
 @media (max-width:1180px){ #keys .wpn:not(.on):not(.next) span{display:none} #keys .wpn:not(.on):not(.next){padding:0 8px} }
 @media (max-width:860px){ #keys .tile span{display:none} #keys .tile{padding:0 8px} }
-@media (prefers-reduced-motion:reduce){ #banner,#raid,#jets,#fix.need,#keys .tile,.goal.con>div::before,#objs>div.con{animation:none} }
+@media (prefers-reduced-motion:reduce){ #score :is(.m.con,.s.up),#banner,#raid,#jets,#fix.need,#keys .tile,.goal.con>div::before,#objs>div.con{animation:none} }

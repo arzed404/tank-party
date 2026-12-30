@@ -19,7 +19,7 @@ Four modes, two to four teams, four guns, [ten big arenas](#arenas) full of roof
 
 | The lobby on the phone that hosts | Artillery: drag the circle, let go to fire |
 |---|---|
-| ![Lobby on a phone: QR code, room code, the players, the arena and Start](docs/screenshots/play-lobby.jpg) | ![The camera high up behind the tank, with a red circle on an enemy 27 m away](docs/screenshots/play-lob.jpg) |
+| ![Lobby on a phone: QR code, room code, the players, the arena and Start](docs/screenshots/play-lobby.jpg) | ![The camera high up behind the tank, with a red circle on an enemy 26 m away](docs/screenshots/play-lob.jpg) |
 
 | Down the sniper's scope | Calling an air strike |
 |---|---|

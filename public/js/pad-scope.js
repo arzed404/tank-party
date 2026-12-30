@@ -18,7 +18,7 @@ const Sight = (() => {
   const box = $('#scope'), btn = $('#scopeBtn'), fireBtn = $('#scopeFire'), cross = $('#scopeAt'), hint = $('#scopeStick .hint'), tip = $('#scopeTip');
   const read = { who: $('#scopeRead b'), at: $('#scopeRead span') }, note = $('#toast');
   // What there is to look down: 'glass', the sniper's scope, 'shoulder', from beside the cannon's barrel, or nothing.
-  const sightOf = s => (WEAPONS[s.wp] || {}).sight || '';
+  const sightOf = s => gunNow(s).sight || '';
   const glass = $('#glass');
   let frame = null, eye = null, failed = false, asked = '', loadT = 0;
   let on = false, sure = false, waited = 0, hp = 1, over = false;             // over: over the shoulder, that is
@@ -112,7 +112,7 @@ const Sight = (() => {
     if (s.scope) sure = true;
     if (!allowed(s) || (sure && !s.scope) || over !== (sight === 'shoulder')) { close(); return; }
     if (s.hp < hp - 0.001) flashOn('hurt');
-    hp = s.hp;
+    hp = s.hp; $('#scopeHp').hidden = (MODES[s.mode] || {}).heal === false;
     $('#scopeHp b').style.width = Math.max(0, hp * 100) + '%';
   }
   function flashOn(cls) { box.classList.remove(cls); void box.offsetWidth; box.classList.add(cls); }
@@ -232,7 +232,7 @@ const Sight = (() => {
     waited = ready ? 0 : waited + dt;
     if (waited > 8) { close(); showPickup({ name: 'No picture', does: 'The scope did not open. Try again', css: '#ff8a5c' }); return; }
     // The ring round FIRE fills as the next shell goes in.
-    const w = WEAPONS[state.wp] || WEAPONS.sniper, cool = Math.max(0, live.cool - (performance.now() - live.at) / 1000);
+    const w = gunNow(state), cool = Math.max(0, live.cool - (performance.now() - live.at) / 1000);
     fireBtn.style.setProperty('--p', (1 - clamp(cool / w.reload, 0, 1)).toFixed(3));
     fireBtn.classList.toggle('cool', cool > 0);
     if (!ready) return;

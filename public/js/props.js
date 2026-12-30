@@ -10,6 +10,7 @@
 const shade = (color, k) => { const c = new THREE.Color(color).multiplyScalar(k); return c.setRGB(Math.min(1, c.r), Math.min(1, c.g), Math.min(1, c.b)).getHex(); };
 const mix = (a, b, t) => new THREE.Color(a).lerp(new THREE.Color(b), t).getHex();
 const hexOf = m => (typeof m === 'number' ? m : m.color.getHex());
+const cssHex = css => new THREE.Color(css).getHex();
 const matOf = m => (typeof m === 'number' ? std(m) : m);
 // Lit from within: bulbs, windows, embers.
 const glow = color => std(color, { glow: 1 });

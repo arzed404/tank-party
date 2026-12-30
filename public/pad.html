@@ -111,8 +111,11 @@ input:focus{outline:none;border-color:var(--fg)}
 #teamTag{white-space:nowrap;font:800 11px var(--body);letter-spacing:.1em;text-transform:uppercase;padding:4px 7px;border-radius:7px;border:1px solid var(--line)}
 #ping{font-size:11px;color:var(--dim);min-width:42px;text-align:right}
 #ping.bad{color:var(--danger)}
+.hp.none{visibility:hidden}
+.ab[hidden]{display:none}
 #status{text-align:center;font-weight:700;font-size:14px;min-height:19px;color:var(--dim)}
 #status.big{font-family:var(--display);font-size:21px;color:var(--fg)}
+#status.hot{color:#ff8a6a}
 
 /* Controls */
 .controls{flex:1;display:flex;gap:8px;min-height:0;position:relative}
@@ -461,7 +464,7 @@ input:focus{outline:none;border-color:var(--fg)}
     <div class="chip"><i id="swatch"></i><span id="myName">Player</span></div>
     <span id="teamTag" hidden></span>
     <div class="hp"><b id="hpFill"></b></div>
-    <div class="stat"><span id="kills">0</span><em>kills</em></div>
+    <div class="stat"><span id="count">0</span><em id="countOf">kills</em></div>
     <div id="ping">-- ms</div>
     <div class="sidebtns">
       <button id="menuBtn" class="btn ghost" type="button" hidden>Menu</button>
@@ -543,7 +546,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 11;
+const PAGE_BUILD = 13;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -798,12 +801,12 @@ function showRaid(foe, by){
   buzz([140, 60, 140]);
 }
 // The two things a phone decides: which gun, and before a team match, which side.
-const GUNS = `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
-  `<button type="button" class="opt" data-wp="${k}">${WEAPONS[k].name}<small class="b">${WEAPONS[k].blurb}</small></button>`).join('')}</div></div>`;
+const guns = () => `<div class="loadout"><div class="lbl">Your gun</div><div class="pvslot"></div><div class="grid">${WEAPON_KEYS.map(k =>
+  `<button type="button" class="opt" data-wp="${k}">${WEAPONS[k].name}<small class="b">${gunsOf(state.mode)[k].blurb}</small></button>`).join('')}</div></div>`;
 const SIDES = '<div class="loadout sides" hidden><div class="lbl">Your team</div><div class="grid"></div><div class="warn" hidden></div></div>';
 
 const ready = (title, button, last) => `<div class="prep"><header>${last ? `<div class="last">${esc(last)}</div>` : ''}<h2>${title}</h2></header>
-  ${SIDES}${GUNS}<div class="wait"></div>${button}</div>`;
+  ${SIDES}${guns()}<div class="wait"></div>${button}</div>`;
 
 // Everything that covers the controls is a panel. It is built once and then kept
 // up to date in place, so a button is never swapped out from under a thumb.
@@ -849,20 +852,19 @@ function setStatus(text, big){ const el = $(asking ? '#joinStatus' : '#status');
 
 // End of session: your rank, the full table, and a way out to another room.
 function resultsHtml(s){
-  const rows = (s.board || []).map((b, i) => {
-    const [name, col, kills, deaths, caps, team] = b;
+  const cols = MODES[s.mode].cols, own = (s.board || [])[s.rank - 1] || [];
+  const rows = (s.board || []).map(([name, col, ...got], i) => {
     const me = i + 1 === s.rank;
     return `<tr class="${me ? 'me' : ''}"><td class="rk">${i + 1}</td>
-      <td><span class="sw" style="background:${col}"></span>${esc(name)}</td>
-      <td class="kk">${kills}</td><td>${deaths}</td>${s.objcol ? `<td>${caps}</td>` : ''}</tr>`;
+      <td><span class="sw" style="background:${col}"></span>${esc(name)}</td>${got.map((v, n) => `<td${n ? '' : ' class="kk"'}>${v}</td>`).join('')}</tr>`;
   }).join('');
   const teamLine = s.teams && s.sc
     ? `<div class="tline">${s.sc.map((v, t) => [v, t]).sort((a, b) => b[0] - a[0]).map(([v, t]) => `<span style="color:${TEAMS[t].hex}">${TEAMS[t].name} ${v}</span>`).join('')}</div>` : '';
   return `<div class="resbox">
     <div class="rtop"><div><div class="muted lbl">Your rank</div><div id="rankBig" style="color:var(--me)">#${s.rank}</div></div>
-      <div class="rsum"><b>${s.kills}</b> kills<br><b>${s.deaths}</b> deaths<br><span class="muted">of ${s.total} players</span></div></div>
+      <div class="rsum">${[0, 1].map(n => `<b>${own[n + 2]}</b> ${cols[n][0].toLowerCase()}<br>`).join('')}<span class="muted">of ${s.total} players</span></div></div>
     ${teamLine}
-    <table class="rtab"><thead><tr><th>#</th><th>Player</th><th>K</th><th>D</th>${s.objcol ? `<th>${s.objcol === 'caps' ? 'Caps' : 'Zones'}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table>
+    <table class="rtab"><thead><tr><th>#</th><th>Player</th>${cols.map(c => `<th>${COL_SHORT[c[0]] || c[0]}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table>
     <button type="button" class="btn ghost" data-act="leave">Leave &amp; join another room</button>
   </div>`;
 }
@@ -895,7 +897,10 @@ function render(){
   document.documentElement.style.setProperty('--me', s.color || '#e0483a');
   $('#myName').textContent = s.name || myName;
   $('#hpFill').style.width = Math.max(0, Math.round((s.hp ?? 1) * 100)) + '%';
-  $('#kills').textContent = s.kills ?? 0;
+  const m = MODES[s.mode] || MODES.lastman;
+  $('#count').textContent = s.n ?? 0; $('#countOf').textContent = countName(m);
+  $('.hp').classList.toggle('none', m.heal === false);      // nobody gets hurt in this one
+  $('.ab[data-k=h]').hidden = s.fx === 0; $('#callBtn').hidden = !strikesIn(m.key);
   $('#pad').classList.toggle('dead', s.phase === 'play' && !s.alive);
   const tt = $('#teamTag');
   tt.hidden = !s.teams || s.team == null;
@@ -923,12 +928,13 @@ function screenFor(s){
     setStatus(s.go ? `Ready. Waiting for ${s.left} more...` : 'Press START when you are ready', !s.go);
     const round = `ready ${s.round} ${s.mode} ${s.map}`;
     if ($('#overlay').dataset.key !== round) $('#toast').hidden = true;
-    const title = MODES[s.mode].rounds ? `Round ${s.round} of ${s.rounds}` : MODES[s.mode].name;
-    const ov = panel(round, ready(`${title} &middot; ${esc(s.map || '')}`, '<button type="button" class="btn go" data-act="ready">Start</button>', s.last));
+    const m = MODES[s.mode], fresh = s.round < 2 && MODE_KEYS.indexOf(s.mode) > 3;      // one of the games that take a word
+    const title = m.rounds ? `Round ${s.round} of ${s.rounds}` : m.name;
+    const ov = panel(round, ready(`${title} &middot; ${esc(fresh && m.rounds ? m.name : s.map || '')}`, '<button type="button" class="btn go" data-act="ready">Start</button>', s.last));
     const go = ov.querySelector('.go');
     go.disabled = !!s.go;
     go.textContent = s.go ? '\u2713 Ready' : 'Start';
-    ov.querySelector('.wait').textContent = !s.go ? (s.sides ? 'Pick your team and your gun, then press Start' : 'Pick your gun, then press Start')
+    ov.querySelector('.wait').textContent = !s.go ? (fresh ? m.line + ' ' : '') + (s.sides ? 'Pick your team and your gun, then press Start' : 'Pick your gun, then press Start')
       : s.left ? `Waiting for ${s.left} more player${s.left === 1 ? '' : 's'}` : '';
   } else if (s.phase === 'lobby' && lobbyHidden) {
     setStatus('Practice: drive, aim and push the dial out to fire', false);
@@ -943,9 +949,12 @@ function screenFor(s){
     setStatus(s.fresh ? 'You are in. Press SPAWN to start' : 'Destroyed', true);
     panel(`out ${s.deaths} ${s.fresh}`, ready(s.fresh ? 'Get ready to drop in' : 'Destroyed', '<button type="button" class="btn go timed" data-act="spawn">Spawn</button>'));
     tickSpawn();
+  } else if (s.phase === 'play' && !s.alive && s.bk) {
+    panel(''); setStatus(s.nt ? `${s.nt.t} ${s.nt.n}` : 'Caught', true);       // up again in a moment, by itself
   } else if (s.phase === 'play' && !s.alive) {
-    setStatus('Destroyed. You are back next round.', true);
-    panel('dead', ready('Destroyed', '')).querySelector('.wait').textContent = 'You are back next round. You can change your gun now.';
+    const what = fateIn(s.mode)[1];
+    setStatus(`${what}. You are back next round.`, true);
+    panel('dead', ready(what, '')).querySelector('.wait').textContent = 'You are back next round. You can change your gun now.';
   } else if (s.phase === 'over') {
     setStatus('Session over', true);
     panel(`over ${JSON.stringify(s.board)}`, resultsHtml(s));
@@ -956,7 +965,9 @@ function screenFor(s){
     panel('');
     if (s.phase === 'intro') setStatus(MODES[s.mode].rounds ? `Round ${s.round} of ${s.rounds}. Get ready!` : `${MODES[s.mode].name}. Get ready!`, true);
     else if (s.phase === 'outro') setStatus(s.msg || 'Round over', true);
+    else if (s.nt) setStatus(s.nt.t + (s.nt.n === undefined ? '' : ` ${s.nt.n}`), true);
     else setStatus(s.act && s.act.sk ? 'Air strike ready. Press CALL to open the map.' : s.hint || '', false);
+    $('#status').classList.toggle('hot', !!(s.nt && s.nt.hot));
   }
 }
 // The clock on the Spawn button. Touching the gun picker stops it.
@@ -968,7 +979,8 @@ function tickSpawn(){
   const label = s.hold ? 'Spawn' : `Spawn \u00b7 ${Math.max(1, Math.ceil(left))}`;
   if (go.textContent !== label) go.textContent = label;
   const wait = $('#overlay .wait'), text = s.hold ? 'Take your time. Press Spawn when you are ready.'
-    : s.fresh ? `${s.teams ? `You are on ${TEAMS[s.team].name}. ` : ''}Pick your gun, then press Spawn` : 'Back in by itself, unless you change your gun';
+    : s.fresh ? `${s.teams ? `You are on ${TEAMS[s.team].name}. ` : ''}Pick your gun, then press Spawn`
+    : `${s.ls ? `You dropped ${s.ls} coin${s.ls === 1 ? '' : 's'}. ` : ''}Back in by itself, unless you change your gun`;
   if (wait.textContent !== text) wait.textContent = text;
 }
 function buzz(ms){ try { navigator.vibrate && navigator.vibrate(ms); } catch(e){} }
@@ -1124,7 +1136,7 @@ const moveStick = makeStick($('#stickZone'), R, (dx, dy, d) => {
 }, () => { input.x = 0; input.y = 0; pushInput(); });
 
 // What the right side is doing: dragging the artillery ring, or aiming a gun.
-const aimMode = () => state.wp === 'artillery' ? 'lob' : 'gun';
+const aimMode = () => gunNow(state).charge ? 'lob' : 'gun';
 // Inside the dashed circle the dial only aims; past it, it also pulls the trigger.
 // How far out the knob is sets how fast the turret swings, not just which way:
 // the first half of the travel is the fine range, where a small movement is a
@@ -1210,11 +1222,11 @@ function dials(now){
   const mode = aimMode();
   aimZone.classList.toggle('lob', mode === 'lob');
   // Artillery is aimed freehand, so it has no lock.
-  const lobber = s.wp === 'artillery';
+  const lobber = mode === 'lob';
   if (lockBtn.hidden !== lobber) lockBtn.hidden = lobber;
 
   // The ring around the aim dial: charge while you hold it out, reload while cooling.
-  const w = WEAPONS[s.wp] || WEAPONS.cannon;
+  const w = gunNow(s);
   let p = 0, cls = '';
   if (!playing || !s.alive) { p = 0; }
   else if (live.charging && w.charge && mode !== 'lob') { p = live.charge; cls = 'charging'; }
@@ -1229,7 +1241,7 @@ function dials(now){
     : cls === 'cool' ? `${w.name} · reloading` : lobbing ? `${w.name} · ${Math.round(lerp(LOB_REACH[0], LOB_REACH[1], lobbing.frac))} m` : w.name;
   if ($('#fireWeapon').textContent !== wn) $('#fireWeapon').textContent = wn;
   const ht = mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Let go · it fires once loaded' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
-      : live.locked ? 'Locked on · push out to fire' : 'Aim · push out to fire';
+      : live.locked ? 'Locked on · push out to fire' : w.leap ? 'Aim · push out to leap' : 'Aim · push out to fire';
   if ($('#aimHint').textContent !== ht) $('#aimHint').textContent = ht;
 
   const ab = s.ab;
@@ -1247,6 +1259,11 @@ function dials(now){
   // What the crates have given you, if anything is still in hand.
   const act = s.act || {}, def = k => PICKUPS.find(q => q.key === k);
   const held = [];
+  if (playing && s.alive) {
+    if (s.un) held.push({ name: 'Zombie', css: '#9be35a', does: 'One touch is enough' });
+    if (s.bm) held.push({ name: 'Bomb', css: '#ff5a3c', does: 'Ram somebody' });
+    if (s.sl) held.push({ name: 'Slowed', css: '#9fdcff', does: 'Half speed' });
+  }
   if (act.sp > 0) held.push({ name: 'Speed', css: def('speed').css, does: `Double speed · ${act.sp}s` });
   if (act.nx) held.push(def(act.nx));
   if (act.rp) held.push({ ...def('rapid'), name: `Rapid ×${act.rp}`, does: 'No reload' });

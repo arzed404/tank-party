@@ -50,8 +50,7 @@
   function shed(x, z, rot, w, h, d, c, roof) { const P = piece(x, z, rot, 0.6), a = Math.atan2(d * 0.28, d / 2), l = Math.hypot(d * 0.28, d / 2) + 0.5; P.box(0, 0, w, h, d, c, 0, 0, false); for (const s of [-1, 1]) P.slab(0, s * d / 4, w + 0.8, 0.3, l, roof, h + d * 0.14, 0, s * a).castShadow = false; for (let u = -w / 2 + 2; u < w / 2 - 1; u += 3.4) for (let y = 1.6; y < h - 1.4; y += 3.2) P.box(u, 0, 1.3, 1.6, d + 0.1, (u * 3 + y) % 5 < 1.4 ? glow(0xffe2a0) : 0x2f3a42, y, 0, false); }
 
   arena({
-    key: 'works', name: 'Harbour Works', blurb: 'Docks, a pier and seven bridges. A freighter at the quay, a ship in the dry dock, the customs house on its island and a fish market with no roof',
-    card: ['#8b9aa5', '#1f5a6a', '#c8553d'],
+    key: 'works', name: 'Harbour Works', blurb: 'Docks, a pier and seven bridges: a freighter at the quay, a ship in the dry dock, the customs house on its island',
     sky: 0xbccbd2, zenith: 0x5a86a4, hemi: [0xe8f0f4, 0x4c535a, 0.62], sun: [0xfff2dc, 0.8], sunAt: [0.42, 1, 0.44],
     look: { top: 0x99958b, side: 0x555d64, trim: YELLOW, ramp: 0x88847a, chevron: YELLOW, band: 0x454b51, deck: 0x6a7178, rail: 0xd8a13c, span: 'steel' },
     water: [[-0.9, 0x1f6272, 'water', [-350, -350, 350, -50]], [-0.9, 0x1f6272, 'water', [-36, -50, -12, 100]], [-0.9, 0x1f6272, 'water', [13, -50, 55, 100]]], bank: [0x70767b, 0x343c42], line: [YELLOW, 0.6], grain: 'hard',

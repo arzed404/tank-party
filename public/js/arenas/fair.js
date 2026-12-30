@@ -184,8 +184,7 @@
   function droptower(x, z, h) { const at = (q, y) => [x + [1, 1, -1, -1][q] * 1.3, y, z + [1, -1, -1, 1][q] * 1.3]; for (let q = 0; q < 4; q++) { bar(at(q, 0), at(q, h), 0.3, CREAM); for (let y = 0; y < h - 2; y += 4.5) bar(at(q, y), at((q + 1) % 4, y + 4.5), 0.14, RED, 0.14, false); bulbs(at(q, 1), at(q, h), 16, MIXED, 0.4); } cyl(x, h * 0.62, z, 3.2, 3.2, 1.2, BLUE, 12, false); cyl(x, h + 0.6, z, 2.4, 2.4, 1.2, RED, 10, false); addMesh(lumpGeo[0], glow(0xff6a5a), x, h + 2, z, false).scale.setScalar(0.7); }
 
   arena({
-    key: 'fair', name: 'Lost Fair', blurb: 'A fairground at dusk with half of its bulbs still burning: a big wheel, a coaster overhead, a maze of mirrors, a big top, and a lake whose island only two piers reach',
-    card: ['#7a4a8a', '#e0ae3e', '#c2423c'],
+    key: 'fair', name: 'Lost Fair', blurb: 'A fairground at dusk: a big wheel, a coaster overhead, a maze of mirrors, a big top, and an island in the lake that only piers reach',
     sky: 0xe3a693, zenith: 0x4a4a8c, hemi: [0xddd2f4, 0x5c4c5a, 0.66], sun: [0xffcba2, 0.76], sunAt: [-0.72, 1, 0.44],
     look: { ...platform, deck: 0x94705a, rail: 0x5a3a48, span: 'plank' },
     water: [[-0.75, WATER, 'water', null, 0.82]], bank: [0x7a6a5c, 0x4c4450], line: [0xf0dca8, 0.3], grain: 'grass',

@@ -38,7 +38,6 @@
 
   arena({
     key: 'yard', name: 'Container Yard', blurb: 'A rail depot round a deep cutting: three bridges, a long warehouse, an engine shed, a derailed train and a terminal full of stacks',
-    card: ['#8fa3b3', '#c8553d', '#4a4e53'],
     sky: 0xa9b8c4, zenith: 0x5c7f9c, hemi: [0xdfe8f0, 0x44484e, 0.64], sun: [0xfff1dc, 0.8], sunAt: [0.5, 1, 0.42],
     look: { top: 0x93969b, side: 0x55595f, trim: YELLOW, ramp: 0x74787e, chevron: YELLOW, band: 0x666a70, deck: 0x63676d, rail: 0xc9982e, span: 'steel' },
     bank: [0x8f9397, 0x4a4e52], line: [YELLOW, 0.7], grain: 'hard',

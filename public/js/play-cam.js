@@ -132,6 +132,10 @@ const Cam = (() => {
   const now = { ...still }, from = { ...still };
   const FAR = 10.8, TALL = 13;                          // how far back it hangs, on its side and held upright
   let way = '', t = 1, span = 1, ride = 0, orbit = 0.6, reach = 8, lift = 0, speedy = 0, hidden = null;
+  // Somebody who goes over the edge: the camera stays up there, swings out over it and
+  // looks down after them, or the floor would be in the way.
+  const BRIM = -0.5, DOWN = 78 * DEG, sunk = p => (openEdge ? Math.max(0, BRIM - p.y) : 0);
+  let over = 0;
   const portrait = () => camera.aspect < 1;
   // As much across as fits, whichever way the phone is held.
   const lens = (land, port) => (portrait() ? port : clamp(land * clamp(1.9 / camera.aspect, 0.9, 1.25), 40, 72));
@@ -194,7 +198,8 @@ const Cam = (() => {
       return { ...v, pitch: v.pitch - (portrait() ? 13 : 7.5) * DEG, fov: lens(46, 58) };
     },
     chase(o, dt, snap) {
-      const v = behind(o.p, o.yaw, clamp(o.el, LOW, HIGH), dt, portrait() ? TALL : FAR, snap);
+      const v = behind(o.p, o.yaw, lerp(clamp(o.el, LOW, HIGH), DOWN, smooth(over)), dt, portrait() ? TALL : FAR, snap);
+      if (over) v.pitch = lerp(v.pitch, at(v.x, v.y, v.z, o.p.x, o.p.y + 0.6, o.p.z).pitch, smooth(over));
       speedy += ((o.p.boostT > 0 && o.p.alive ? 1 : 0) - speedy) * (1 - Math.exp(-5 * dt));
       return { ...v, fov: lens(57, 74) + speedy * 7 };
     },
@@ -219,6 +224,10 @@ const Cam = (() => {
     wreck(o, dt) {
       orbit += dt * 0.16;
       const p = o.p, d = portrait() ? 15 : 12;
+      if (sunk(p) > 0.5) {
+        const r = portrait() ? TALL : FAR, c = Math.cos(DOWN) * r;
+        return { ...at(p.x - Math.sin(orbit) * c, ride + EYE + Math.sin(DOWN) * r, p.z - Math.cos(orbit) * c, p.x, p.y + 0.6, p.z), fov: lens(52, 66) };
+      }
       let e = 30 * DEG, free = room(p.x, p.y + 1.6, p.z, orbit, e, d);
       if (free < d * 0.7) { e = 52 * DEG; free = room(p.x, p.y + 1.6, p.z, orbit, e, d); }
       const x = p.x - Math.sin(orbit) * Math.cos(e) * free, z = p.z - Math.cos(orbit) * Math.cos(e) * free, v = at(x, p.y + 1.6 + Math.sin(e) * free, z, p.x, p.y + 1, p.z);
@@ -234,7 +243,8 @@ const Cam = (() => {
   function update(dt, o) {
     const cut = o.who !== whose && o.way === way && way !== 'orbit';
     whose = o.who;
-    if (o.p) ride = cut || o.way !== way && way === 'orbit' ? o.p.y : ride + (o.p.y - ride) * (1 - Math.exp(-14 * dt));
+    over = cut || !o.p ? 0 : clamp(over + (sunk(o.p) ? dt / 0.4 : -dt / 0.3), 0, 1);
+    if (o.p) { const y = o.p.y + sunk(o.p); ride = cut || o.way !== way && way === 'orbit' ? y : ride + (y - ride) * (1 - Math.exp(-14 * dt)); }
     if (o.way !== way) {
       if (o.way === 'wreck') orbit = now.yaw;
       Object.assign(from, now);

@@ -73,8 +73,7 @@
   }
 
   arena({
-    key: 'atoll', name: 'Green Atoll', blurb: 'Three islands round a lagoon with only bridges between them: a broken tower on its islet, a village on stilts, a temple and a ship to drive through',
-    card: ['#2e9fc4', '#e2d29c', '#6a9c52'],
+    key: 'atoll', name: 'Green Atoll', blurb: 'Three islands, and only bridges between them: a broken tower, a village on stilts, a temple and a ship to drive through',
     sky: 0xb4def0, zenith: 0x2a86c8, hemi: [0xf0f8ff, 0x55703e, 0.64], sun: [0xfff2d4, 0.86], sunAt: [-0.42, 1, 0.5],
     look: { top: 0xb0a78c, side: 0x6c6453, trim: 0xf0dfae, ramp: 0x9d9379, chevron: 0x4c4535, band: 0x80775f, deck: 0xa07a50, rail: 0x5a4028 },
     water: [[-0.55, 0x36a9c9, 'water', null, 0.7]], bank: [0xd2c088, 0x8f8158], grain: 'grass',

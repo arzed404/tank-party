@@ -200,8 +200,10 @@ const View = (() => {
     lastRound = m.last || ''; ahead = m.nx || 0;
     seated = ownIdx.length > 0;
     // The bases, points and flags depend on the mode and on how many sides there are.
-    const rules = m.mode + match.teamCount;
+    const rules = m.mode + match.teamCount, anew = m.seed !== match.seed;
+    match.seed = m.seed;
     if (MAP && MAP.key === m.map && rules !== objRules) buildObjectives();
+    else if (MAP && MAP.key === m.map && anew) setUpRules();               // another round of it
     objRules = rules;
     loadMap(m.map);
     // Rebuild the roster of avatars to match the host exactly.
@@ -249,11 +251,15 @@ const View = (() => {
   const kept = {};                       // the last word on whatever is only sent when it changes
   function applyFrame(m) {
     if (!haveWorld) return;
+    const word = m.o;                                      // what the game itself has to say (modes.js)
     for (const k of ['sc', 'bn', 'st', 'c', 'z', 'g', 'd']) { if (m[k] !== undefined) kept[k] = m[k] || null; m[k] = kept[k] || null; }
     if (m.e) for (const ev of m.e) playEvent(ev);
     buf.push({ t: performance.now() / 1000, m });
     if (buf.length > 24) buf.shift();
     phase = m.ph; round = m.rd; clock = m.cl;
+    match.extra = phase === 'play' && match.time > 0 && clock < 0;
+    if (word && rule().unpack) rule().unpack(word);
+    if (m.b && rule().hear) rule().hear(m.b);
     if (m.sc) m.sc.forEach((v, i) => { score[i] = v; });
     if (m.st) m.st.forEach((s, i) => { const p = players[i]; if (p) { p.kills = s[0]; p.deaths = s[1]; p.caps = s[2]; p.wins = s[3]; } });
     if (m.z && zones.length) m.z.forEach((z, i) => {
@@ -283,6 +289,8 @@ const View = (() => {
       if (ROLE === 'view' && players[ev.by]) raid(players[ev.by]);
     } else if (ev.e === 'h') {
       openHole({ x: ev.x, y: ev.y, z: ev.z });                 // and our own hole, which drags our own tank
+    } else if (ev.e === 'm') {
+      if (rule().heard) rule().heard(ev);
     } else if (ROLE !== 'view') {
       // The rest is news for the screen's own feed. There is none in a scope.
     } else if (ev.e === 'd') {
@@ -306,12 +314,13 @@ const View = (() => {
     const f = span > 0.0001 ? clamp((t - a.t) / span, 0, 1) : 1;
     return blend(a.m, b.m, f);
   }
-  const blended = { k: [], s: [], g: [], c: [] };
+  const blended = { k: [], s: [], g: [], c: [], b: null };
+  const FAR = 5;                               // nothing gets this far from one word to the next: it has been put there
   function blend(a, b, f) {
     const out = b;
     blended.k.length = 0;
     for (let i = 0; i < b.k.length; i++) {
-      const kb = b.k[i], ka = a.k[i] || kb;
+      const kb = b.k[i], was = a.k[i], ka = was && Math.hypot(was[0] - kb[0], was[2] - kb[2]) < FAR ? was : kb;
       blended.k.push([
         lerp(ka[0], kb[0], f), lerp(ka[1], kb[1], f), lerp(ka[2], kb[2], f),
         ka[3] + wrap(kb[3] - ka[3]) * f, ka[4] + wrap(kb[4] - ka[4]) * f,
@@ -336,6 +345,8 @@ const View = (() => {
       const da = a.d[i], same = da && da[0] === db[0] && da[2] === db[2];
       return [db[0], same ? lerp(da[1], db[1], f) : db[1], db[2], db[3], db[4], db[5] || 0];
     });
+    // What is played with, if it never lies still.
+    blended.b = b.b ? (a.b && Math.hypot(a.b[0] - b.b[0], a.b[2] - b.b[2]) < FAR ? b.b.map((v, i) => lerp(a.b[i], v, f)) : b.b) : null;
     blended.ph = out.ph; blended.z = out.z;
     return blended;
   }
@@ -354,6 +365,8 @@ const View = (() => {
       p.charge = k[7]; p.elev = k[8];
       p.cool = k[9]; p.boostT = (fl & 128) ? 1 : 0;
       p.strike = !!(fl & 256); p.scope = (fl & 512) ? p : null; p.laser = !!(fl & 1024);
+      p.undead = !!(fl & 32768); p.slowT = (fl & 65536) ? 1 : 0; p.bomb = !!(fl & 131072);
+      if (!PHONE || !p.own) p.leapT = !(fl & 262144) ? 0 : p.leapT > 0 ? Math.max(0.01, p.leapT - dt) : WEAPONS.claws.leap.time;
       if (!PHONE || !p.own) { p.next = SPECIAL.find((_, k) => fl & (2048 << k)) || null; p.rapid = fl >> 13 & 3; }       // ours we hear about first, and we know when it is gone
       p.respawnT = k[10]; p.hold = k[10] < 0;                  // 0 unless they are on their way back in
       p.dragAim = p.charging && p.weapon === 'artillery' && p.kind !== 'cpu';
@@ -362,7 +375,6 @@ const View = (() => {
       p.bubble.visible = p.alive && p.shieldT > 0;
       p.teamRing.visible = match.teams && p.alive;
       if (match.teams) p.teamRing.material.color.set(TEAMS[p.team || 0].hex);
-      if (!p.alive) p.bodyMat.color.setHex(0x2c2a28); else if (p.bodyMat.color.getHexString() === '2c2a28') p.bodyMat.color.set(p.color);
       if (!PHONE) { updateAimGuide(p, (p.own || p.laser) && p.alive); return; }
       // Up close there is dust off the tracks to see. (Our own tank sees to itself.)
       const far = Math.hypot(vx, vz) > 25;
@@ -409,6 +421,7 @@ const View = (() => {
       setCrateAlpha(c, crateAlpha(d[5]));
       if (d[3]) c.halo.material.opacity = (0.3 + Math.abs(Math.sin(performance.now() / 333)) * 0.35) * c.alpha;
     });
+    if (s.b && rule().show) rule().show(s.b);
     if (s.c && s.c.length) { streamCam.x = s.c[0]; streamCam.z = s.c[1]; streamCam.d = s.c[2]; }
   }
 

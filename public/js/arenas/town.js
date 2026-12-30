@@ -50,7 +50,6 @@
 
   arena({
     key: 'town', name: 'Old Town', blurb: 'A market square, streets of painted houses without roofs, a church and its yard. Two bridges lead over the moat into the castle',
-    card: ['#c4924a', '#8c8574', '#b4502c'],
     sky: 0xf0d3a8, zenith: 0x6b93b8, hemi: [0xe6e4e6, 0x6a5844, 0.6], sun: [0xffdcae, 0.82], sunAt: [-0.62, 1, 0.5],
     look: { ...rampart, deck: 0x8f8674, rail: 0x7a7160, span: 'stone' },
     water: [[-0.8, WATER]], bank: [0x7d7564, 0x4c463a], line: [0xe9dcb8, 0.35], grain: 'stone',

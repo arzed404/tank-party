@@ -21,7 +21,7 @@ function stickLob(ax, ay) { return { ang: Math.atan2(ax, -ay), frac: c01((Math.h
 
 // Everybody's {move, way, turn, aim, fire, lock, use}. Without a `way` they go where the hull points.
 function controlFor(p, dt) {
-  if (p.kind === 'cpu') return aiControl(p, dt);
+  if (p.kind === 'cpu') return (rule().ai && phase === 'play' && rule().ai(p, dt, liveTanks())) || aiControl(p, dt);
   return localSeats[p.kind] ? localSeats[p.kind](p, dt) : seatControl(p);
 }
 
@@ -73,6 +73,8 @@ function stepMatch(dt, now, dress) {
   updateHoles(dt);
   respawnTick(dt);
   updateObjectives(dt);
+  if (rule().step && (phase === 'play' || phase === 'outro')) rule().step(dt);
+  sendShoves();
   updateDrops(dt);
   for (const p of active) {
     poseTank(p);
@@ -82,6 +84,7 @@ function stepMatch(dt, now, dress) {
     if (match.teams && p.team != null) p.teamRing.material.color.set(TEAMS[p.team].hex);
     dress(p);
   }
+  if (rule().draw) rule().draw(dt);
   for (const p of players) if (!active.includes(p)) { p.group.visible = false; p.aimRing.visible = false; p.aimDot.visible = false; p.loadRing.visible = false; p.guide.count = 0; }
 
   // Seats that went away. Closing the tab frees the slot within a couple of

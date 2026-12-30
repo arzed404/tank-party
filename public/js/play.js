@@ -72,7 +72,7 @@ const Play = (() => {
 
   // The arena that has been picked is the one behind the lobby, and the one to try out.
   function preview(key) {
-    if (key === 'mix') return;
+    if (key === 'mix') { if (!MAP.only) return; key = MAPS[0].key; }       // out of one that belongs to another game
     match.mapKey = key;
     if (MAP && MAP.key === key) return;
     loadMap(key);
@@ -179,6 +179,7 @@ const Play = (() => {
       if (p) Own.step(p, dt);
       for (const q of players) dress(q);
       updateStrikes(dt); updateHoles(dt);
+      if (rule().draw) rule().draw(dt);
     } else stepMatch(dt, now, dress);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
@@ -205,6 +206,7 @@ const Play = (() => {
     const at = UI.at();
     if (at === 'ready') return { way: 'front', who: me, p: me };
     if (at === 'play' || at === 'warm') {
+      if (openEdge && me.y < -0.6) return { way: 'chase', who: me, p: me, yaw: Eye.yaw, el: Eye.el };       // going down
       if (Thumbs.aiming()) return { way: Thumbs.scoped() ? 'scope' : 'shoulder', who: me, p: me, yaw: Eye.yaw, pitch: Eye.pitch, zoom: Eye.zoom, kick: Thumbs.kick() };
       if (Thumbs.lobbing()) return { way: 'lob', who: me, p: me, yaw: Eye.yaw, dist: Eye.dist };
       return { way: 'chase', who: me, p: me, yaw: Eye.yaw, el: Eye.el };

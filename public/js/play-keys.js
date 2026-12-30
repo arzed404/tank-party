@@ -73,6 +73,7 @@ const Desk = (() => {
   }
   function repair() {
     const p = mine();
+    if (!mendable(p)) return;
     if (p.cd.h > 0) UI.toast('Repair', `ready in ${Math.ceil(p.cd.h)} s`, '#4fdc8a', 1.1); else Thumbs.fix();
   }
   function strike() {
@@ -91,6 +92,7 @@ const Desk = (() => {
     if (Thumbs.lobbing()) { Thumbs.callOff(); trig = ''; return; }
     if (Thumbs.aiming()) { Thumbs.scope(false); return; }
     const w = weaponOf(mine());
+    if (w.leap) return;
     if (!w.sight) { UI.toast('Nothing to aim down', 'The cannon and the sniper have it', w.tint, 1.4); return; }
     Thumbs.scope(true); peek = performance.now();
     if (!Thumbs.firing()) trig = '';
@@ -284,10 +286,10 @@ const Desk = (() => {
   let parts = null;
   function build() {
     seen = KeyName.map();
-    bar.innerHTML = `<div class="l">${WEAPON_KEYS.map((w, i) => tile('wpn', cap(K.guns[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}</div>
+    bar.innerHTML = `<div class="l">${WEAPON_KEYS.map((w, i) => tile('wpn', cap(K.guns[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}${tile('leap', word('Click'), 'Leap', WEAPONS.claws.tint)}</div>
       <div class="r">${tile('jets', cap(K.call), 'Air strike', '#c98bff')}${tile('zoom', word('Wheel'), '1×', '#8eeaff')}${tile('sight', glyph('rmb'), 'Scope', '#8eeaff')}${tile('fix', cap(K.ab.h), 'Repair', '#4fdc8a')}</div>`;
     const q = c => bar.querySelector('.' + c);
-    parts = { guns: [...bar.querySelectorAll('.wpn')], jets: q('jets'), zoom: q('zoom'), sight: q('sight'), fix: q('fix') };
+    parts = { guns: [...bar.querySelectorAll('.wpn')], leap: q('leap'), jets: q('jets'), zoom: q('zoom'), sight: q('sight'), fix: q('fix') };
     for (const el of document.querySelectorAll('[data-key]')) el.textContent = KeyName.of(el.dataset.key);
     const vc = $('#hud .vc'), root = document.documentElement.style;
     if (vc) (vc.querySelector('kbd') || vc.appendChild(document.createElement('kbd'))).textContent = KeyName.of('KeyV');
@@ -312,8 +314,10 @@ const Desk = (() => {
       text(el, k === p.wish ? `${WEAPONS[k].name}<small>next</small>` : WEAPONS[k].name);
       state(el, k === p.wish ? 'next' : mineNow ? 'on' : fixed(p) ? 'dim' : '');
       fill(el, mineNow && p.alive ? loaded : 0);
+      show(el, !p.undead);
     });
-    show(parts.fix, !lob && p.alive); show(parts.jets, p.strike && phase === 'play' && !lob && p.alive);
+    show(parts.leap, !!p.undead); state(parts.leap, 'on'); fill(parts.leap, loaded);
+    show(parts.fix, !lob && p.alive && mendable(p)); show(parts.jets, p.strike && phase === 'play' && !lob && p.alive);
     show(parts.sight, p.alive && (lob || !!w.sight)); text(parts.sight, lob ? 'Keep the shell' : Thumbs.aiming() ? 'Close' : w.sight === 'glass' ? 'Scope' : 'Aim');
     show(parts.zoom, glass); text(parts.zoom, Eye.zoom.toFixed(1).replace('.0', '') + '×');
     text(parts.fix, cd > 0 ? `Repair<small>${Math.ceil(cd)}</small>` : 'Repair');
@@ -325,6 +329,7 @@ const Desk = (() => {
     const k = Thumbs.knows;
     if (canLock && !locked && !asking && misses < 4 && UI.age() > 1100 && performance.now() > after) return `${word('Click')} to aim with the mouse`;
     if (Plan.isOpen()) return '';
+    if (p.undead) return k('kLeap') ? '' : `${word('Click')} to leap at somebody`;
     if (Thumbs.lobbing()) return k('kLob') ? '' : `Move the circle with the mouse. Let go to fire, ${word('Right click')} to keep the shell`;
     if (Thumbs.scoped()) return k('kZoom') ? '' : `${word('Wheel')} to zoom`;
     if (!k('kDrive')) return `${WASD()} to drive`;

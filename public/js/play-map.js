@@ -40,6 +40,8 @@ const Radar = (() => {
     g.beginPath(); g.arc(R, R, rim, 0, TAU); g.fillStyle = 'rgba(9,14,18,.62)'; g.fill(); g.clip();
     g.globalAlpha = 0.86;
     g.translate(R, R); g.rotate(turn); g.drawImage(ground, -at.x * k - ground.width / 2, -at.z * k - ground.height / 2);
+    const now = performance.now(), { floor, blips } = rule(), east = [c, s, k];
+    if (floor) { g.scale(k, k); g.translate(-at.x, -at.z); planFloor(g, floor(), now); }
     g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
     // What the picture on the screen takes in.
     const half = Math.atan(Math.tan(camera.fov * Math.PI / 360) * camera.aspect);
@@ -51,7 +53,9 @@ const Radar = (() => {
       if (Math.hypot(x - R, y - R) > rim) continue;
       g.fillStyle = '#0b1014'; g.fillRect(x - u - dpr, y - u - dpr, 2 * (u + dpr), 2 * (u + dpr)); g.fillStyle = (PICKUPS.find(q => q.key === c.kind) || PICKUPS[0]).css; g.fillRect(x - u, y - u, 2 * u, 2 * u);
     }
-    const me = mine();
+    const me = mine(), extra = blips && phase !== 'lobby' ? blips(at) : [], under = q => q.kind === 'coin' || q.kind === 'big' || q.kind === 'goal' || q.kind === 'bomb';
+    const blip = q => { const small = q.kind === 'coin' || q.kind === 'big', [x, y, out] = small ? [...spot(q.x, q.z), false] : kept(q.x, q.z, 6); planBlip(g, x, y, q, 3.6 * dpr, now, east, out); };
+    for (const q of extra) if (under(q)) blip(q);
     for (const p of tanksInRound.length ? tanksInRound : players) {
       if (p === at || !p.alive || !p.group.visible) continue;
       const foe = me ? isEnemy(me, p) : true;
@@ -65,6 +69,7 @@ const Radar = (() => {
       g.font = `800 ${11 * dpr}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.lineWidth = 3 * dpr; g.strokeStyle = 'rgba(9,14,18,.9)'; g.strokeText(zoneLetter(z), x, y); g.fillStyle = z.owner < 0 ? '#fff' : sideHex(z.owner); g.fillText(zoneLetter(z), x, y);
     }
+    for (const q of extra) if (!under(q)) blip(q);
     planArrow(g, R, R, 6 * dpr, yaw - at.h, '#fff', dpr);
     g.restore();
     g.beginPath(); g.arc(R, R, rim, 0, TAU); g.lineWidth = 1.5 * dpr; g.strokeStyle = 'rgba(255,255,255,.38)'; g.stroke();
@@ -167,14 +172,17 @@ const Plan = (() => {
     if (!me || !me.alive || !me.strike || phase !== 'play' || UI.now() !== 'play') { close(); return; }
     if (!fit()) return;
     g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cv.width, cv.height);
+    const now = performance.now(), { floor, blips } = rule();
     g.translate(ox, oy); g.rotate(turn); g.drawImage(ground, -ground.width / 2, -ground.height / 2);
+    if (floor) { g.scale(k, k); planFloor(g, floor(), now); }
     g.setTransform(1, 0, 0, 1, 0, 0);
+    if (blips) for (const q of blips(me)) { const [x, y] = at(q.x, q.z); planBlip(g, x, y, q, Math.max(0.8 * k, 4 * dpr), now, [Math.cos(turn), Math.sin(turn), k], false); }
     for (const z of zones) { const [x, y] = at(z.x, z.z); planZone(g, x, y, z.r * k, sideHex(z.owner), dpr); }
     for (const f of flagState) if (f.state !== 'off') { const [x, y] = at(f.x, f.z); planFlag(g, x, y, Math.max(1.6 * k, 8 * dpr), TEAMS[f.team].hex, dpr); }
     const live = tanksInRound.filter(p => p.alive && p.group.visible), foes = live.filter(p => isEnemy(me, p));
     written.length = 0;
     const [x, y] = at(mark.x, mark.z);
-    planMark(g, x, y, STRIKE_RADIUS * k, performance.now(), dpr);
+    planMark(g, x, y, STRIKE_RADIUS * k, now, dpr);
     const mates = live.filter(p => p !== me && !foes.includes(p));
     spots.length = 0;
     for (const p of mates) tank(p, me, false);

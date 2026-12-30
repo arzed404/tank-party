@@ -164,8 +164,7 @@
   }
 
   arena({
-    key: 'ember', name: 'Ember Crater', blurb: 'The floor of a sleeping volcano: a lake of lava that only bridges cross, a broken observatory, a steam power station and a dragon’s bones to drive through',
-    card: ['#f0672a', '#55525a', '#46a69a'],
+    key: 'ember', name: 'Ember Crater', blurb: 'The floor of a sleeping volcano: a lake of lava that only bridges cross, a broken observatory, a power station and a dragon’s bones',
     sky: 0xd9a78c, zenith: 0x655a76, hemi: [0xf6dccb, 0x7a5646, 0.64], sun: [0xffdcb6, 0.8], sunAt: [0.55, 1, 0.5],
     look: { ...terrace, deck: 0x7f7871, rail: 0x6f675f, span: 'stone' },
     water: [[-0.8, LAVA, 'lava']], bank: [0x5d4a43, 0xb8481f], line: [0xffc27a, 0.35], grain: 'stone',

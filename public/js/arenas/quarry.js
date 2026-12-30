@@ -80,7 +80,6 @@
 
   arena({
     key: 'quarry', name: 'Frost Quarry', blurb: 'A frozen mine: miners’ huts, a rock bench with a sniper’s wall, a stone crusher and a lake with ice that bears a tank',
-    card: ['#9fb3bf', '#8a8579', '#4f5256'],
     sky: 0xa9bcc7, zenith: 0x4a6f86, hemi: [0xe6f0f7, 0x55555a, 0.6], sun: [0xfff1dc, 0.74],
     look: { top: 0x8d897f, side: 0x504d48, trim: 0xd9a441, ramp: 0x8c7c5c, chevron: 0x3f331f, band: 0x625c51, face: 'rock' },
     water: [[-0.32, 0x2c5f78]], bank: [0xb4d3de, 0x1d3c4c], line: [0xf2d16b, 0.5], grain: 'stone',

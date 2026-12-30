@@ -63,8 +63,7 @@
   const carpet = (P, u, v, w, y, c) => { P.box(u, v, w, 1.5, 0.07, c, y); for (const q of [0.16, 1.2]) P.box(u, v, w + 0.01, 0.13, 0.09, 0xe6d6b0, y + q, 0, false); P.box(u, v, w * 0.4, 0.5, 0.09, shade(c, 1.5), y + 0.5, 0, false); };
 
   arena({
-    key: 'dunes', name: 'Dune Fortress', blurb: 'Two forts across a bay and a shrine on the island between them. A souk, an oasis, a temple above it all - and a king they are still digging out',
-    card: ['#e0bd86', '#b98352', '#2f9a9a'],
+    key: 'dunes', name: 'Dune Fortress', blurb: 'Two forts across a bay, a shrine on the island between them, a souk, an oasis, and a king they are still digging out',
     sky: 0xe8cda2, zenith: 0x7fa9b8, hemi: [0xfff0da, 0x8a6440, 0.6], sun: [0xffe8c6, 0.8], sunAt: [-0.44, 1, 0.4],
     look: { top: 0xab8357, side: 0x8f5f3a, trim: 0xf0d08a, ramp: 0x9c7046, chevron: 0x5a3518, band: 0xa87444, deck: 0x9a7044, rail: 0x5a3c22, span: 'plank', face: 'adobe' },
     water: [[-0.5, 0x2f9aa2, 'water', null, 0.76]], bank: [0xb98f5c, 0x86653e], line: [0xfff4e0, 0.5], grain: 'sand',

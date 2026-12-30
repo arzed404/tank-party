@@ -45,6 +45,7 @@ const Hud = (() => {
   const placed = [], byDepth = [];
   function names(me, some) {
     placed.length = byDepth.length = 0;
+    $('#labels').classList.toggle('whole', modeDef().heal === false);        // nobody gets hurt in this one
     const c = camera.position;
     for (const p of players) { p.away = Math.hypot(p.x - c.x, p.z - c.z); byDepth.push(p); }
     byDepth.sort((a, b) => a.away - b.away);
@@ -66,9 +67,10 @@ const Hud = (() => {
       const v = Math.round(Math.max(0, p.hp) * 100) + '%', c = mate ? p.color : '#fff';
       if (el._v !== v) { el._v = v; p.tagHp.style.width = v; }
       if (el._c !== c) { el._c = c; p.tagName.style.color = c; }
-      // Somebody with a special shell loaded is worth knowing about.
-      const a = p.next || (p.rapid ? 'rapid' : null), has = a ? pickupOf(a).name + (p.next ? '' : ` ×${p.rapid}`) : '';
-      if (el._a !== has) { el._a = has; el.classList.toggle('armed', !!a); p.tagBadge.textContent = has; if (a) p.tagBadge.style.color = pickupOf(a).css; }
+      // Somebody with a special shell loaded is worth knowing about, and so is what the game says about them.
+      const a = p.next || (p.rapid ? 'rapid' : null), own = rule().badge && phase !== 'lobby' ? rule().badge(p) : null;
+      const [has, tint] = own || (a ? [pickupOf(a).name + (p.next ? '' : ` ×${p.rapid}`), pickupOf(a).css] : ['', '']);
+      if (el._a !== has) { el._a = has; el.classList.toggle('armed', !!has); p.tagBadge.textContent = has; p.tagBadge.style.color = tint; }
     }
   }
 
@@ -90,6 +92,7 @@ const Hud = (() => {
   // ---------------- The sight ----------------
   const cross = $('#sight'), glass = $('#glass'), readWho = $('#glass .read b'), readAt = $('#glass .read span');
   let foe = false, sy = 0, shown = false;
+  const onBall = e => rule().aims().some(q => (e.x - q.x) ** 2 + (e.y - q.y) ** 2 + (e.z - q.z) ** 2 < (q.r + 0.7) ** 2);
   // Quick shots left: that many pips under the crosshair.
   const quick = (el, me) => { const n = String(me.rapid || 0); if (el.dataset.quick !== n) el.dataset.quick = n; };
   function aim(me, dt) {
@@ -100,14 +103,14 @@ const Hud = (() => {
       const c = camera.position, deg = Math.round(Eye.pitch * 180 / Math.PI);
       put(readWho, q ? esc(q.name) : ''); readWho.style.color = q ? q.color : '';
       put(readAt, `${Math.round(Math.hypot(hit.x - c.x, hit.y - c.y, hit.z - c.z))} m${deg ? ` · ${deg > 0 ? '+' : ''}${deg}°` : ''}`);
-      foe = !!q && isEnemy(me, q);
+      foe = q ? isEnemy(me, q) : !!rule().aims && onBall(hit);
       glass.classList.toggle('foe', foe);
       quick(glass, me);
     }
     const on = live && !Thumbs.scoped() && w.flat && me.beam.visible;
     show(cross, on || (live && w && !w.flat && performance.now() - marked < 700));
     if (on) {
-      q = me.sighted; foe = !!q && isEnemy(me, q);
+      q = me.sighted; foe = q ? isEnemy(me, q) : !!rule().aims && onBall(me.beamEnd);
       onScreen(me.beamEnd.x, me.beamEnd.y, me.beamEnd.z);
       // How far away it lands jumps about as the gun goes over things; the sight glides.
       sy = shown ? sy + (at.y - sy) * (1 - Math.exp(-26 * dt)) : at.y;
@@ -131,6 +134,7 @@ const Hud = (() => {
       const p = players[i];
       if (!p) continue;
       any = true;
+      if (!dmg && !down) continue;                      // where nobody is hurt there is nothing to count
       // A volley of pellets adds up to one number.
       let n = numbers.find(q => q.p === p && q.t < 0.35);
       if (!n) {
@@ -140,11 +144,20 @@ const Hud = (() => {
       n.sum += dmg; n.el.classList.toggle('kill', !!down || n.el.classList.contains('kill'));
       n.el.innerHTML = `<i>${Math.min(100, n.sum)}</i>`; n.t = 0;
     }
-    if (!any) return;
+    // With nobody on the list it was the ball.
+    const ball = !rows.length && rule().aims && rule().aims()[0];
+    if (!any && !ball) return;
     marked = performance.now();
-    if (!Thumbs.scoped() && !shown) { const p = players[rows[0][0]]; onScreen(p.x, p.y + 1.2, p.z); move(cross, at.x, at.y); }
+    if (!Thumbs.scoped() && !shown) { const p = ball || players[rows[0][0]]; onScreen(p.x, p.y + (ball ? 0 : 1.2), p.z); move(cross, at.x, at.y); }
     restart(Thumbs.scoped() ? glass : cross, kill ? 'down' : 'hit');
     if (kill) { sfxTone(0.09, 990, 990, 0.12, 'triangle'); sfxTone(0.2, 1480, 1480, 0.13, 'triangle', 0.08); } else sfxTone(0.06, 1250, 1100, 0.12, 'triangle');
+  }
+  // Something of ours: it goes up from where we got it.
+  function gain(text, x, y, z) {
+    const n = { p: null, t: 0, sum: 0, el: label('dmg gain', `<i>${text}</i>`), x, y, z };
+    if (numbers.length > 9) numbers.shift().el.remove();
+    numbers.push(n);
+    roseT = performance.now();
   }
   function floatNumbers(dt) {
     for (let i = numbers.length - 1; i >= 0; i--) {
@@ -161,7 +174,7 @@ const Hud = (() => {
   // An arc on the side a hit came from, which stays put while you turn to face it.
   const arcs = [], hurt = $('#hurt');
   function struck(by, shield) {
-    if (!shield) restart(hurt, 'on');
+    if (!shield && modeDef().heal !== false) restart(hurt, 'on');
     if (!by) return;
     const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), a = 21 * Math.PI / 180, x = Math.sin(a) * 90, y = -Math.cos(a) * 90;
     const d = `M${-x} ${y}A90 90 0 0 1 ${x} ${y}`;
@@ -180,13 +193,21 @@ const Hud = (() => {
   }
 
   // ---------------- The state of the tank ----------------
-  const vital = $('#vital'), bars = $('#vital .hp');
+  const vital = $('#vital'), bars = $('#vital .hp'), says = $('#say');
+  // One line about how things stand for this player, where the game has one.
+  function told(me, at0) {
+    const q = me && phase === 'play' && (at0 === 'play' || at0 === 'dead') && rule().note ? rule().note(me) : null;
+    show(says, !!q);
+    if (q) { put(says, esc(q.t) + (q.n === undefined ? '' : `<b>${q.n}</b>`)); says.classList.toggle('hot', !!q.hot); }
+    return !!q;
+  }
   function health(me) {
     const v = Math.max(0, me.hp), n = Math.ceil(v * 100 - 1e-6);
     if (bars._v !== n) { bars._v = n; bars.style.setProperty('--v', v.toFixed(3)); put('#hpNum', String(n)); }
     vital.classList.toggle('mid', v < 0.65 && v >= 0.35); vital.classList.toggle('low', v < 0.35);
     hurt.classList.toggle('low', v < 0.3 && me.alive && phase === 'play');
-    const c = [], chip = (css, ic, text) => c.push(`<span style="--c:${css}">${icon(ic)}${text}</span>`);
+    const c = [], chip = (css, ic, text) => c.push(`<span style="--c:${css}">${ic[0] === '<' ? ic : icon(ic)}${text}</span>`);
+    if (me.undead) chip('#9be35a', modeIcon('zombie'), 'Zombie');
     if (me.shieldHold) chip('#5fd3f3', 'shield', 'Shield');
     if (me.next) chip(pickupOf(me.next).css, me.next, pickupOf(me.next).name);
     if (me.rapid) chip(pickupOf('rapid').css, 'rapid', `Rapid ×${me.rapid}`);
@@ -196,20 +217,29 @@ const Hud = (() => {
   }
 
   // ---------------- The score ----------------
-  let scoreDue = 0;
+  let scoreDue = 0, roseT = -1e9;
+  // The clock, and what it is called when it has run out and nobody is ahead.
+  const clk = more => `<div class="t${phase === 'play' && (match.extra || clock <= 30) && match.time ? ' hot' : ''}">${match.time ? clockText() : ''}${match.extra ? '' : `<small>${more}</small>`}</div>`;
   function tally(me) {
     const d = modeDef();
     let html = '', objs = '';
     if (phase === 'lobby') html = '<div class="t"><small>Warm-up</small></div>';
-    else if (!match.teams) {
-      html = `<div class="t"><small>Round</small>${round}<small>of ${match.rounds}</small></div>`
-        + tanksInRound.map(p => `<i class="p${p.alive ? '' : ' out'}" style="--c:${p.color}"></i>`).join('');
+    else if (d.timed) {
+      // Ours, the clock, and whoever has the most of the others.
+      const all = ranking(), rival = all.find(p => p !== me && tanksInRound.includes(p)), top = leader(), n = p => p[d.count] || 0;
+      const box = (p, cls, name) => `<div class="s${cls}" style="--c:${p.color}">${p === top ? icon('crown') : name ? '' : modeIcon(match.mode)}${name ? `<small>${esc(p.name)}</small>` : ''}${n(p)}</div>`;
+      html = (me ? box(me, ` me${performance.now() - roseT < 420 ? ' up' : ''}`) : '') + clk('left') + (rival ? box(rival, '', true) : '');
+    } else if (!match.teams) {
+      // Whoever has turned, or has the bomb, is not a mark like the rest.
+      const mark = p => (!p.alive || !(p.undead || p.bomb) ? `<i class="p${p.alive ? '' : ' out'}" style="--c:${p.color}"></i>`
+        : `<i class="m${p.bomb ? ' con' : ''}" style="--c:${p.undead ? '#9be35a' : p.color}">${modeIcon(p.undead ? 'zombie' : 'bomb')}</i>`);
+      html = `<div class="t"><small>Round</small>${round}<small>of ${match.rounds}</small></div>` + tanksInRound.map(mark).join('');
     } else {
       const { s } = standing(), left = Math.ceil(match.teamCount / 2);
       const box = t => `<div class="s${me && me.team === t ? ' me' : ''}" style="--c:${TEAMS[t].hex}">${s[t]}</div>`;
       const all = s.map((_, t) => t);
       html = all.slice(0, left).map(box).join('')
-        + `<div class="t${match.time && clock <= 30 && phase === 'play' ? ' hot' : ''}">${match.time ? mmss(clock) : ''}<small>to ${match.target}</small></div>`
+        + clk(`to ${match.target}`)
         + all.slice(left).map(box).join('');
       objs = zones.map(z => {
         const taking = z.capTeam >= 0 && z.capTeam !== z.owner && z.cap > 0;
@@ -217,6 +247,8 @@ const Hud = (() => {
       }).join('');
       if (flagState.length) objs = flagState.filter(f => f.state !== 'off').map(f => `<div class="fl${f.state === 'carried' ? ' con' : ''}" style="--c:${TEAMS[f.team].hex}">${icon('flag')}${f.state === 'home' ? '' : `<b>${f.state === 'carried' ? (f.carrier ? esc(f.carrier.name) : 'taken') : 'down'}</b>`}</div>`).join('');
     }
+    // What the game itself has to say, in a word.
+    if (rule().line && phase === 'play') objs = rule().line(me).map(q => `<div class="ln${q.hot ? ' con' : ''}" style="--c:${q.c || '#ffd34d'}">${esc(q.t)}${q.n === undefined ? '' : `<b>${q.n}</b>`}</div>`).join('');
     put('#score', html); put('#objs', objs);
     $('#score').classList.toggle('many', match.teams && match.teamCount > 2);
   }
@@ -224,7 +256,9 @@ const Hud = (() => {
   // ---------------- The way to things ----------------
   // Points and flags have a marker over them. When they are out of the picture it
   // waits at the edge, on the side they are on.
-  const goals = [];
+  const goals = [], SIGN = {
+    ball: modeIcon('ball'), coin: modeIcon('gold'), bomb: modeIcon('bomb'), zombie: modeIcon('zombie'), crown: icon('crown'), goal: icon('goal'), ram: icon('ram'), prey: icon('scope'),
+  };
   function wanted(me) {
     const out = [], carrying = me && me.carrying != null;
     for (const z of zones) out.push({ x: z.x, y: z.y + 6.6, z: z.z, c: sideHex(z.owner), t: `<b>${zoneLetter(z)}</b>`, con: z.contest });
@@ -234,6 +268,7 @@ const Hud = (() => {
       if (own && f.state === 'home' && !carrying) continue;             // nothing to do there
       out.push({ x: f.x, y: f.y + (f.state === 'carried' ? 2.4 : 5.4), z: f.z, c: TEAMS[f.team].hex, t: icon('flag'), con: own && f.state !== 'home' });
     }
+    if (rule().marks) for (const q of rule().marks(me)) out.push({ ...q, t: SIGN[q.ic] || '', word: q.t });
     return out;
   }
   function pointers(me) {
@@ -251,12 +286,12 @@ const Hud = (() => {
       const over = Math.hypot(x / rx, y / ry);
       if (over > 1) { x /= over; y /= over; edge = true; }
       move(el, cx + x, cy + y);
-      el.classList.toggle('edge', edge); el.classList.toggle('con', q.con);
+      el.classList.toggle('edge', edge); el.classList.toggle('con', !!q.con);
       if (edge) tip.style.transform = `rotate(${Math.atan2(y, x).toFixed(3)}rad)`;
       if (el._c !== q.c) { el._c = q.c; el.style.setProperty('--c', q.c); }
-      put(box, q.t); put(far, `${Math.round(d)}`);
-      // Out of the way of what is being aimed at.
-      const o = !edge && Math.hypot(x, y) < 60 ? '0.35' : d < 9 && !edge ? '0.5' : '1';
+      put(box, q.t); put(far, q.word ? `<b>${q.word}</b> ${Math.round(d)}` : `${Math.round(d)}`);
+      // Out of the way of what is being aimed at, and gone where it can be seen without.
+      const o = !edge && d < q.near ? '0' : !edge && Math.hypot(x, y) < 60 ? '0.35' : d < 9 && !edge ? '0.5' : '1';
       if (el._o !== o) { el._o = o; el.style.opacity = o; }
     });
   }
@@ -297,8 +332,10 @@ const Hud = (() => {
     lookOut(dt, t); names(me, driving || ['dead', 'out', 'watch'].includes(at0)); ringTag(me); aim(me, dt); floatNumbers(dt); turnArcs(driving ? me : null, dt);
     pointers(driving || at0 === 'watch' ? from : null);
     cargo(driving ? me : null, dt);
-    show(vital, driving && !!me); show(hurt, driving && !!me);
-    if (me && driving) health(me);
+    const word = told(me, at0);
+    show(vital, !!me && (driving || word)); show(hurt, driving && !!me);
+    vital.classList.toggle('bare', !driving || modeDef().heal === false);
+    if (me && driving) health(me); else if (word) put('#chips', '');
     const hudOn = !!from && ['warm', 'play', 'dead', 'out', 'watch'].includes(at0);
     show('#radar', hudOn && at0 !== 'out');
     if (hudOn) {
@@ -306,5 +343,5 @@ const Hud = (() => {
       if ((scoreDue -= dt) <= 0) { scoreDue = 0.15; tally(me); }
     }
   }
-  return { update, stale() { scoreDue = 0; }, landed, struck, knows, onFoe: () => foe, cratesNow };
+  return { update, stale() { scoreDue = 0; }, landed, struck, gain, knows, onFoe: () => foe, cratesNow };
 })();

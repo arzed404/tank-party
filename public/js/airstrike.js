@@ -253,7 +253,8 @@ function strikeHit(k, j, last) {
     const got = hurt(t, k.owner, k.team, dmg, { x: j.tx, z: j.tz, by: STRIKE_KNOCK.speed * Math.max(0, 1 - d / STRIKE_KNOCK.reach) }, 160 * (0.4 + dmg));
     if (got) struck.push([players.indexOf(t), Math.round(dmg * 100), got === 'down' ? 1 : 0]);
   }
-  if (struck.length) tellHits(k.owner, struck);
+  const moved = !!rule().blast && rule().blast({ x: j.tx, y: j.ty, z: j.tz, by: 24, reach: 6, owner: k.owner });
+  if (struck.length || moved) tellHits(k.owner, struck);
 }
 
 // ---------------- The big bang ----------------
