@@ -48,12 +48,13 @@ function feedText(text, color) {
   setTimeout(() => el.remove(), 4500);
 }
 function feed(killer, victim, friendly) {
-  const el = document.createElement('div'); el.className = 'kf';
-  if (killer && killer !== victim) {
-    el.innerHTML = `<span style="color:${killer.color}">${esc(killer.name)}</span><span class="v">${friendly ? 'team-killed' : 'destroyed'}</span><span style="color:${victim.color}">${esc(victim.name)}</span>`;
-  } else el.innerHTML = `<span style="color:${victim.color}">${esc(victim.name)}</span><span class="v">blew themselves up</span>`;
-  $('#feed').prepend(el);
-  setTimeout(() => el.remove(), 4500);
+  const name = p => `<span style="color:${p.color}">${esc(p.name)}</span>`, own = !killer || killer === victim, word = own ? deedOf()[1] : friendly ? 'team-killed' : deedOf(killer)[0];
+  if (word) {
+    const el = document.createElement('div'); el.className = 'kf';
+    el.innerHTML = name(own ? victim : killer) + `<span class="v">${word}</span>` + (own ? '' : name(victim));
+    $('#feed').prepend(el);
+    setTimeout(() => el.remove(), 4500);
+  }
   renderScorebar();
 }
 

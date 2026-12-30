@@ -87,6 +87,7 @@ const GOLD = {
       }
     },
     died: t => spill(t),
+    left: t => spill(t),                       // nobody takes it home with them
     // Whoever has a lot of it is worth a detour.
     prey: t => Math.min(14, t.caps * 0.7),
     // A coin is worth what it is and costs the way there. One that somebody else is nearer to is only half a chance.

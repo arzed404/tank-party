@@ -30,7 +30,9 @@
 //   hit(t, owner, dmg)   what a shot does to a tank instead of harm
 //   blast(b)             something went off: { x, y, z, by, reach, dir, owner, share }
 //   died(t, killer)      somebody is out
+//   left(t)              somebody leaves the game in the middle of it
 //   over(), won()        is the round over, and who gets it: { win: [players], say }
+//   deed                 what being out is called: [by somebody, by themselves]
 //   busy()               a moment in which nothing is decided: a goal is being celebrated
 //   decider              level when the time is up: { name, say, time }
 //   pack(), live()       what the other pages have to know: now and then, and twenty times a second
@@ -50,6 +52,9 @@ function setUpRules() {
 }
 // Something the game has to say to every page, this one first (heard).
 function tellPages(ev) { if (rule().heard) rule().heard(ev); netEvent({ e: 'm', ...ev }); }
+// What it is called when somebody is out: at somebody's hands, and all by themselves. (A
+// game that says so itself has no word for it.)
+const deedOf = k => (k && k.undead ? ['caught', ''] : rule().deed || ['destroyed', 'blew themselves up']);
 // Who is playing, as every page knows it.
 const inRound = () => (tanksInRound.length ? tanksInRound : players);
 

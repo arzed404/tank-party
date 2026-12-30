@@ -111,7 +111,7 @@ function feedText(text, color) {
 function feed(killer, victim, friendly) {
   if (!Room.as) return;
   const name = p => `<b style="color:${p.color}">${esc(p.name)}</b>`;
-  feedLine(killer && killer !== victim ? name(killer) + (friendly ? ' <span>own side</span>' : '') + icon('kill') + name(victim) : icon('kill') + name(victim));
+  if (killer && killer !== victim) feedLine(name(killer) + (friendly ? ' <span>own side</span>' : '') + icon('kill') + name(victim)); else if (deedOf()[1]) feedLine(icon('kill') + name(victim));
   if (victim === mine()) UI.fell(killer && killer !== victim ? killer : null);
   else if (killer && killer === mine() && !friendly && !UI.sheet()) UI.toast(match.mode === 'edge' ? 'Knocked off' : killer.undead ? 'Caught' : 'Destroyed', victim.name, victim.color, 1.6);
   Hud.stale();

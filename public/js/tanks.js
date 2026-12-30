@@ -306,6 +306,7 @@ function recolor(p, hex) {
 
 function removePlayer(p) {
   const i = players.indexOf(p); if (i < 0) return;
+  if (rule().left && ROLE === 'host' && phase === 'play' && p.alive) rule().left(p);
   players.splice(i, 1);
   if (p.id) {
     byId.delete(p.id);

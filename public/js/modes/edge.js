@@ -87,7 +87,7 @@ const EDGE = {
   }
 
   RULES.edge = {
-    brief: 'Shove them in. Mind the edge',
+    brief: 'Shove them in. Mind the edge', deed: ['knocked off', 'fell in'],
     starts(n, taken) {
       const all = n + taken.length, turn = Math.random() * TAU, r = 9.5 + all * 1.05, ring = [];
       for (let i = 0; i < 24; i++) { const a = turn + i * TAU / 24; ring.push({ x: Math.sin(a) * r * 1.18, z: Math.cos(a) * r * 0.86 }); }

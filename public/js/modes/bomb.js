@@ -51,7 +51,7 @@ const BOMB = {
   }
 
   RULES.bomb = {
-    brief: 'Do not be the one it blows up on',
+    brief: 'Do not be the one it blows up on', deed: ['', ''],
     starts: (n, taken) => closeStarts(n, taken, 8 + 4 * (n + taken.length)),
     start() { bombs = []; wait = BOMB.first; held = new Map(); },
     step(dt) {
