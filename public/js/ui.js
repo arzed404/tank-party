@@ -16,8 +16,8 @@ function paintJoin(url, code) {
   $('#roomCode').textContent = code || '';
   $('#roomRow').hidden = !code;
   $('#screenHint').textContent = code
-    ? 'Friends far away: open this link on their own TV or laptop and type the code.'
-    : 'Another screen on this Wi-Fi: open this address and tap "Join another room as a screen".';
+    ? 'Friends far away can join too. The link opens on phones, laptops and TVs.'
+    : 'Another laptop or TV on this Wi-Fi can join too: open the same address on it.';
 }
 
 let bannerTimer = 0, bannerNow = null;
@@ -286,7 +286,7 @@ function refreshLobby() {
   for (let i = 0; i < CFG.maxPlayers; i++) {
     const p = players[i];
     if (!p) { html += `<div class="slot empty">Open: scan to join</div>`; continue; }
-    const kind = p.kind === 'pad' ? (p.connected ? (p.hand ? 'Own phone' : p.screen ? 'Remote screen' : 'Phone') : 'Phone (offline)') : p.kind === 'cpu' ? 'CPU' : KB_SCHEMES[p.kbScheme].label;
+    const kind = p.kind === 'pad' ? (p.connected ? (p.desk ? 'Own computer' : p.hand ? 'Own phone' : p.screen ? 'Remote screen' : 'Phone') : 'Phone (offline)') : p.kind === 'cpu' ? 'CPU' : KB_SCHEMES[p.kbScheme].label;
     html += `<div class="slot"><span class="sw" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${kind}</span><button class="x" data-rm="${p.colorIdx}" type="button" aria-label="Remove ${esc(p.name)}">✕</button></div>`;
   }
   $('#slots').innerHTML = html;
@@ -295,6 +295,7 @@ function refreshLobby() {
   $('#startBtn').disabled = !canStart();
   $('#addCpu').disabled = players.length >= CFG.maxPlayers;
   $('#addKb').disabled = players.length >= CFG.maxPlayers || players.filter(p => p.kind === 'kb').length >= 2;
+  $('#views').hidden = players.some(p => p.kind === 'kb');      // whoever plays here with the mouse clicks all over the arena
   const n = players.filter(p => p.kind === 'pad' && p.connected).length;
   $('#screenCount').textContent = viewerCount() ? `${viewerCount()} extra screen${viewerCount() === 1 ? '' : 's'} watching` : '';
   syncPads(true);
@@ -348,7 +349,7 @@ function choose(what, value) {
 
 function renderSetup() {
   $('#setupPlayers').innerHTML = players.map(p => `<span class="chip"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}
-    <span class="kind">${p.kind === 'pad' ? (p.screen && !p.hand ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
+    <span class="kind">${p.kind === 'pad' ? (p.desk ? 'computer' : p.screen && !p.hand ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
     + (players.length < CFG.maxPlayers ? '<span class="chip add"><button type="button" data-addcpu="1">+ CPU tank</button></span>' : '');
 
   $('#modeCards').innerHTML = MODE_KEYS.map(k => {

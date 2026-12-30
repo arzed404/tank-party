@@ -9,6 +9,17 @@
 <link rel="icon" href="data:,">
 <title>Tank Party Controller</title>
 <script>
+// This page is two thumbs on a piece of glass. At a computer the same link is a game with
+// a mouse and keys, so that is where it goes: play.html, which also offers the picture
+// from above. With ?here in the URL it stays.
+(function () {
+  try {
+    if (/[?&](here|via)(=|&|$)/.test(location.search)) return;
+    var phone = /iPhone|iPod|Android|Mobi/i.test(navigator.userAgent || '') || Math.min(screen.width, screen.height) < 600;
+    var touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
+    if (!touch || (!phone && matchMedia('(hover: hover) and (pointer: fine)').matches)) location.replace('/play' + (/[?&]room=/.test(location.search) ? location.search : '?join'));
+  } catch (e) {}
+})();
 // First thing on the page: if a script fails to load or something throws,
 // the phone says what happened. A controller that silently does nothing is
 // impossible to work out from the other end of a living room.

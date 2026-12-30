@@ -125,6 +125,17 @@ function frame(now) {
 
 // ---------------- Boot ----------------
 $('#joinScreenBtn')?.addEventListener('click', () => { location.search = '?join'; });
+// Everybody with a picture of their own is another page, and a game of its own. Whoever is
+// in here already would lose this one, so then it takes two clicks.
+$('#ownView')?.addEventListener('click', e => {
+  const el = e.currentTarget, note = el.querySelector('i'), was = note.textContent;
+  if (el.classList.contains('sure') || !players.some(p => p.kind === 'pad' && p.connected)) return;
+  e.preventDefault();
+  el.classList.add('sure'); note.textContent = 'That closes this room for those who are in it. Click again to go';
+  setTimeout(() => { el.classList.remove('sure'); note.textContent = was; }, 5000);
+});
+addEventListener('keydown', () => { if (actx && actx.state === 'suspended') initAudio(); });
+$('#vjOwn')?.addEventListener('click', () => View.own());
 $('#vjWatch')?.addEventListener('click', () => View.join(false));
 $('#vjPlay')?.addEventListener('click', () => View.join(true));
 $('#seatBtn')?.addEventListener('click', () => View.requestSeat());

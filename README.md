@@ -4,7 +4,9 @@
 
 A multiplayer tank battle for up to **8 players**, in the same room or far apart. There are two ways to play it:
 
-- **On phones alone.** Open it on a phone, press **Host a game**, and your friends join on theirs. Everybody sees the battle from right behind their own tank. [More about it](#on-phones-alone)
+- **Everybody behind their own tank.** Open it on a phone, press **Host a game**, and your friends join on theirs. Everybody sees the battle from right behind their own tank. No big screen needed. [More about it](#on-phones-alone)
+
+  **A laptop or PC can play the same way**, with a mouse to aim and the keys to drive, alone against CPU tanks or together with people on phones. [How that works](#on-a-computer-with-mouse-and-keys)
 - **On a big screen.** Open it on a laptop or TV and scan the QR code: the phones become the controllers and the whole arena is on the screen. (Anyone who would rather have the battle on their own phone picks that instead.) Friends who are not in the room can open the same game on **their own screen**.
 
 Four modes, two to four teams, four guns, and seven arenas full of roofless ruins, bridges and sniper nooks, and [voice chat](#voice-chat) for whoever wants it. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
@@ -27,7 +29,7 @@ Four modes, two to four teams, four guns, and seven arenas full of roofless ruin
 2. The others **scan the QR code** on its screen, open the link you send them with **Invite**, or open the site, press **Join a game** and type the room code. They can be on the same Wi-Fi, on another one or on mobile data.
 3. Fill up with CPU tanks if you like. Tap the picture of the arena to choose the mode, the arena, the length and the number of teams, then press **Start**. **Drive around** is for trying the controls while people are still joining.
 
-**The phone that hosts has to stay in the game**, because the match runs on it. If it switches to another app, the others are told and the match waits until it is back. If the host closes the game it ends for everybody. The screen is kept awake while you play.
+**Whoever hosts has to stay in the game**, because the match runs on their phone. If it switches to another app, the others are told and the match waits until it is back. If the host closes the game it ends for everybody. The screen is kept awake while you play. It is the same for a computer that hosts: keep the game's tab in front.
 
 ### Two thumbs
 
@@ -48,10 +50,41 @@ You see what your tank could see. An enemy has a name and a dot on the small map
 
 The menu, at the top right, has the aim speed, the sound, the invitation for one more player, and the way out. It plays best with the phone on its side, and works upright too. On an iPhone, **Share → Add to Home Screen** gives it the whole screen.
 
-### Phones and big screens together
+### On a computer, with mouse and keys
 
-- **A phone finds out by itself whose game it is joining.** If the game is on a big screen, it asks how you want to play before you are in: **As the controller**, with your eyes on the big screen, or **On this phone**, with a picture of its own. If a phone hosts the game there is nothing to choose, and you go straight in.
-- A laptop or TV can join a **phone's** game with **Join another room as a screen**, to watch or to play.
+The same game as on a phone, the camera right behind your tank, with the mouse in place of the right thumb.
+
+| On a laptop | Right click: the sniper's scope |
+|---|---|
+| ![A laptop playing from behind a red tank: the sight on a blue one, and along the bottom the four guns, Air strike and Repair with their keys](docs/screenshots/play-desk.jpg) | ![An enemy tank in the crosshair, 21 m away, with the wheel for the zoom and the right button to close it](docs/screenshots/play-desk-scope.jpg) |
+
+- **To host or to play alone:** open the site on the computer and press **Behind your own tank**, at the top of the lobby, then **Host a game**. Phones and other computers join it with the QR code, the link or the room code.
+- **To join a phone's game**, or another computer's: open its link. Or press **Join a game** on that same page and type the code. You are in a game together, each with their own picture.
+- **To join a game on a big screen:** open its link and choose **Behind your own tank**. **From above** gives you the whole arena on your own screen instead.
+
+| | |
+|---|---|
+| **Mouse** | Looks and aims: the gun points at the middle of the picture. The first click takes the pointer in, `Esc` gives it back. |
+| **Click** or `Space` | Fires. Hold it to keep firing. |
+| **Right click** | **The sniper's scope.** Click to open it and click again to close it, or hold it down and it closes when you let go. The **wheel** zooms, up to 6×. |
+| `W` `A` `S` `D` | Drive, where you look. The menu has **Like a tank** instead: `A` and `D` turn the tank, `W` and `S` drive it. |
+| `1` `2` `3` `4` | Pick a gun: before a round and while you are out it is yours at once, in the middle of a fight it is the one you come back with. |
+| `Q` | Repair |
+| `E` | The map for an **air strike**, once you have picked one up. The mouse moves the circle, a click drops it, `E` again keeps it for later. `W` `A` `S` `D` go on driving. |
+| `V` | Mutes or unmutes you, once [voice chat](#voice-chat) is on |
+| `Esc` | Closes whatever is open, or opens the menu: mouse speed, steering, voice chat, sound, invitation, the way out |
+
+- **Artillery:** hold the button, move the circle with the mouse, and let go to fire. The wheel moves it further out or closer. A right click keeps the shell.
+- **Without a mouse** the arrow keys look about too: quick taps for a little, held down for more. That helps on a touchpad, because many laptops switch it off for as long as a key is held.
+- `Space` or `Enter` is also **Start** and **Spawn**, `A` and `D` pick your side before a team match.
+- The keys are shown on the screen next to what they do, with the letters of your own keyboard. **Full screen** is in the lobby and in the menu.
+- On a laptop with a touch screen you can also play with two thumbs: touch the battlefield and the buttons for them come up. Press `W` and the keys are back.
+
+### Phones, computers and big screens together
+
+- **A phone finds out by itself whose game it is joining.** If the game is on a big screen, it asks how you want to play before you are in: **As the controller**, with your eyes on the big screen, or **On this phone**, with a picture of its own. If a phone or a computer hosts it from behind its tank there is nothing to choose, and you go straight in.
+- **A computer** that opens a link to a phone's game goes straight in too, with mouse and keys. For a game on a big screen it asks: **Behind your own tank** or **From above**.
+- To put a **phone's** game up on a laptop or TV, open the site there, press **Join somebody else's game** and type the code. **From above** plays it there, **Only watch** just shows it.
 
 ## On a big screen
 
@@ -85,7 +118,7 @@ The menu, at the top right, has the aim speed, the sound, the invitation for one
 |---|---|---|
 | Start | Open your site, e.g. `https://tanks.yourdomain.com` | Double-click `start.bat` (or `node server.js`) |
 | Phones join | Scan the QR code, or type the room code | Scan the QR code (same Wi-Fi) |
-| Phones alone | Open the site on a phone | Open the PC's address on a phone, with `/play` after it. One game at a time |
+| Behind your own tank | Open the site on a phone, or press **Behind your own tank** on a computer | The same on the PC. On a phone, open the PC's address with `/play` after it. One game at a time |
 | [Voice chat](#voice-chat) | Yes | No |
 | How phones connect | Directly to the screen or phone that hosts (WebRTC) where the network allows it, otherwise through a relay on your own site | Through the small server on your PC |
 | Internet needed | Yes | No |
@@ -110,15 +143,15 @@ A phone and the screen or phone that hosts first try to talk **directly** (WebRT
 
 Local mode always needs everyone on the same Wi-Fi, and never uses the relay.
 
-Opening the site on a phone gives you the phone version (`/play`). At a computer, one with a touch screen included, you get the big screen's page with keys and a mouse, whichever link you follow. A big screen's QR code opens the controller page (`/pad`). It makes no difference which of the two a player starts from: the QR code, a link and a typed code all lead to the same question for a game on a big screen, and straight into a game on a phone. Add `?screen` to the URL to force the big-screen view, for example on a tablet.
+Opening the site on a phone gives you the version with the camera behind the tank (`/play`). At a computer, one with a touch screen included, you get the big screen's page, and **Behind your own tank** there leads to `/play` as well, with keys and a mouse. A big screen's QR code opens the controller page (`/pad`) on a phone; a computer is no controller, so there the same link leads to `/play`. It makes no difference which of them a player starts from: the QR code, a link and a typed code all lead to the same question for a game on a big screen, and straight into a game without one. Add `?screen` to the URL to force the big-screen view, for example on a tablet.
 
 ## Playing far from the screen
 
 Anyone can open the game on their own laptop or TV and join the same match:
 
 1. Read the **room code** off the main screen's lobby.
-2. The far-away player opens the same site on their own TV or laptop and presses **Join another room as a screen** (or goes straight to `https://tanks.yourdomain.com/?join`), then types the code.
-3. Their screen starts watching the match live. Press **Play on this screen** and they get a tank of their own.
+2. The far-away player opens the same site on their own TV or laptop and presses **Join somebody else's game** (or goes straight to `https://tanks.yourdomain.com/?join`), then types the code.
+3. They choose how: **Behind your own tank** with mouse and keys, **From above** with the whole arena on their screen and a tank of their own, or **Only watch**. Whoever watches can still press **Play on this screen** later.
 4. Their phone can pair to *their* screen by scanning the QR code shown there, or they can play on the keyboard.
 
 Guest screens get a 20 Hz stream of the match and smooth it out locally, so the game looks live rather than like a video call. They see the same arena, the same tanks, the same score and clock, and the same table at the end.
@@ -345,6 +378,8 @@ That is for the two shells together, half of it each. A shield stops the first o
 
 **A phone of its own:** see [Two thumbs](#two-thumbs).
 
+**A computer, behind your own tank:** see [Mouse and keys](#on-a-computer-with-mouse-and-keys).
+
 **A phone as the controller**
 - **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
 - **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, and hold it out there to keep firing. With artillery, drag to place the circle and let go to fire.
@@ -357,7 +392,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 - Nothing else: the session's mode, number of teams, arena and length are chosen where the game is hosted.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
-**Keyboard.** Press **+ Keyboard player** on the main screen (twice for two people at one keyboard), or **Watch & play** on a second screen. A bar along the bottom shows every key, what it does and what is ready: the gun you have and its reload, how long Repair still takes, and any power-up you are holding.
+**A keyboard at the big screen, seen from above.** Press **+ Keyboard player** on the main screen (twice for two people at one keyboard), or **From above** on a second screen. A bar along the bottom shows every key, what it does and what is ready: the gun you have and its reload, how long Repair still takes, and any power-up you are holding.
 
 | | Playing alone, or first at the keyboard | Second at the same keyboard |
 |---|---|---|
@@ -376,7 +411,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 - Before a match, left and right pick your side. `Space` or `Enter` is **Start**, and **Spawn** after you have been destroyed. All of it can be clicked as well.
 - A gun picked in the middle of a fight is marked **next**: you come back with it, after you are destroyed or in the next round.
 - Hold `E` to see the circle where the jets will strike and let go to send them; `Esc` calls it off. The circle only shows when nobody else is playing on that screen.
-- With artillery, hold the button to place the circle under the pointer and let go to fire. A keyboard has no scope, so the sniper's barrel tilts ±15° instead.
+- With artillery, hold the button to place the circle under the pointer and let go to fire. Seen from above there is no scope, so the sniper's barrel tilts ±15° instead. ([Behind your own tank](#on-a-computer-with-mouse-and-keys) there is one, on the right mouse button.)
 - Shield and Speed Boost work by themselves. Kill Shot and Black Hole go off with your next shot.
 
 **CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank. They aim the way people do: they need a moment to line up, they are less exact the further away you are and the faster you move, and they miss. One with a sniper keeps its line on you for a second before it fires, so you can see it coming and get out of the way.
@@ -393,14 +428,15 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 |---|---|
 | `public/index.html` | Page shell and styles for the big screen (host and guest screens) |
 | `public/pad.html` | The phone controller, standalone |
-| `public/play.html`, `public/play.css` | The phone version: its page and its looks |
-| `public/js/play.js` | The phone version's frame loop, and hosting and joining on a phone |
+| `public/play.html`, `public/play.css` | The game from behind your own tank, on phones and computers: its page and its looks |
+| `public/js/play.js` | Its frame loop, and hosting and joining from it |
 | `public/js/play-cam.js` | The camera behind the tank, the sky and the shade |
 | `public/js/play-touch.js` | The two thumbs: driving, looking, Fire, the artillery's circle and the scope |
-| `public/js/play-hud.js` | The sight, names, hits, score and health on the phone |
+| `public/js/play-keys.js` | The same at a computer: the mouse, the keys, the scope on the right button, and the tiles that show it all |
+| `public/js/play-hud.js` | The sight, names, hits, score and health |
 | `public/js/play-map.js` | The small map and the air strike map |
 | `public/js/play-own.js` | Moves a guest's own tank at once, and squares it with the host's word afterwards |
-| `public/js/play-ui.js` | The phone version's pages: start, lobby, set-up, guns, results |
+| `public/js/play-ui.js` | Its pages: start, lobby, set-up, guns, results |
 | `public/js/core.js` | Constants shared by screen and phone: guns, modes, teams, power-ups |
 | `public/js/world.js` | Renderer, lights, camera, the height field and map building blocks |
 | `public/js/maps.js` | The seven arenas, their terrain and their objectives |
@@ -411,7 +447,7 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/blackhole.js` | The black hole: what it pulls on, how it bends shells, its bang and its looks |
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
-| `public/js/step.js` | One step of the match, the same on a big screen and on a phone that hosts |
+| `public/js/step.js` | One step of the match, the same wherever it is hosted |
 | `public/js/plan.js` | An arena drawn as a map, for every page that shows one |
 | `public/js/ui.js` | The big screen's HUD, lobby, setup dialog and results |
 | `public/js/link.js` | Joining: the direct link, the relay, and choosing between them |
@@ -424,7 +460,7 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/voice-hub.js` | Voice chat where the game is hosted: who hears whom, and who is in the same room |
 | `public/js/voice-worklet.js` | The sound itself: hearing when somebody talks, telling them from an echo, and playing the others smoothly |
 | `public/js/voice-worker.js` | Packs and unpacks voices with the Opus codec, sends them straight to the others as well, repairs what got lost, and listens for people in the same room |
-| `public/js/keyboard.js` | Playing at a computer: keys, mouse and the bar that shows them |
+| `public/js/keyboard.js` | Playing on the big screen's picture with a keyboard: keys, mouse and the bar that shows them |
 | `public/js/main.js` | The big screen's camera framing and frame loop |
 | `public/img/` | Pictures of the arenas for the phone's set-up page, and the app icon |
 | `public/vendor/` | Three.js r128, qrcode-generator, PeerJS 1.5.4, the Opus codec and the Saira Condensed font, stored locally |
@@ -441,5 +477,5 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, and `zones` for the team modes: camps (`at`), flags and capture points for each number of teams, and optionally the other places a side comes back to (`posts`), which are looked for if there are none. Where people start in a free-for-all is worked out from the ground itself. The same lists drive the meshes and the driving rules, so what you see is what stops you.
 - **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
-- On the phone version, how far behind the tank the camera sits is in `Cam` in `public/js/play-cam.js`, and how much the turret turns for every bit you drag is at the top of `public/js/play-touch.js`.
+- Behind your own tank, how far back the camera sits is in `Cam` in `public/js/play-cam.js`. How much the turret turns for every bit you drag is at the top of `public/js/play-touch.js`, and for the mouse and the arrow keys at the top of `public/js/play-keys.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

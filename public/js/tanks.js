@@ -197,7 +197,7 @@ function makePlayer(kind, id, name, opts) {
   const botName = () => { const used = new Set(players.map(q => q.name)); return BOT_NAMES.find(n => !used.has(n)) || 'Bot ' + (colorIdx + 1); };
   const p = {
     kind, id, name: name || (kind === 'cpu' ? botName() : COLORS[colorIdx % COLORS.length].name), colorIdx,
-    color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null, hand: !!opts.hand,
+    color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null, hand: !!opts.hand, desk: opts.hand === 2,
     input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: false, lockTap: false, elev: 0, shot: null, yaw: null, reach: 0 }, kbScheme: null,
     weapon: kind === 'cpu' ? WEAPON_KEYS[(Math.random() * WEAPON_KEYS.length) | 0] : 'cannon',
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,

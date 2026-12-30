@@ -240,7 +240,7 @@ const Voice = (() => {
       const other = list.find(r => r.n !== me && !r.near);
       if (other && line && mode === 'off' && !hinted) { hinted = true; hint(`${other.name} has voice chat on. Join in here.`); }
       const found = list.filter(r => r.found && r.near && !was.some(q => q.n === r.n && q.found));
-      if (found.length && mode !== 'off') hint(`You and ${names(found)} are in the same room, so your phones do not play you to each other.`);
+      if (found.length && mode !== 'off') hint(`You and ${names(found)} are in the same room, so you are not played to each other.`);
     }
     marks(); duck(); paint();
   }
@@ -356,7 +356,7 @@ const Voice = (() => {
     set($$('.tip'), mode === 'off' ? (others.length ? '' : 'Nobody has it on yet.')
       : !others.length ? 'Nobody else has it on yet. They turn it on with the microphone button on their own screen.'
       : here.length ? `${safe(names(here))} ${here.length > 1 ? 'are' : 'is'} in the same room as you, so you are not played to each other. Tap the loudspeaker to hear them all the same.`
-      : box ? 'The screen in your room plays the voices, so this phone stays quiet.'
+      : box ? 'The screen in your room plays the voices, so they are not played here as well.'
       : !away.length ? 'Everybody here is in the same room as you, so they are not played to you.' : '');
     $$('.far').hidden = !pad || mode === 'off'; $$('.far input').checked = far;
     $$('.more').hidden = mode === 'off'; $$('.more').setAttribute('aria-expanded', more);

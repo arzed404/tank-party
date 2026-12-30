@@ -155,6 +155,22 @@ const KB_SCHEMES = [
   { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, call: 'KeyE', mouse: true, raise: 'KeyR', lower: 'KeyF', guns: ['Digit1', 'Digit2', 'Digit3', 'Digit4'] },
   { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, call: 'KeyL', mouse: false, raise: 'Quote', lower: 'Semicolon', guns: ['Digit7', 'Digit8', 'Digit9', 'Digit0'] },
 ];
+// What is printed on a key. Keys are known by where they are, so that they are in reach on
+// every keyboard; where the browser can tell, the name is the one on the keyboard at hand.
+const KeyName = (() => {
+  let printed = null, asked = false;
+  const NAMES = { ShiftLeft: 'Shift', ShiftRight: 'Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Slash: '/', Quote: "'", Semicolon: ';', Comma: ',', Period: '.' };
+  function of(code) {
+    if (!asked) {
+      asked = true;
+      try { if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { printed = m; }, () => {}); } catch (e) {}
+    }
+    if (/\d$/.test(code)) return code.slice(-1);
+    const own = printed && printed.get(code);
+    return own ? own.toUpperCase() : NAMES[code] || code.replace(/^Key/, '');
+  }
+  return { of, cap: code => `<kbd>${esc(of(code))}</kbd>`, map: () => printed };       // `map` is another one once the browser has told
+})();
 
 // ---------------- Guns ----------------
 // flat    : direct fire (press to shoot, hold to keep shooting) vs lobbed (hold to charge)

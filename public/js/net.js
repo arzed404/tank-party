@@ -2,7 +2,8 @@
 // Host networking. Phones and guest screens are both "clients": phones send
 // input, guest screens receive a stream of the match and draw it themselves. A
 // phone looking down its sniper scope gets that same stream while it does, and
-// somebody playing on their own phone (`hand`) is a guest screen with a seat.
+// somebody playing on their own phone (`hand`), or in the same way on a computer
+// (`desk`), is a guest screen with a seat.
 
 // net.send: to one of them. net.cast: the same words to several, which anyone who
 // is falling behind may miss - there is another picture of the match right after.
@@ -348,7 +349,7 @@ function onClientMsg(id, body) {
     // A controller needs a screen to look at. This game has none, unless somebody
     // brought one along, so they are asked to play on their phone like the rest.
     if (kind === 'pad' && joinPath !== '/pad' && !m.via && !p) { rawTo(id, '{"t":"play"}'); return; }
-    clients.set(id, { kind, name, hand: !!m.hand });
+    clients.set(id, { kind, name, hand: +m.hand || 0 });         // 1: a phone, 2: a computer
     VoiceHub.greet(id);
     if (kind === 'view') {
       rawTo(id, JSON.stringify({ t: 'welcome', v: BUILD, room: roomCodeNow, pad: padBase, tv: joinPath === '/pad' ? 1 : 0 }));
@@ -553,7 +554,7 @@ function netWorld(onlyId) {
   const base = {
     t: 'w', v: worldVer, map: MAP ? MAP.key : 'quarry', mode: match.mode, teams: match.teams ? 1 : 0, tc: match.teamCount,
     target: match.target, time: match.time, rounds: match.rounds, round, phase, one: oneSided() ? 1 : 0,
-    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1, p.screen && p.screen === p.id ? 1 : 0]),
+    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1, p.screen && p.screen === p.id ? 1 : 0, p.desk ? 1 : 0]),
     last: phase === 'ready' && round > 1 ? outroMsg : '', nx: phase === 'lobby' || phase === 'over' ? nextUp() : 0,
     fin: phase === 'over' ? players.map(p => [p.best || 0, p.shots, p.hits]) : 0,
   };
