@@ -527,7 +527,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 9;
+const PAGE_BUILD = 10;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -1233,6 +1233,7 @@ function dials(now){
   const held = [];
   if (act.sp > 0) held.push({ name: 'Speed', css: def('speed').css, does: `Double speed · ${act.sp}s` });
   if (act.nx) held.push(def(act.nx));
+  if (act.rp) held.push({ ...def('rapid'), name: `Rapid ×${act.rp}`, does: 'No reload' });
   if (act.sh) held.push(def('shield'));
   if (act.sk) held.push({ name: 'Air Strike', css: def('strike').css, does: 'Press CALL to aim it' });
   const top = held[0];

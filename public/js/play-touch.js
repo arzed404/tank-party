@@ -4,8 +4,8 @@
 // one looks: dragging anywhere else turns the turret, and the gun points where
 // you look. FIRE can be dragged as well, so the thumb on it goes on aiming.
 // Holding it with artillery puts up a ring to drag, and letting go is the shot.
-// The sniper's scope has the same two thumbs, and two fingers to zoom. At a computer
-// the keys and the mouse do all of this instead, through the same calls (play-keys.js).
+// Down the sniper's scope both go on doing what they did, and two fingers zoom. At a
+// computer the keys and the mouse do all of this, through the same calls (play-keys.js).
 
 // Where this player is looking: the heading, how high the camera rides over the
 // tank, how far out the artillery's ring is, and the tilt and zoom of the scope.
@@ -17,12 +17,12 @@ const Thumbs = (() => {
   const TURN = 0.3 * DEG, RISE = 0.16 * DEG;             // radians for every pixel a finger is dragged
   const STICKY = 0.62;                                   // and how much of that is left with an enemy in the sights
   const EDGE = 20, SWEEP = 125 * DEG;                    // out of screen to drag across: it goes on turning by itself
-  const GLASS = { turn: 150 * DEG, tilt: 62 * DEG, drag: 0.15 * DEG, ease: 0.85, fine: 2.2, sticky: 0.55, closest: 6 };
+  const GLASS = { drag: 0.15 * DEG, ease: 0.85, sticky: 0.7, closest: 6 };
   const TWITCH = 14;                                     // how far a finger strays before it means it
   const el = { stick: $('#stick'), knob: $('#stick i'), fire: $('#fire'), fix: $('#fix'), ads: $('#ads'), jets: $('#jets'), nope: $('#nope'), tip: $('#tip'), glass: $('#glass'), zoom: $('#zoomBtn') };
 
   const held = new Map();                                // every finger on the picture or on FIRE
-  const st = { f: null, x: 0, y: 0, sx: 0, sy: 0, m: 0, hull: null };      // `hull`: pushed as the tank sees it, and by so much of a turn
+  const st = { f: null, x: 0, y: 0, sx: 0, sy: 0, m: 0 };
   let trig = null, tapped = false, lob = false, shot = null, scoped = false, pinch = null, kick = 0, wasCool = 0;
 
   const live = () => { const p = mine(); return !!p && p.alive && (UI.now() === 'play' || UI.now() === 'warm') && !UI.busy(); };
@@ -55,8 +55,7 @@ const Thumbs = (() => {
     if (!f) return;
     const dx = e.clientX - f.x, dy = e.clientY - f.y, ms = Math.max(4, e.timeStamp - f.t);
     f.x = e.clientX; f.y = e.clientY; f.t = e.timeStamp;
-    if (pinch) { if (pinch.of.includes(f)) stretch(); return; }
-    if (f.kind === 'stick') lean(f); else drag(f, dx, dy, ms);
+    if (pinch && pinch.of.includes(f)) stretch(); else if (f.kind === 'stick') lean(f); else if (!pinch) drag(f, dx, dy, ms);
   });
   function lift(e) {
     const f = held.get(e.pointerId);
@@ -72,15 +71,18 @@ const Thumbs = (() => {
   }
   addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
   // Everything let go of at once: the tank is gone, or something has opened over it.
-  function drop() {
-    held.clear(); pinch = null; rest(); trig = null; tapped = false; shot = null; endLob(false);
+  // `driving`: all but the stick, for when the way they look changes and nothing else.
+  function drop(driving) {
+    const f = driving && st.f;
+    held.clear(); pinch = null; if (f) held.set(f.id, f); else rest();
+    trig = null; tapped = false; shot = null; endLob(false);
     el.fire.classList.remove('held');
     say(true);
   }
-  addEventListener('blur', drop);
+  addEventListener('blur', () => drop());
 
   // ---------------- The stick ----------------
-  function rest() { st.f = null; st.sx = st.sy = st.m = 0; st.hull = null; st.x = Safe.l + 84; st.y = Safe.h - Safe.b - 82; paintStick(0, 0); }
+  function rest() { st.f = null; st.sx = st.sy = st.m = 0; st.x = Safe.l + 84; st.y = Safe.h - Safe.b - 82; paintStick(0, 0); }
   function lean(f) {
     let dx = f.x - st.x, dy = f.y - st.y, d = Math.hypot(dx, dy);
     // A thumb that has slid past the rim takes the stick along, so turning back works at once.
@@ -97,14 +99,11 @@ const Thumbs = (() => {
     el.stick.classList.toggle('on', !!st.f);
   }
 
-  // Pushed with keys: right and up on the screen. Or the way a tank is driven, which is
-  // forward, back, and turning on the spot; those are ways to go as the hull sees them.
-  function push(x, y, asTank) {
+  // Pushed with keys: right and up on the screen.
+  function push(x, y) {
     if (st.f) return;
     const d = Math.hypot(x, y);
-    st.sx = d ? x / d : 0; st.sy = d ? y / d : 0;
-    st.hull = asTank && d ? (y > 0 ? -x * 0.25 : y < 0 ? Math.PI - x * 0.25 : -x * 1.3) : null;
-    st.m = !d ? 0 : st.hull !== null && !y ? 0.12 : 1;
+    st.sx = d ? x / d : 0; st.sy = d ? y / d : 0; st.m = d ? 1 : 0;
   }
 
   // ---------------- Looking about ----------------
@@ -129,7 +128,7 @@ const Thumbs = (() => {
       const b = el.nope.getBoundingClientRect(), over = Math.hypot(f.x - b.left - b.width / 2, f.y - b.top - b.height / 2) < b.width * 0.75;
       if (over !== el.nope.classList.contains('over')) { el.nope.classList.toggle('over', over); if (over) buzz(12); }
     } else if (scoped) {
-      const g = GLASS.drag * quick * k * (foe ? GLASS.sticky + 0.15 : 1) / Eye.zoom ** GLASS.ease;
+      const g = GLASS.drag * quick * k * (foe ? GLASS.sticky : 1) / Eye.zoom ** GLASS.ease;
       turn(-dx * g, -dy * g);
     } else turn(-dx * TURN * quick * k * (foe ? STICKY : 1), -dy * RISE * k);
     if (f.kind === 'look' && Math.abs(f.x - f.x0) > 60) learnt('look');
@@ -199,17 +198,19 @@ const Thumbs = (() => {
     const p = mine();
     if (on === scoped || (on && (!p || !live() || !weaponOf(p).elev))) return;
     if (on) { Eye.yaw = wrap(p.h + p.tr); Eye.pitch = 0; Eye.zoom = 1; learnt(atDesk() ? 'kScope' : 'scope'); }       // where the gun points already, and zoomed right out
-    drop();
+    drop(true);
     scoped = on;
     document.body.classList.toggle('scoped', on); show(el.glass, on);
     el.glass.classList.toggle('new', on && !known.has('zoom'));
     Do.scope(on); say(true);
   }
-  // Two fingers on the picture are a pinch, unless one of them is busy steering.
+  // Two fingers on the same side of the picture are a pinch. One on each side is somebody
+  // driving and aiming, and so is a second one next to a thumb that is busy steering.
   function mayPinch(f) {
-    const other = [...held.values()].find(q => q !== f && q.kind !== 'fire');
+    const near = q => stickSide({ clientX: q.x0, clientY: q.y0 }) === stickSide({ clientX: f.x0, clientY: f.y0 });
+    const other = [...held.values()].find(q => q !== f && q.kind !== 'fire' && near(q));
     if (!other || pinch || (other === st.f && Math.hypot(other.x - other.x0, other.y - other.y0) > TWITCH && st.m > 0)) return;
-    rest();
+    if (other === st.f) rest();
     pinch = { of: [other, f], d: apart(other, f), z: Eye.zoom };
   }
   const apart = (a, b) => Math.max(24, Math.hypot(a.x - b.x, a.y - b.y));
@@ -222,21 +223,21 @@ const Thumbs = (() => {
 
   // ---------------- What comes of it ----------------
   // The way the stick is pushed, on the ground: up is where you look, or up on the strike map.
-  const way = q => wrap(st.hull !== null ? q.h + st.hull : (Plan.isOpen() ? Plan.yaw() : Eye.yaw) - Math.atan2(st.sx, st.sy));
+  const way = () => wrap((Plan.isOpen() ? Plan.yaw() : Eye.yaw) - Math.atan2(st.sx, st.sy));
   // For the tank itself, or for this phone's own idea of it (play-own.js).
-  function drive(q) { return st.m && !scoped && live() ? steer(q, way(q), st.m) : { move: 0, turn: 0 }; }
+  function drive(q) { return st.m && live() ? steer(q, way(), st.m) : { move: 0, turn: 0 }; }
   function gun(p) {
     const s = shot; shot = null;
     if (weaponOf(p).charge) return { fire: false, aim: Eye.yaw, lob: lob ? { ang: Eye.yaw, dist: Eye.dist } : null, shot: s };
-    const fire = live() && (!!trig || tapped);
+    const fire = live() && (!!trig || tapped), press = tapped;
     if (!allButLoaded(p)) tapped = false;
-    return { fire, aim: Eye.yaw };
+    return { fire, press, aim: Eye.yaw };
   }
   // On the phone that runs the game this is one of its seats.
   localSeats.touch = p => {
     if (!scoped || !p.scope) return { ...drive(p), ...gun(p), lock: false };
     p.scope.yaw = Eye.yaw; p.scope.pitch = Eye.pitch;
-    return { move: 0, turn: 0, aim: null, fire: gun(p).fire, lock: false };
+    return { ...drive(p), ...gun(p), aim: null, lock: false };
   };
   // And in somebody else's game it is sent: thirty times a second at the most, and
   // once a second at the least, in case the other side has started over since.
@@ -249,7 +250,7 @@ const Thumbs = (() => {
       const z = `z,${Math.round(Eye.yaw * 1000)},${Math.round(Eye.pitch * 1000)}`;
       if (z !== sentZ) { sentZ = z; sentAt = t; View.sendInput(z); }
     } else sentZ = '';
-    const go = st.m && !scoped && live(), a = go ? way(mine()) : 0, f = trig || lob ? 1 : 0;
+    const go = st.m && live(), a = go ? way() : 0, f = trig || lob ? 1 : 0;
     const s = `j,${go ? Math.round(Math.sin(a) * st.m * 100) : 0},${go ? Math.round(-Math.cos(a) * st.m * 100) : 0},${Math.round(Eye.yaw * 1000)},${f},${lob ? Math.round(Eye.dist * 10) : 0}`;
     if (s !== sent || t - sentAt > 1000) { sent = s; sentAt = t; View.sendInput(s); }
   }
@@ -268,11 +269,6 @@ const Thumbs = (() => {
       if (f.kind === 'stick' || pinch) continue;
       f.push = f.x > Safe.w - EDGE && f.right ? Math.min(1, f.push + dt * 5) : 0;
       if (f.push) Eye.yaw = wrap(Eye.yaw - SWEEP * f.push * UI.sens() * dt * (lob ? 0.45 : scoped ? 0.3 / Eye.zoom : 1));
-    }
-    if (scoped && st.f && !pinch) {
-      const k = c01((Math.min(1, Math.hypot(st.f.x - st.x, st.f.y - st.y) / R) - 0.07) / 0.93) ** GLASS.fine * (Hud.onFoe() ? GLASS.sticky : 1) / Eye.zoom ** GLASS.ease * dt;
-      Eye.yaw = wrap(Eye.yaw - st.sx * k * GLASS.turn);
-      Eye.pitch = clamp(Eye.pitch + st.sy * k * GLASS.tilt, -CFG.scopeDown, CFG.scopeUp);
     }
     say(false);
   }

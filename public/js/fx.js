@@ -213,11 +213,10 @@ function sfxFire(weaponKey) {
   else if (weaponKey === 'cannon') { sfxNoise(0.2, 2600, 260, 0.33); sfxTone(0.18, 190, 55, 0.38); }
   else { sfxNoise(0.25, 2200, 200, 0.35); sfxTone(0.2, 160, 50, 0.4); }
 }
-// A special shell leaves the barrel with a note of its own on top.
-function sfxSpecial(kind) {
-  if (kind === 'kill') { sfxTone(0.5, 1400, 180, 0.2, 'sawtooth'); sfxTone(0.4, 2100, 300, 0.08, 'square'); }
-  else { sfxTone(0.6, 120, 520, 0.2, 'sine'); sfxTone(0.6, 90, 380, 0.12, 'triangle'); }
-}
+// A Kill Shot leaves the barrel with a note of its own on top. After a quick shot the
+// next one goes in with a clack, and a higher one the fewer there are left.
+function sfxKill() { sfxTone(0.5, 1400, 180, 0.2, 'sawtooth'); sfxTone(0.4, 2100, 300, 0.08, 'square'); }
+function sfxQuick(left) { if (left) { sfxNoise(0.05, 5200, 2400, 0.22); sfxTone(0.06, 1500 - left * 240, 700, 0.12, 'square', 0.05); } }
 function sfxBoom(size) { sfxNoise(0.9 * size, 1400, 60, 0.7); sfxTone(0.7 * size, 90, 28, 0.6); }
 // A jet going over: noise that rises to a scream as it arrives and drops away behind it.
 function sfxJet(delay) {

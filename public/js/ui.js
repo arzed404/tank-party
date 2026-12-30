@@ -161,8 +161,8 @@ function updateLabels() {
     p.tagCh.style.opacity = p.charging && !p.dragAim ? 1 : 0;       // a dragged ring has no charge to show
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
-    const badge = phase === 'ready' && p.ready ? 'READY' : p.next ? pickupOf(p.next).name.toUpperCase() : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
-    if (p.tagBadge.textContent !== badge) { p.tagBadge.textContent = badge; p.tagBadge.style.color = p.next ? pickupOf(p.next).css : ''; }
+    const badge = phase === 'ready' && p.ready ? 'READY' : p.next ? pickupOf(p.next).name.toUpperCase() : p.rapid ? `RAPID ×${p.rapid}` : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
+    if (p.tagBadge.textContent !== badge) { p.tagBadge.textContent = badge; p.tagBadge.style.color = p.next || p.rapid ? pickupOf(p.next || 'rapid').css : ''; }
   }
 }
 

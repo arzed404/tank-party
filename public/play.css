@@ -254,6 +254,10 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 #sight .load{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:var(--p,100) 100;transform:rotate(-90deg);opacity:0}
 #sight.cool .load{opacity:.9}
 #sight.cool .cross{opacity:.5}
+.quick{fill:#ffb04a;stroke:rgba(0,0,0,.6);stroke-width:1.4;opacity:0}
+[data-quick="1"] .quick,[data-quick="2"] .quick,[data-quick="3"] .quick{opacity:1}
+#sight:is(.mate,.bare) .quick{opacity:0}
+[data-quick="1"] .quick :nth-child(n+2),[data-quick="2"] .quick :nth-child(3){fill:rgba(0,0,0,.35);stroke:rgba(255,176,74,.55)}
 .mark{stroke:#fff;stroke-width:3}
 .hit .mark{animation:mark .34s ease-out}
 .down .mark{stroke:#ff4b38;animation:mark .6s ease-out}
@@ -398,7 +402,7 @@ body.scoped #sight,body.scoped #fix,body.scoped #ads,body.scoped #jets,body.scop
 body.scoped #vital{z-index:1;left:calc(var(--sl) + 8px);top:calc(var(--st) + 8px);bottom:auto;transform:none}
 body.scoped #vital .hp{width:clamp(80px,14vw,130px);background:rgba(255,255,255,.2)}
 body.scoped #chips{order:1}
-body.scoped #stick{opacity:.45}
+body.scoped #stick{opacity:.6}
 body.scoped #stick.on{opacity:.9}
 
 /* ---------- the strike map ---------- */
@@ -635,8 +639,6 @@ html.desk .map{height:clamp(92px,17vh,136px)}
 html.desk #menu{width:min(720px,100%);padding-right:calc(var(--sr) + 4px)}
 html.desk #menu .keylist{margin-top:16px;grid-template-columns:1fr 1fr}
 html.desk #menu.bare{width:min(420px,100%)}
-html.desk #steer{width:236px}
-html.desk #steer button{min-height:34px;font-size:14px}
 #meVoice .vc[data-now=off] .vcMic span{display:none}
 #meVoice .vc[data-now=off] .vcMic::after{content:"Turn on"}
 #meVoice .vcMic{font-size:15px;letter-spacing:.05em;text-transform:uppercase}

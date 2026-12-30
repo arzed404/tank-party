@@ -259,12 +259,6 @@ function aiControl(p, dt) {
       const away = wrap(Math.atan2(p.x - danger.x, p.z - danger.z) - p.h);
       out.turn = clamp(away * 3, -1, 1); out.move = Math.abs(away) < 1.6 ? 1 : -1;
     }
-    // And away from a black hole, straight out, for as long as it is open.
-    const hole = holes.find(h => h.t < HOLE.life && Math.hypot(h.x - p.x, h.z - p.z) < HOLE.reach + 1);
-    if (hole) {
-      const away = wrap(Math.atan2(p.x - hole.x, p.z - hole.z) - p.h);
-      if (Math.abs(away) < 1.7) { out.turn = clamp(away * 3, -1, 1); out.move = 1; } else { out.turn = clamp(wrap(away - Math.PI) * 3, -1, 1); out.move = -1; }
-    }
     if (p.cd.h <= 0 && p.hp < 0.5) out.use = 'h';
   }
   return out;

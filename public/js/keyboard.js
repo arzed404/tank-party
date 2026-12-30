@@ -196,8 +196,9 @@ const Keys = (() => {
     show(r.lock, !out && !!w.flat); state(r.lock, p.lockOn ? 'on' : ''); text(r.lock, p.lockOn ? 'Locked' : 'Lock');
     show(r.tilt, !out && !!w.elev);
     if (w.elev) { const deg = Math.round(p.elev * 180 / Math.PI); text(r.tilt, `Tilt ${deg > 0 ? '+' : deg < 0 ? '−' : ''}${Math.abs(deg)}°`); }
-    show(r.shot, !out && !!p.next);
-    if (p.next) { const d = pickupOf(p.next); text(r.shot, `${d.name}: next shot`); if (r.shot._c !== d.css) { r.shot._c = d.css; r.shot.style.setProperty('--c', d.css); } state(r.shot, 'on'); }
+    const armed = p.next ? pickupOf(p.next) : p.rapid ? pickupOf('rapid') : null;
+    show(r.shot, !out && !!armed);
+    if (armed) { text(r.shot, p.next ? `${armed.name}: next shot` : `${armed.name}: ${p.rapid} left`); if (r.shot._c !== armed.css) { r.shot._c = armed.css; r.shot.style.setProperty('--c', armed.css); } state(r.shot, 'on'); }
     show(r.shield, !out && !!(p.shieldHold || p.shieldT > 0)); state(r.shield, 'on');
     show(r.speed, !out && p.boostT > 0); state(r.speed, 'on');
     // One microphone at one computer, once somebody has turned the voice chat on.
@@ -277,7 +278,8 @@ const Keys = (() => {
 localSeats.kb = (p, dt) => {
   const s = KB_SCHEMES[p.kbScheme];
   Keys.presses(p);
-  let fire = s.fire.some(k => keys[k] || struck.has(k)) || !!(s.mouse && (mouse.down || mouse.hit));
+  const press = s.fire.some(k => struck.has(k)) || !!(s.mouse && mouse.hit);
+  let fire = press || s.fire.some(k => keys[k]) || !!(s.mouse && mouse.down);
   const released = !fire && p.firePrev;
   p.firePrev = fire;
   // A press that brought them back is spent: it does not also fire the gun.
@@ -295,10 +297,11 @@ localSeats.kb = (p, dt) => {
     p.aimAbs = wrap(p.aimAbs + dir * 2.4 * dt);
     aim = p.aimAbs;
   }
+  // The way the key points on the screen, at once, as with a phone's stick.
+  const x = (keys[s.right] ? 1 : 0) - (keys[s.left] ? 1 : 0), y = (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0);
   const out = {
-    aim, fire, elev,
-    move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0),
-    turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0),
+    aim, fire, press, elev,
+    ...(x || y ? steer(p, Math.atan2(x, -y), 1) : { move: 0, turn: 0 }),
     lock: !!keys[s.lock] || struck.has(s.lock),
     call: Keys.strike(p),
   };

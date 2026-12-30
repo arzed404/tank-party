@@ -281,8 +281,6 @@ const View = (() => {
       // Our own jets for the host's strike: same target, same course, no damage here.
       launchStrike({ x: ev.x, z: ev.z, dx: ev.dx, dz: ev.dz, color: ev.c });
       if (ROLE === 'view' && players[ev.by]) raid(players[ev.by]);
-    } else if (ev.e === 'h') {
-      openHole({ x: ev.x, y: ev.y, z: ev.z });                 // and our own hole, which drags our own tank
     } else if (ROLE !== 'view') {
       // The rest is news for the screen's own feed. There is none in a scope.
     } else if (ev.e === 'd') {
@@ -354,7 +352,7 @@ const View = (() => {
       p.charge = k[7]; p.elev = k[8];
       p.cool = k[9]; p.boostT = (fl & 128) ? 1 : 0;
       p.strike = !!(fl & 256); p.scope = (fl & 512) ? p : null; p.laser = !!(fl & 1024);
-      if (!PHONE || !p.own) p.next = SPECIAL.find((_, k) => fl & (2048 << k)) || null;       // ours we hear about first, and we know when it is gone
+      if (!PHONE || !p.own) { p.next = SPECIAL.find((_, k) => fl & (2048 << k)) || null; p.rapid = fl >> 12 & 3; }       // ours we hear about first, and we know when it is gone
       p.respawnT = k[10]; p.hold = k[10] < 0;                  // 0 unless they are on their way back in
       p.dragAim = p.charging && p.weapon === 'artillery' && p.kind !== 'cpu';
       poseTank(p);

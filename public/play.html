@@ -52,7 +52,7 @@
   <symbol id="i-plus" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M12 5v14M5 12h14"/></symbol>
   <symbol id="i-wheel" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zM12 14.7V21M9.5 11 3.6 9.2M14.5 11l5.9-1.8"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1.8 20.5 5v6.4c0 5.2-3.5 9-8.5 10.9-5-1.9-8.5-5.7-8.5-10.9V5z"/></symbol>
-  <symbol id="i-hole" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M11 12a1.5 1.5 0 0 1 3 0 3 3 0 0 1-6 0 4.5 4.5 0 0 1 9 0 6 6 0 0 1-12 0 7.8 7.8 0 0 1 15.6 0"/></symbol>
+  <symbol id="i-rapid" viewBox="0 0 24 24"><path d="M2.8 21.5v-10c0-3 .8-5.6 2-8 1.2 2.4 2 5 2 8v10zM10 21.5v-10c0-3 .8-5.6 2-8 1.2 2.4 2 5 2 8v10zM17.2 21.5v-10c0-3 .8-5.6 2-8 1.2 2.4 2 5 2 8v10z"/></symbol>
   <symbol id="i-speed" viewBox="0 0 24 24"><path d="M14.5 1.5 4.5 13.7h6L8.8 22.5 19.5 9.6h-6.4z"/></symbol>
   <symbol id="i-kill" viewBox="0 0 24 24"><path d="M12 2c-5.3 0-9 3.6-9 8.4 0 3 1.5 5.4 3.8 6.7V20a1.5 1.5 0 0 0 1.5 1.5h7.4a1.5 1.5 0 0 0 1.5-1.5v-2.9c2.3-1.3 3.8-3.7 3.8-6.7C21 5.6 17.3 2 12 2zM8.3 9.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm7.4 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM12 13.9l1.3 2.7h-2.6z"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 8.7h4.2L13 4v16l-5.8-4.7H3z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.3 8.8a4.5 4.5 0 0 1 0 6.4M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
@@ -75,6 +75,7 @@
   <svg id="sight" viewBox="-40 -40 80 80" aria-hidden="true">
     <circle class="load" r="19" pathLength="100"/>
     <g class="cross"><path class="edge" d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><path d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><circle class="edge" r="2.1"/><circle class="dot" r="1.5"/></g>
+    <g class="quick"><circle cx="-8" cy="28" r="2.6"/><circle cy="28" r="2.6"/><circle cx="8" cy="28" r="2.6"/></g>
     <path class="no" d="M-8-8 8 8M8-8-8 8"/>
     <path class="mark" d="M-15-15l7 7M15-15l-7 7M-15 15l7-7M15 15l-7-7"/>
   </svg>
@@ -97,6 +98,7 @@
     <path class="tick" d="M-60-4v8M-43-4v8M43-4v8M60-4v8M-4 43h8M-6 60h12M-4 77h8"/>
     <circle class="dot" r="2.2"/>
     <circle class="load" r="34" pathLength="100"/>
+    <g class="quick"><circle cx="-15" cy="-54" r="4.6"/><circle cy="-54" r="4.6"/><circle cx="15" cy="-54" r="4.6"/></g>
     <path class="mark" d="M-24-24l12 12M24-24l-12 12M-24 24l12-12M24 24l-12-12"/>
   </svg>
   <div class="read"><b></b><span></span></div>
@@ -198,7 +200,6 @@
   <div class="scroll">
     <div>
     <label class="set"><span>Aim speed</span><input id="sens" type="range" min="50" max="180" step="5"><output id="sensN"></output></label>
-    <div class="set ondesk"><span>Steering</span><div class="seg" id="steer" role="group" aria-label="Steering"><button type="button" data-steer="view">Where I look</button><button type="button" data-steer="tank">Like a tank</button></div></div>
     <div class="set"><span>Sound</span><button id="muteBtn" class="btn ghost small" type="button"></button></div>
     <div class="set ondesk" id="meVoice"><span>Voice chat</span></div>
     <div class="set ondesk"><span>Picture</span><button class="btn ghost small full" type="button"><svg><use href="#i-full"/></svg><span>Full screen</span></button></div>
@@ -227,7 +228,6 @@
 <script src="js/maps.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
-<script src="js/blackhole.js"></script>
 <script src="js/tanks.js"></script>
 <script src="js/airstrike.js"></script>
 <script src="js/ai.js"></script>

@@ -20,7 +20,6 @@ const Desk = (() => {
   const spot = { x: 0, y: 0, in: false };                // the pointer, while it is free
   let trig = '';                                         // what the trigger is held with: 'mouse', or a key
   let peek = 0, turning = 0, moved = 0, seen = '';
-  let asTank = memo.get('tp_steer') === 'tank';          // A and D turn the tank, instead of going left and right
 
   // ---------------- Holding on to the pointer ----------------
   // While somebody is aiming the pointer belongs to the game, or it would run into the edge
@@ -232,7 +231,7 @@ const Desk = (() => {
     UI.stale();
   }
 
-  // ---------------- Full screen, and which way the keys steer ----------------
+  // ---------------- Full screen ----------------
   const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
   async function full() {
     const el = document.documentElement;
@@ -246,9 +245,6 @@ const Desk = (() => {
   for (const b of document.querySelectorAll('.full')) b.addEventListener('click', full);
   const fullWord = () => { for (const b of document.querySelectorAll('.full')) b.lastElementChild.textContent = isFull() ? 'Leave full screen' : 'Full screen'; };
   for (const type of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(type, fullWord);
-  const steerKeys = () => { for (const b of document.querySelectorAll('#steer button')) b.setAttribute('aria-pressed', (b.dataset.steer === 'tank') === asTank); };
-  $('#steer').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; asTank = b.dataset.steer === 'tank'; memo.set('tp_steer', b.dataset.steer); steerKeys(); });
-  steerKeys();
 
   // ---------------- Every frame ----------------
   // Before the thumbs have their turn.
@@ -263,16 +259,16 @@ const Desk = (() => {
     if (p && p.wish && !fixed(p)) { const w = p.wish; p.wish = null; Do.gun(w, true); }
     if (trig && !Thumbs.firing()) trig = '';
     const live = Thumbs.live(), glass = Thumbs.scoped(), x = held(K.right) - held(K.left), y = held(K.up) - held(K.down);
-    Thumbs.push(x, y, asTank && !Plan.isOpen());
+    Thumbs.push(x, y);
     if (live && (x || y)) Thumbs.learnt('kDrive');
-    // The arrow keys look about, for a laptop without a mouse. Down the scope the others do too: the tank stays where it is.
-    let lx = held('ArrowRight') - held('ArrowLeft') + (glass ? x : 0), ly = held('ArrowUp') - held('ArrowDown') + (glass ? y : 0);
+    // The arrow keys look about, for a laptop without a mouse.
+    let lx = held('ArrowRight') - held('ArrowLeft'), ly = held('ArrowUp') - held('ArrowDown');
     // A pointer that is not held stops at the edge of the window. The view does not.
     const edge = live && !locked && spot.in && !glass ? (spot.x >= innerWidth - 3 ? 1 : spot.x <= 2 ? -1 : 0) : 0;
     if (!live || Plan.isOpen() || !(lx || ly || edge)) { turning = 0; return; }
     turning = Math.min(1, turning + dt / RAMP);
     const v = lerp(SLOW, FAST, turning * turning) * dt;
-    lx = clamp(lx + edge, -1, 1); ly = clamp(ly, -1, 1);
+    lx = clamp(lx + edge, -1, 1);
     if (Thumbs.lobbing()) { Thumbs.turn(-lx * v * 0.5, 0); Thumbs.reach(Math.exp(ly * dt * 0.9)); }
     else if (glass) { const g = lerp(6, 34, turning * turning) * DEG * dt / Eye.zoom ** EASE; Thumbs.turn(-lx * g, ly * g * 0.7); }
     else Thumbs.turn(-lx * v, ly * v * 0.3);

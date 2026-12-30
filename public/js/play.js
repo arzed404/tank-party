@@ -163,7 +163,7 @@ const Play = (() => {
       const p = mine();
       if (p) Own.step(p, dt);
       for (const q of players) dress(q);
-      updateStrikes(dt); updateHoles(dt);
+      updateStrikes(dt);
     } else stepMatch(dt, now, dress);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);

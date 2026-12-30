@@ -53,7 +53,7 @@ const Scope = (() => {
   function draw(dt) {
     if (!awake || !current || !MAP || !camera.aspect) return;
     View.apply(dt);
-    updateStrikes(dt); updateHoles(dt); updateParticles(dt); updateScorch(dt);
+    updateStrikes(dt); updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
     for (const q of players) { q.guide.count = 0; q.chev.visible = false; }
     const p = me();

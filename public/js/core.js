@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 9;
+const BUILD = 10;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -122,6 +122,7 @@ const CFG = {
   kerb: 0.3,                 // a tank bumps straight over anything lower than this
   floor: -0.05,              // ground below this is water or a ravine: never driveable
   scopeUp: 26 * Math.PI / 180, scopeDown: 32 * Math.PI / 180,   // how far the sniper's barrel tilts through the scope
+  scopePace: 0.6,            // and how much of its speed the tank has meanwhile: enough to shift, slow enough to aim
   elevMax: 15 * Math.PI / 180,  // and without it: on the assist lock, or by hand from a keyboard
   respawn: 3, spawnShield: 2.2, // seconds until a destroyed tank goes back in by itself
   firstSpawn: 12,               // the same for somebody who has only just joined
@@ -251,22 +252,26 @@ function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1
 const AB = { h: { total: 15 } };
 const HEAL_AMOUNT = 0.5, SHIELD_BREAK = 0.3;
 const BOOST = { time: 5, mul: 2 };            // the speed boost: seconds, and how much faster
+// Quick shots: so many in a row that need no reload, and it takes a press for each. A
+// stick that is pushed out to fire cannot be pressed, and nor can a CPU tank's trigger,
+// so held down it goes on by itself after this many seconds.
+const RAPID = { shots: 3, held: 0.35 };
 // What a crate can hold. `does` is written on the crate, on the phone and on the
 // screen the moment it is grabbed - nobody should have to learn a colour code.
 const PICKUPS = [
   { key: 'shield', name: 'Shield', does: 'Blocks the next hit', tint: 0x5fd3f3, css: '#5fd3f3' },
   { key: 'kill', name: 'Kill Shot', does: 'Direct hit kills. Shields stop it', tint: 0xff3f34, css: '#ff5a4d' },
-  { key: 'hole', name: 'Black Hole', does: 'Next shot tears open a black hole', tint: 0xffa531, css: '#ffb04a' },
+  { key: 'rapid', name: 'Rapid Shot', does: 'Next 3 shots need no reload', tint: 0xffa531, css: '#ffb04a' },
   { key: 'strike', name: 'Air Strike', does: 'Press CALL to open the target map', tint: 0xc77dff, css: '#c77dff' },
   { key: 'speed', name: 'Speed Boost', does: 'Twice as fast for 5 seconds', tint: 0xc6f53d, css: '#c6f53d' },
 ];
 const PICKUP_KEYS = PICKUPS.map(p => p.key), pickupOf = key => PICKUPS.find(p => p.key === key) || PICKUPS[0];
-// The two that arm the next shot. That shot is a single special shell from any
-// gun, along the line the gun draws, and everybody can see who has one loaded.
-const SPECIAL = ['kill', 'hole'];
+// What arms the next shot. That shot is a single special shell from any gun, along
+// the line the gun draws, and everybody can see who has one loaded.
+const SPECIAL = ['kill'];
 // What comes down is drawn from a bag with these in it, and the bag is filled
 // again when it is empty: a Kill Shot now and then, and never a run of them.
-const DROP_BAG = ['shield', 'shield', 'speed', 'speed', 'strike', 'strike', 'hole', 'hole', 'kill'];
+const DROP_BAG = ['shield', 'shield', 'speed', 'speed', 'strike', 'strike', 'rapid', 'rapid', 'kill'];
 // The air strike: a circle on the map, and a heavy shell from each of two jets.
 // What it takes off depends only on how much of the hull is inside the circle
 // when they land, never on where in it they came down: all of it is a clean hit,

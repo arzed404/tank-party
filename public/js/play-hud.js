@@ -67,7 +67,8 @@ const Hud = (() => {
       if (el._v !== v) { el._v = v; p.tagHp.style.width = v; }
       if (el._c !== c) { el._c = c; p.tagName.style.color = c; }
       // Somebody with a special shell loaded is worth knowing about.
-      if (el._a !== p.next) { el._a = p.next; el.classList.toggle('armed', !!p.next); p.tagBadge.textContent = p.next ? pickupOf(p.next).name : ''; if (p.next) p.tagBadge.style.color = pickupOf(p.next).css; }
+      const a = p.next || (p.rapid ? 'rapid' : null), has = a ? pickupOf(a).name + (p.next ? '' : ` ×${p.rapid}`) : '';
+      if (el._a !== has) { el._a = has; el.classList.toggle('armed', !!a); p.tagBadge.textContent = has; if (a) p.tagBadge.style.color = pickupOf(a).css; }
     }
   }
 
@@ -89,6 +90,8 @@ const Hud = (() => {
   // ---------------- The sight ----------------
   const cross = $('#sight'), glass = $('#glass'), readWho = $('#glass .read b'), readAt = $('#glass .read span');
   let foe = false, sy = 0, shown = false;
+  // Quick shots left: that many pips under the crosshair.
+  const quick = (el, me) => { const n = String(me.rapid || 0); if (el.dataset.quick !== n) el.dataset.quick = n; };
   function aim(me, dt) {
     const w = me && weaponOf(me), live = !!me && me.alive && (phase === 'play' || phase === 'lobby') && (UI.now() === 'play' || UI.now() === 'warm') && !Plan.isOpen();
     let q = null;
@@ -99,6 +102,7 @@ const Hud = (() => {
       put(readAt, `${Math.round(Math.hypot(hit.x - c.x, hit.y - c.y, hit.z - c.z))} m${deg ? ` · ${deg > 0 ? '+' : ''}${deg}°` : ''}`);
       foe = !!q && isEnemy(me, q);
       glass.classList.toggle('foe', foe);
+      quick(glass, me);
     }
     const on = live && !Thumbs.scoped() && w.flat && me.beam.visible;
     show(cross, on || (live && w && !w.flat && performance.now() - marked < 700));
@@ -111,6 +115,7 @@ const Hud = (() => {
       cross.classList.toggle('foe', foe); cross.classList.toggle('mate', !!q && !foe);
       const cool = me.cool > 0.02;
       cross.classList.toggle('cool', cool);
+      quick(cross, me);
       if (cool) cross.style.setProperty('--p', (c01(1 - me.cool / w.reload) * 100).toFixed(1));
     } else if (!live || !Thumbs.scoped()) foe = false;
     cross.classList.toggle('bare', !on);
@@ -184,6 +189,7 @@ const Hud = (() => {
     const c = [], chip = (css, ic, text) => c.push(`<span style="--c:${css}">${icon(ic)}${text}</span>`);
     if (me.shieldHold) chip('#5fd3f3', 'shield', 'Shield');
     if (me.next) chip(pickupOf(me.next).css, me.next, pickupOf(me.next).name);
+    if (me.rapid) chip(pickupOf('rapid').css, 'rapid', `Rapid ×${me.rapid}`);
     if (me.boostT > 0) chip('#c6f53d', 'speed', `${Math.max(1, Math.ceil(Room.as === 'host' ? me.boostT : me.boostLeft || 1))}s`);
     if (me.carrying != null && TEAMS[me.carrying]) chip(TEAMS[me.carrying].hex, 'flag', 'Bring it home');
     put('#chips', c.join(''));

@@ -35,7 +35,7 @@ Four modes, two to four teams, four guns, and seven arenas full of roofless ruin
 
 | | |
 |---|---|
-| **Left thumb** | Drives. The stick comes up wherever your thumb lands on the left. Push it the way you want to go on the screen. |
+| **Left thumb** | Drives. The stick comes up wherever your thumb lands on the left. Push it the way you want to go on the screen, and the tank goes there at once: it does not have to turn round first. |
 | **Right thumb** | Looks and aims. Drag anywhere on the right: the camera turns, and the gun points where you look. Slow drags are for lining up, quick ones for turning round. |
 | **Fire** | Tap it, or hold it to keep firing. You can drag on the button too, so the same thumb goes on aiming. The ring around it is the reload. |
 | **Repair** | Beside Fire, with the seconds until it is ready. +50% health. |
@@ -43,7 +43,7 @@ Four modes, two to four teams, four guns, and seven arenas full of roofless ruin
 The other buttons are only there when they are of use:
 
 - **Artillery.** Hold Fire and the camera rises, with a circle on the ground: on the enemy straight ahead if one is in sight. Drag to move it round, out and in. Let go to fire, or let go on the **✕** to keep the shell.
-- **Sniper.** The scope button puts your eye to the scope. Aim with the left stick or by dragging, and **pinch** to zoom, up to 6×. The crosshair turns red on an enemy, and Fire is where it always is.
+- **Sniper.** The scope button puts your eye to the scope. The left thumb goes on driving, at a bit over half the speed, and dragging on the right aims. **Pinch** with two fingers next to each other to zoom, up to 6×. The crosshair turns red on an enemy, and Fire is where it always is.
 - **Air strike.** The jet button turns up when you have picked one up. It opens a map with every enemy on it, live. Tap or drag to place the mark, which says how many tanks are inside, then press **Drop**, or **Not now** to keep it. With the phone on its side, the left thumb goes on driving meanwhile.
 
 You see what your tank could see. An enemy has a name and a dot on the small map only while they are in plain sight, or just after they have fired nearby. When you are hit, a red arc shows where it came from.
@@ -66,13 +66,13 @@ The same game as on a phone, the camera right behind your tank, with the mouse i
 |---|---|
 | **Mouse** | Looks and aims: the gun points at the middle of the picture. The first click takes the pointer in, `Esc` gives it back. |
 | **Click** or `Space` | Fires. Hold it to keep firing. |
-| **Right click** | **The sniper's scope.** Click to open it and click again to close it, or hold it down and it closes when you let go. The **wheel** zooms, up to 6×. |
-| `W` `A` `S` `D` | Drive, where you look. The menu has **Like a tank** instead: `A` and `D` turn the tank, `W` and `S` drive it. |
+| **Right click** | **The sniper's scope.** Click to open it and click again to close it, or hold it down and it closes when you let go. The **wheel** zooms, up to 6×. The keys go on driving, at a bit over half the speed. |
+| `W` `A` `S` `D` | Drive: forward, left, back and right as you look, two together for in between. The tank goes that way the moment you press, without turning round first. |
 | `1` `2` `3` `4` | Pick a gun: before a round and while you are out it is yours at once, in the middle of a fight it is the one you come back with. |
 | `Q` | Repair |
 | `E` | The map for an **air strike**, once you have picked one up. The mouse moves the circle, a click drops it, `E` again keeps it for later. `W` `A` `S` `D` go on driving. |
 | `V` | Mutes or unmutes you, once [voice chat](#voice-chat) is on |
-| `Esc` | Closes whatever is open, or opens the menu: mouse speed, steering, voice chat, sound, invitation, the way out |
+| `Esc` | Closes whatever is open, or opens the menu: mouse speed, voice chat, sound, invitation, the way out |
 
 - **Artillery:** hold the button, move the circle with the mouse, and let go to fire. The wheel moves it further out or closer. A right click keeps the shell.
 - **Without a mouse** the arrow keys look about too: quick taps for a little, held down for more. That helps on a touchpad, because many laptops switch it off for as long as a key is held.
@@ -279,7 +279,8 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 - **A chevron on the ground under your tank** always points where the turret points, so the gun's facing is readable at a glance, even from the far side of the arena.
 - **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a rock, a tank, the arena's edge or the dirt at the end of the gun's range. It is the shell's own path, so for the cannon and the shotgun it runs straight and then bends down with them. Artillery shows a dotted arc and a circle instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the circle is where it lands. If a wall is in the way, the circle stops at the wall.
 - **The dial is the turret.** Point it and the gun is already there — no sweep to wait out. Past the dead zone, the direction you are pushing is the direction the gun faces.
-- **The turret keeps its own heading.** Turning the hull swings the body around underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots and the assist lock still sweep at the gun's slew rate — that is what makes a bot beatable.
+- **The tank goes where you push, at once.** Nobody waits for the hull: it swings round on the move, by the shorter way, so a tank may well be going backwards or, for a moment, sideways.
+- **The turret keeps its own heading.** The hull swings round underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots and the assist lock still sweep at the gun's slew rate — that is what makes a bot beatable.
 - **Assist lock** (cannon, shotgun and sniper): tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target; a locked sniper tilts itself too. Tap again to let go. Artillery has no lock and no magnetism — the shell goes exactly where you put it.
 - **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery has no dashed circle: drag to place, let go to fire. One thumb, no reaching for a button.
 - The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial refills as you reload.
@@ -336,23 +337,13 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 |---|---|---|
 | **Shield** | cyan | A bubble that blocks all damage and softens knockback, up the moment you grab it. No clock on it: it holds until something lands, a direct hit or a blast at the rim alike, and that one hit is what takes it. Breaking it leaves a moment's grace, so a single shotgun volley costs you the shield rather than the shield and the tank behind it. A teammate's blast does not waste it |
 | **Kill Shot** | red | Your next shot destroys whoever it hits, however healthy they are. **A shield stops it**, and a near miss is only an ordinary blast. It is the rarest crate, one in nine, and the glow at the muzzle shows everybody who has one loaded |
-| **Black Hole** | orange | Your next shot tears open a black hole where it lands. [What it does](#the-black-hole) |
+| **Rapid Shot** | orange | Your next **three shots need no reload**, starting with whatever you were loading. One press, one shot, as fast as you like, and no clock on it: they wait for you. Three glowing shells at the back of the turret count down for everybody to see, three dots under the crosshair for you. Kept down, the trigger fires at the gun's usual pace |
 | **Air Strike** | purple | Yours to keep until you use it. **Call** turns your phone into a live map: mark a spot, press **Drop** |
 | **Speed Boost** | lime | Twice as fast for 5 seconds |
 
-A Kill Shot and a Black Hole work with every gun, and go exactly where the gun's own shot would go.
+Both work with every gun, and go exactly where the gun's own shot would go. With both in hand, the first of the three is the Kill Shot. A controller fires by pushing its aim stick out, so there the quick ones follow each other about three a second for as long as it stays out.
 
 A controller shows what you are holding next to the Repair button, and a phone of its own above the health bar. CPU tanks go for crates too, and more eagerly when they are hurt.
-
-### The black hole
-
-It stays open for about three seconds and pulls on everything within 10 m, friend, enemy or you:
-
-- **Tanks are dragged in**, faster the closer they are. At full speed you can still drive out of it from about 4 m away. Closer than that you need a speed boost.
-- **Shells bend** as they fly past, and the ones that come too close are swallowed. You can hide behind one, or shoot round a corner with it.
-- **Then it goes off.** Being in the middle costs 40% of your health, at the edge of the blast 12%, and it throws you clear. A shield stops the damage, not the pull. Your teammates are pulled in as well, but not hurt.
-
-Drop one on a capture point and nobody stays there. Drop one behind somebody and they cannot run.
 
 ### The air strike
 
@@ -381,7 +372,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 **A computer, behind your own tank:** see [Mouse and keys](#on-a-computer-with-mouse-and-keys).
 
 **A phone as the controller**
-- **Left stick:** drive. The tank turns toward where you point; pull back and it reverses. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
+- **Left stick:** drive. The tank goes the way you push, at once. Tanks move at a deliberate pace — they are tanks, and positioning is meant to be a decision you commit to rather than one you can undo at a thumb-flick.
 - **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, and hold it out there to keep firing. With artillery, drag to place the circle and let go to fire.
 - **Start:** before every round, along with your choice of gun. A team game asks once, before the match, along with your side.
 - **Spawn:** after being destroyed in a team game. It counts down 3 seconds by itself, unless you touch the guns.
@@ -396,7 +387,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 
 | | Playing alone, or first at the keyboard | Second at the same keyboard |
 |---|---|---|
-| Drive | `W` `A` `S` `D` | arrow keys |
+| Drive, the way the key points on the screen | `W` `A` `S` `D` | arrow keys |
 | Aim | mouse | `,` and `.` turn the gun |
 | Fire | click or `Space` | `Enter` |
 | Pick a gun | `1` `2` `3` `4` | `7` `8` `9` `0`, or `1` to `4` on the number pad |
@@ -412,7 +403,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 - A gun picked in the middle of a fight is marked **next**: you come back with it, after you are destroyed or in the next round.
 - Hold `E` to see the circle where the jets will strike and let go to send them; `Esc` calls it off. The circle only shows when nobody else is playing on that screen.
 - With artillery, hold the button to place the circle under the pointer and let go to fire. Seen from above there is no scope, so the sniper's barrel tilts ±15° instead. ([Behind your own tank](#on-a-computer-with-mouse-and-keys) there is one, on the right mouse button.)
-- Shield and Speed Boost work by themselves. Kill Shot and Black Hole go off with your next shot.
+- Shield and Speed Boost work by themselves. A Kill Shot goes off with your next shot, and Rapid Shot is three of them, one for every press.
 
 **CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank. They aim the way people do: they need a moment to line up, they are less exact the further away you are and the faster you move, and they miss. One with a sniper keeps its line on you for a second before it fires, so you can see it coming and get out of the way.
 
@@ -444,7 +435,6 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/fx.js` | Particles, scorch marks, screen shake and all the sound |
 | `public/js/tanks.js` | Tank models, driving over terrain, ballistics, aim guide, damage |
 | `public/js/airstrike.js` | The air strike: calling it in, jets, shells and impacts |
-| `public/js/blackhole.js` | The black hole: what it pulls on, how it bends shells, its bang and its looks |
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
 | `public/js/step.js` | One step of the match, the same wherever it is hosted |
@@ -473,7 +463,7 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `KILL` above them is how long every gun takes to destroy a tank, and each gun's reload follows from it and from how many hits it needs, so change a gun's damage and adjust the number of hits in `gapFor()` with it. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS` and how often each one turns up in `DROP_BAG`, the speed boost in `BOOST`, the black hole in `HOLE` at the top of `blackhole.js`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, how fast a tank drives down the scope, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `KILL` above them is how long every gun takes to destroy a tank, and each gun's reload follows from it and from how many hits it needs, so change a gun's damage and adjust the number of hits in `gapFor()` with it. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit. Modes are in `MODES`, crate contents in `PICKUPS` and how often each one turns up in `DROP_BAG`, the speed boost in `BOOST`, Rapid Shot in `RAPID`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
 - Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, and `zones` for the team modes: camps (`at`), flags and capture points for each number of teams, and optionally the other places a side comes back to (`posts`), which are looked for if there are none. Where people start in a free-for-all is worked out from the ground itself. The same lists drive the meshes and the driving rules, so what you see is what stops you.
 - **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.

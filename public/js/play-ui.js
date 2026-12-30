@@ -551,7 +551,7 @@ const UI = (() => {
   let toastT = 0;
   function toast(title, text, color, secs, ic) {
     const el = $('#toast');
-    el.innerHTML = `${ic ? icon({ shield: 'shield', kill: 'kill', hole: 'hole', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
+    el.innerHTML = `${ic ? icon({ shield: 'shield', kill: 'kill', rapid: 'rapid', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
     el.style.setProperty('--c', color || '#ffd34d');
     el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, (secs || 2) * 1000);

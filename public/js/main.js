@@ -97,7 +97,7 @@ function frame(now) {
     View.apply(dt);
     if (View.seated()) sendViewInput(dt); else Keys.done();
     Keys.update(dt);
-    updateStrikes(dt); updateHoles(dt);
+    updateStrikes(dt);
     updateParticles(dt); updateScorch(dt);
     flashLight.intensity = Math.max(0, flashLight.intensity - dt * 18);
     updateCamera(dt); updateLabels(); updateClock();

@@ -302,7 +302,7 @@ function onClientMsg(id, body) {
     const f = a[5] === '1', lk = a[6] === '1';
     // Latch the press. A quick tap can begin and end between two frames, and a
     // trigger that silently does nothing is the worst feeling in the game.
-    if (f && !p.input.f) p.input.tap = true;
+    if (f && !p.input.f) p.input.tap++;
     if (lk && !p.input.lock) p.input.lockTap = true;
     p.input.f = f;
     p.input.lock = lk;
@@ -315,7 +315,7 @@ function onClientMsg(id, body) {
     q.x = clamp(+a[1] / 100, -1, 1) || 0; q.y = clamp(+a[2] / 100, -1, 1) || 0;
     if (Number.isFinite(yaw)) q.yaw = wrap(yaw);
     q.reach = clamp(+a[5] / 10, 0, 99) || 0;
-    if (f && !q.f) q.tap = true;
+    if (f && !q.f) q.tap++;
     q.f = f;
     return;
   }
@@ -436,7 +436,7 @@ function syncPads(force) {
       wp: p.weapon, ct: w.charge, hint: w.hint,
       setup: setupOpen ? 1 : 0,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
-      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, fl: p.carrying != null ? 1 : 0, sk: p.strike ? 1 : 0, sp: Math.ceil(p.boostT) },
+      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, rp: p.rapid, fl: p.carrying != null ? 1 : 0, sk: p.strike ? 1 : 0, sp: Math.ceil(p.boostT) },
       // Out of the fight: whether they come back this round, whether the clock is
       // stopped while they choose, and whether they have only just joined.
       rsp: match.respawn ? 1 : 0, hold: p.hold ? 1 : 0, fresh: p.fresh ? 1 : 0, scope: p.scope ? 1 : 0,
@@ -582,7 +582,7 @@ function netFrame(dt) {
   const f = {
     t: 'f', v: worldVer, ph: phase, cl: r2(clock), rd: round,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0),
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 12,
       r2(p.charge), r2(p.elev), r2(p.cool), p.alive || !match.respawn ? 0 : p.hold ? -1 : r2(Math.max(0.01, p.respawnT))]),
     s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), shellSize(s.w, s.kind), players.indexOf(s.owner), ...(s.kind ? [SPECIAL.indexOf(s.kind) + 1] : [])]),
   };

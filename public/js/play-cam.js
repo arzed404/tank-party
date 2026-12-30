@@ -239,7 +239,7 @@ const Cam = (() => {
       const p = o.p, fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), wall = muzzleBlock(p, o.yaw);
       const d = (wall ? Math.max(0, Math.hypot(wall.x - p.x, wall.z - p.z) - 0.5) : CFG.muzzleFwd) - o.kick * 0.25;
       // The shorter side of the picture takes in the same at every shape of screen, and twice the zoom is everything twice the size.
-      return { x: p.x + fx * d, y: p.y + CFG.muzzleY, z: p.z + fz * d, yaw: o.yaw, pitch: o.pitch + o.kick * o.kick * 0.03, fov: 2 * Math.atan(Math.tan(23 * DEG) / o.zoom / Math.min(1, camera.aspect)) / DEG };
+      return { x: p.x + fx * d, y: ride + CFG.muzzleY, z: p.z + fz * d, yaw: o.yaw, pitch: o.pitch + o.kick * o.kick * 0.03, fov: 2 * Math.atan(Math.tan(23 * DEG) / o.zoom / Math.min(1, camera.aspect)) / DEG };
     },
     // Round what is left of it.
     wreck(o, dt) {

@@ -353,10 +353,13 @@ function crateIcon(kind, mat, ink) {
       add(new THREE.ConeGeometry(0.08, 0.2, 4), 0, -0.13, s * 0.53, ink);
       for (const x of [-0.16, 0, 0.16]) add(new THREE.BoxGeometry(0.045, 0.24, 0.05), x, -0.55, s * 0.325, ink);
     }
-  } else if (kind === 'hole') {
-    // The dark, with a ring of light around it.
-    add(new THREE.SphereGeometry(0.46, 18, 14), 0, 0, 0, ink);
-    for (const [r, thick, tip] of [[0.86, 0.085, 0.42], [0.64, 0.05, 0.42]]) { const o = add(new THREE.TorusGeometry(r, thick, 6, 36), 0, 0, 0); o.rotation.set(Math.PI / 2 - tip, 0.25, 0); o.scale.z = 0.5; }
+  } else if (kind === 'rapid') {
+    // Three shells in a row.
+    for (const x of [-0.62, 0, 0.62]) {
+      const at = x ? -0.08 : 0.08;
+      add(roundGeo, x, at, 0).scale.set(1.75, 1.95, 1.75);
+      add(new THREE.CylinderGeometry(0.29, 0.29, 0.1, 9), x, at - 0.42, 0, ink);
+    }
   } else if (kind === 'speed') {
     // A lightning bolt.
     const bolt = new THREE.Shape([[0.12, 0.85], [-0.45, -0.05], [-0.06, -0.05], [-0.2, -0.85], [0.45, 0.15], [0.05, 0.15], [0.36, 0.85]].map(([x, y]) => new THREE.Vector2(x, y)));
