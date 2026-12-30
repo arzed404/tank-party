@@ -13,13 +13,17 @@ function paintPlan(cv, plan, k, ox, oy, dpr = 1) {
   cv.again = () => paintPlan(cv, plan, k, ox, oy, dpr);
   const X = x => ox + x * k, Y = z => oy + z * k;
   const box = ([x0, z0, x1, z1], fill) => { c.fillStyle = fill; c.fillRect(X(x0), Y(z0), (x1 - x0) * k, (z1 - z0) * k); };
-  const outline = () => { c.beginPath(); if (plan.c) c.arc(ox, oy, a * k, 0, TAU); else c.rect(X(-a), Y(-b), 2 * a * k, 2 * b * k); };
+  const outline = () => { c.beginPath(); c.rect(X(-a), Y(-b), 2 * a * k, 2 * b * k); };
   c.clearRect(0, 0, cv.width, cv.height);
   c.save();
   outline();
   c.fillStyle = col.ground; c.fill(); c.clip();
   for (const q of plan.pits) box(q, col.pit);
   for (const q of plan.isles) box(q, col.ground);
+  // Lakes and streams: their outlines, islands and all.
+  c.beginPath();
+  for (const p of plan.shore) { for (let i = 0; i < p.length; i += 2) c[i ? 'lineTo' : 'moveTo'](X(p[i] / 10), Y(p[i + 1] / 10)); c.closePath(); }
+  c.fillStyle = col.pit; c.fill('evenodd');
   c.fillStyle = 'rgba(8,12,16,.42)'; c.fillRect(0, 0, cv.width, cv.height);                // so the markers stand out
   for (const q of plan.bridges) box(q, col.bridge);
   for (const [x0, z0, x1, z1, along, h0, h1] of plan.ramps) {

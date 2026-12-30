@@ -343,24 +343,29 @@ const UI = (() => {
 
   // ---- setting up a match ----
   // Whatever was played last is still there, so a rematch is one press.
-  const pick = { mode: 'lastman', map: 'quarry', len: [1, 1, 1, 1], teams: 2 };
+  const pick = { mode: 'lastman', map: MAPS[0].key, len: [1, 1, 1, 1], teams: 2 };
   try { const m = JSON.parse(memo.get('tp_match') || '{}'); for (const k in pick) if (typeof m[k] === typeof pick[k]) pick[k] = m[k]; } catch (e) {}
   const lenOf = () => clamp(pick.len[MODE_KEYS.indexOf(pick.mode)] | 0, 0, MODES[pick.mode].lengths.length - 1);
   function settle() {
     if (!MODES[pick.mode]) pick.mode = 'lastman';
-    if (pick.map !== 'mix' && !mapsFor(pick.mode).some(m => m.key === pick.map)) pick.map = mapsFor(pick.mode)[0].key;
+    if (pick.map !== 'mix' && !mapByKey(pick.map)) pick.map = MAPS[0].key;
     if (!(pick.teams >= 2 && pick.teams <= MAX_TEAMS)) pick.teams = 2;
   }
   const teamsNow = () => clamp(pick.teams, 2, clamp(players.length, 2, MAX_TEAMS));
   const choice = () => { settle(); return [pick.mode, pick.map, lenOf(), teamsNow()]; };
-  function openSetup() { settle(); sheet = 'setup'; setupOpen = true; $('#setup').hidden = false; paintSetup(); }
+  function openSetup() {
+    settle(); sheet = 'setup'; setupOpen = true; $('#setup').hidden = false; paintSetup();
+    $('#mapCards [aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest' });     // in a long row it may be far along
+  }
   function close() { sheet = ''; setupOpen = false; $('#setup').hidden = $('#menu').hidden = true; }
   const MODE_LINE = { lastman: 'Everyone for themselves. One life a round.', tdm: 'Endless respawns. Most kills wins.', dom: 'Take points and hold on to them.', ctf: 'Bring their flag home to yours.' };
   function paintSetup() {
     const mode = MODES[pick.mode], most = Math.min(MAX_TEAMS, players.length);
     put('#modeHint', MODE_LINE[pick.mode]);             // on a screen too low for a line in every card
     put('#modeCards', MODE_KEYS.map(k => `<button type="button" data-mode="${k}" aria-pressed="${pick.mode === k}"><b>${MODES[k].name}</b><span>${MODE_LINE[k]}</span></button>`).join(''));
-    put('#mapCards', [...mapsFor(pick.mode), MIX].map(m => `<button type="button" class="map" data-map="${m.key}" aria-pressed="${pick.map === m.key}"><span class="art" style="background-image:url(img/arena-${m.key}.webp)"></span><b>${m.name}</b>${m === MIX ? '<span>A new one every round</span>' : ''}</button>`).join(''));
+    const maps = $('#mapCards');                      // put up once, so that the pictures do not blink with every touch
+    if (!maps.firstChild) maps.innerHTML = [...MAPS, MIX].map(m => `<button type="button" class="map" data-map="${m.key}"><span class="art" style="background-image:url(img/arena-${m.key}.webp)"></span><b>${m.name}</b>${m === MIX ? '<span>A new one every round</span>' : ''}</button>`).join('');
+    for (const b of maps.children) b.setAttribute('aria-pressed', pick.map === b.dataset.map);
     put('#lenK', mode.rounds ? 'Rounds' : `First to (${mode.unit})`);
     put('#lenSeg', mode.lengths.map((l, i) => `<button type="button" data-len="${i}" aria-pressed="${lenOf() === i}">${mode.rounds ? l[1] : `${l[1]}<small>${mmss(l[2])}</small>`}</button>`).join(''));
     show('#teamRow', mode.teams);

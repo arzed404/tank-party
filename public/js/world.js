@@ -66,47 +66,131 @@ function artMap(w, h, paint) {
 
 // ---------------- Terrain ----------------
 // A map lays its ground out as rectangles: raised decks with sheer sides, the
-// ramps up to them, water or ravines that nothing can drive into, and the
-// bridges and islands that put ground back over those. Heights, meshes and
-// driving rules are all read from this one list, so what you see is what you
-// can drive on.
+// ramps up to them, basins nothing can drive into, and the bridges and islands
+// that put ground back over those. Water and ravines with a natural edge are
+// drawn freehand (`shore`). Heights, meshes and driving rules are all read from
+// this one list, so what you see is what you can drive on.
 const mapGroup = new THREE.Group(); scene.add(mapGroup);
 scene.userData.still = mapGroup;         // soft.js: nothing in here ever moves
 const obstacles = [];
-const terrain = { decks: [], ramps: [], pits: [], islands: [], bridges: [], rim: null };
-// Half the arena's width and half its depth. Most are square; the big ones are
-// wider than they are deep, the way a TV is.
-let MAP = null, ARENA = CFG.arena, DEEP = CFG.arena;
+const terrain = { decks: [], ramps: [], pits: [], islands: [], bridges: [], rim: null, shore: null };
+// Every arena is the same size: half its width, and half its depth.
+const ARENA = CFG.arena, DEEP = CFG.deep;
+let MAP = null;
 
-function clearTerrain() {
-  for (const k of ['decks', 'ramps', 'pits', 'islands', 'bridges']) terrain[k].length = 0;
-  terrain.rim = null;
-}
 const rect = (x0, z0, x1, z1, extra) => Object.assign({ x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }, extra);
 const inRect = (r, x, z) => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1;
+const edgeDist = (x, z) => Math.max(Math.abs(x) - ARENA, Math.abs(z) - DEEP);
 
-function edgeDist(x, z) { return MAP.shape === 'circle' ? Math.hypot(x, z) - ARENA : Math.max(Math.abs(x) - ARENA, Math.abs(z) - DEEP); }
+// Driving, shells and routes ask how high the ground is thousands of times a
+// frame, so the pieces are filed by the patch of ground they lie on.
+const TGRID = 5, TNEAR = 2.6, PIECES = ['decks', 'ramps', 'pits', 'islands', 'bridges'];
+const cellKey = (i, j) => (i + 512) * 4096 + (j + 512);
+const bare = () => ({ decks: [], ramps: [], pits: [], islands: [], bridges: [] });
+const tCells = new Map(), OPEN_LAND = bare();
+const landAt = (x, z) => tCells.get(cellKey(Math.floor(x / TGRID), Math.floor(z / TGRID))) || OPEN_LAND;
+function clearTerrain() {
+  for (const k of PIECES) terrain[k].length = 0;
+  terrain.rim = terrain.shore = null; tCells.clear();
+}
+function indexTerrain() {
+  tCells.clear();
+  for (const k of PIECES) for (const r of terrain[k])
+    for (let i = Math.floor((r.x0 - TNEAR) / TGRID); i <= Math.floor((r.x1 + TNEAR) / TGRID); i++)
+      for (let j = Math.floor((r.z0 - TNEAR) / TGRID); j <= Math.floor((r.z1 + TNEAR) / TGRID); j++) {
+        const c = cellKey(i, j);
+        if (!tCells.has(c)) tCells.set(c, bare());
+        tCells.get(c)[k].push(r);
+      }
+}
+
+// Water or a ravine whose edge no ruler has drawn. The map says how many metres
+// inside it a spot is, less than nothing on dry ground. That is kept every half
+// metre and read in between, so driving, shells and the picture all use the very
+// same banks.
+const SHORE = { step: 0.5, x: ARENA + 12, z: DEEP + 12 };
+function layShore(depth, inside) {
+  const s = SHORE.step, w = Math.round(SHORE.x * 2 / s) + 1, h = Math.round(SHORE.z * 2 / s) + 1, v = new Float32Array(w * h), B = 4;
+  const at = (i, j) => clamp(inside(i * s - SHORE.x, j * s - SHORE.z), -6, 6);
+  // Two metres at a time first: only where the edge may run through is it looked at closely.
+  const n = Math.ceil((w - 1) / B) + 1, m = Math.ceil((h - 1) / B) + 1, big = new Float32Array(n * m);
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) big[j * n + i] = at(i * B, j * B);
+  for (let j = 0; j < h - 1; j += B) for (let i = 0; i < w - 1; i += B) {
+    const k = j / B * n + i / B, c = [big[k], big[k + 1], big[k + n], big[k + n + 1]], far = Math.min(...c.map(Math.abs)) > 2.4;
+    for (let q = j; q <= Math.min(h - 1, j + B); q++) for (let p = i; p <= Math.min(w - 1, i + B); p++) {
+      const a = (p - i) / B, b = (q - j) / B;
+      v[q * w + p] = far ? lerp(lerp(c[0], c[1], a), lerp(c[2], c[3], a), b) : at(p, q);
+    }
+  }
+  terrain.shore = { depth, inside, w, h, v };
+}
+function shoreAt(x, z) {
+  const S = terrain.shore, u = (x + SHORE.x) / SHORE.step, t = (z + SHORE.z) / SHORE.step, i = Math.floor(u), j = Math.floor(t);
+  if (i < 0 || j < 0 || i >= S.w - 1 || j >= S.h - 1) return S.inside(x, z);
+  const k = j * S.w + i, a = u - i, b = t - j;
+  return (S.v[k] * (1 - a) + S.v[k + 1] * a) * (1 - b) + (S.v[k + S.w] * (1 - a) + S.v[k + S.w + 1] * a) * b;
+}
+
+// An outline without the corners that a straight line does as well, to within `by`.
+function thinned(p, by) {
+  const keep = new Set([0, p.length - 2]), todo = [[0, p.length - 2]];
+  while (todo.length) {
+    const [a, b] = todo.pop(), dx = p[b] - p[a], dz = p[b + 1] - p[a + 1], L = dx * dx + dz * dz || 1;
+    let far = by, at = 0;
+    for (let i = a + 2; i < b; i += 2) { const t = c01(((p[i] - p[a]) * dx + (p[i + 1] - p[a + 1]) * dz) / L), d = Math.hypot(p[i] - p[a] - dx * t, p[i + 1] - p[a + 1] - dz * t); if (d > far) { far = d; at = i; } }
+    if (at) { keep.add(at); todo.push([a, at], [at, b]); }
+  }
+  return p.filter((_, i) => keep.has(i - i % 2));
+}
+// The outlines of it inside the arena, each as x, z, x, z in tenths of a metre.
+function shoreLoops(gap = 2) {
+  if (!terrain.shore) return [];
+  const w = Math.round((ARENA + gap) * 2 / gap), h = Math.round((DEEP + gap) * 2 / gap), X = i => i * gap - ARENA - gap, Z = j => j * gap - DEEP - gap;
+  const at = (i, j) => (i < 1 || j < 1 || i > w - 1 || j > h - 1 ? -1 : shoreAt(X(i), Z(j))), next = new Map(), key = p => p[0] + ',' + p[1];
+  // (From the same end whichever side it is asked from, or the pieces would not join.)
+  const cross = (i, j, a, p, q, b) => { if (p < i || (p === i && q < j)) return cross(p, q, b, i, j, a); const t = clamp(a / (a - b), 0.02, 0.98); return [Math.round(lerp(X(i), X(p), t) * 10), Math.round(lerp(Z(j), Z(q), t) * 10)]; };
+  // Every square with the edge in it gives a piece of outline, with the water on its left.
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (const t of [[[i, j], [i, j + 1], [i + 1, j + 1]], [[i, j], [i + 1, j + 1], [i + 1, j]]]) {
+    const v = t.map(p => at(...p));
+    let from = null, to = null;
+    for (let k = 0; k < 3; k++) { const m = (k + 1) % 3; if (v[k] > 0 === v[m] > 0) continue; const c = cross(...t[k], v[k], ...t[m], v[m]); if (v[k] > 0) from = c; else to = c; }
+    if (from && key(from) !== key(to)) next.set(key(from), to);
+  }
+  const loops = [];
+  while (next.size) {
+    const start = next.keys().next().value, loop = [];
+    for (let k = start; next.has(k);) { const p = next.get(k); next.delete(k); loop.push(...p); k = key(p); }
+    if (loop.length > 5) loops.push(thinned(loop, 3));
+  }
+  return loops;
+}
 
 // A ramp runs along one axis, from `h0` at its low-coordinate end to `h1`.
 function rampAt(r, x, z) {
   const t = r.axis === 'x' ? (x - r.x0) / (r.x1 - r.x0) : (z - r.z0) / (r.z1 - r.z0);
   return lerp(r.h0, r.h1, c01(t));
 }
-function pitDepth(x, z) {
+// How deep the basins with straight sides go here.
+function basinDepth(x, z, here = landAt(x, z)) {
   let d = 0;
-  for (const p of terrain.pits) if (p.depth > d && inRect(p, x, z)) d = p.depth;
-  if (d) for (const i of terrain.islands) if (inRect(i, x, z)) return 0;
+  for (const p of here.pits) if (p.depth > d && inRect(p, x, z)) d = p.depth;
+  if (d) for (const i of here.islands) if (inRect(i, x, z)) return 0;
   return d;
+}
+function pitDepth(x, z, here = landAt(x, z)) {
+  const d = basinDepth(x, z, here);
+  return terrain.shore && terrain.shore.depth > d && shoreAt(x, z) > 0 ? terrain.shore.depth : d;
 }
 function groundHeight(x, z) {
   if (!MAP) return 0;
-  for (const b of terrain.bridges) if (inRect(b, x, z)) return b.h;
-  const deep = pitDepth(x, z);
+  const here = landAt(x, z);
+  for (const b of here.bridges) if (inRect(b, x, z)) return b.h;
+  const deep = pitDepth(x, z, here);
   if (deep) return -deep;
   const d = edgeDist(x, z);
   let h = d > 0 && terrain.rim ? terrain.rim(x, z, d) : 0;
-  for (const k of terrain.decks) if (k.h > h && inRect(k, x, z)) h = k.h;
-  for (const r of terrain.ramps) if (inRect(r, x, z)) h = Math.max(h, rampAt(r, x, z));
+  for (const k of here.decks) if (k.h > h && inRect(k, x, z)) h = k.h;
+  for (const r of here.ramps) if (inRect(r, x, z)) h = Math.max(h, rampAt(r, x, z));
   return h;
 }
 
@@ -147,7 +231,8 @@ function canStep(x0, z0, x1, z1, y0) {
 function wallPush(x, z, y) {
   const R = CFG.wallR;
   let ox = x, oz = z, moved = false;
-  for (const list of [terrain.decks, terrain.ramps]) for (const r of list) {
+  const here = landAt(x, z);
+  for (const list of [here.decks, here.ramps]) for (const r of list) {
     const qx = clamp(ox, r.x0, r.x1), qz = clamp(oz, r.z0, r.z1);
     if (Math.abs(ox - qx) >= R || Math.abs(oz - qz) >= R) continue;
     const h = r.axis ? rampAt(r, qx, qz) : r.h;
@@ -187,12 +272,19 @@ function voidPush(x, z) {
 }
 
 // ---------------- Obstacles ----------------
-// Materials are shared, so that everything painted alike can be drawn at once.
+// Materials are shared. Two of the same kind that differ in nothing but their
+// colour end up in one piece when the arena is finished (bakeMap). `glow` is lit
+// from within, `veil` is how much of something see-through there is to see.
 const matCache = new Map();
 function std(color, o = {}) {
-  const key = color + '|' + JSON.stringify(o);
+  const kind = JSON.stringify(o), key = color + '|' + kind;
   let m = matCache.get(key);
-  if (!m) matCache.set(key, m = new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...o }));
+  if (m) return m;
+  const { glow, veil, ...rest } = o;
+  m = glow ? new THREE.MeshBasicMaterial({ color, ...rest }) : new THREE.MeshStandardMaterial({ color, roughness: 0.9, flatShading: true, ...rest });
+  if (veil) Object.assign(m, { transparent: true, opacity: veil, depthWrite: false });
+  m.userData.kind = kind;
+  matCache.set(key, m);
   return m;
 }
 function addMesh(geo, mat, x, y, z, shadow = true) {
@@ -219,11 +311,12 @@ function insideObstacle(o, x, z, pad = 0) {
 // Shells ask "is there a wall here?" thousands of times a frame, so obstacles
 // are filed by the patch of ground they stand on.
 const OGRID = 4, oCells = new Map(), NO_OBSTACLES = [];
-const cellKey = (i, j) => (i + 512) * 4096 + (j + 512);
+// Everything that comes within a tank's width of a spot in the same patch.
+const obstaclesNear = (x, z) => oCells.get(cellKey(Math.floor(x / OGRID), Math.floor(z / OGRID))) || NO_OBSTACLES;
 function indexObstacles() {
   oCells.clear();
   for (const o of obstacles) {
-    const r = o.br + 0.5;
+    const r = o.br + 1.6;
     for (let i = Math.floor((o.x - r) / OGRID); i <= Math.floor((o.x + r) / OGRID); i++)
       for (let j = Math.floor((o.z - r) / OGRID); j <= Math.floor((o.z + r) / OGRID); j++) {
         const k = cellKey(i, j);
@@ -233,13 +326,14 @@ function indexObstacles() {
   }
 }
 function obstacleAt(x, y, z, pad = 0) {
-  for (const o of oCells.get(cellKey(Math.floor(x / OGRID), Math.floor(z / OGRID))) || NO_OBSTACLES) {
+  for (const o of obstaclesNear(x, z)) {
     if (y < o.top + pad && y > o.base - 0.3 - pad && insideObstacle(o, x, z, pad)) return o;
   }
   return null;
 }
 
-function makeRock(x, z, r, h, mat, collide = true) {
+// `top` is what lies on it: snow or moss, on every face that looks up.
+function makeRock(x, z, r, h, mat, collide = true, top = 0) {
   const g = new THREE.DodecahedronGeometry(1, 1);
   const p = g.attributes.position, sx = x * 3.1, sz = z * 1.7;
   for (let i = 0; i < p.count; i++) {
@@ -251,39 +345,85 @@ function makeRock(x, z, r, h, mat, collide = true) {
   const base = groundHeight(x, z);
   const m = addMesh(g, mat, x, base + h * 0.35, z);
   m.scale.set(r, h, r); m.rotation.y = hash3(x, z, 1) * TAU;
+  if (top) {
+    const n = g.attributes.normal, out = [];
+    for (let i = 0; i < p.count; i += 3) if ((n.getY(i) + n.getY(i + 1) + n.getY(i + 2)) / 3 > 0.55) for (let k = i; k < i + 3; k++) out.push(p.getX(k) * 1.015, p.getY(k) + 0.05, p.getZ(k) * 1.015);
+    const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+    const cap = addMesh(q, std(top), x, m.position.y, z, false); cap.scale.copy(m.scale); cap.rotation.y = m.rotation.y;
+    if (collide) { addCircle(x, z, r * 0.95, base + h * 1.25, [m, cap], base - 0.5).loose = true; return m; }
+  }
   if (collide) addCircle(x, z, r * 0.95, base + h * 1.25, [m], base - 0.5).loose = true;
   return m;
 }
 
-// Fold every plain mesh that shares a material into one, so a map full of
-// bricks and planks costs a handful of draw calls rather than hundreds.
+// The corners of a shape, each of them once, and which three make a face.
+const welded = new WeakMap();
+function weld(geo) {
+  let w = welded.get(geo);
+  if (w) return w;
+  const p = geo.attributes.position, ix = geo.index, seen = new Map(), pos = [], idx = [], n = ix ? ix.count : p.count;
+  for (let i = 0; i < n; i++) {
+    const k = ix ? ix.getX(i) : i, x = p.getX(k), y = p.getY(k), z = p.getZ(k), key = Math.round(x * 4096) + ',' + Math.round(y * 4096) + ',' + Math.round(z * 4096);
+    let v = seen.get(key);
+    if (v === undefined) { seen.set(key, v = pos.length / 3); pos.push(x, y, z); }
+    idx.push(v);
+  }
+  welded.set(geo, w = { pos, idx });
+  return w;
+}
+// Fold all the plain pieces into a few big ones, by what they are made of and which
+// part of the arena they stand in. The colour goes to the corners, a little darker
+// towards the ground, so a map full of bricks and planks is drawn in a couple of dozen
+// calls, and what is behind you is not drawn at all.
+const BAKE = { wide: 3, deep: 2 };
 function bakeMap() {
-  const groups = new Map();
+  const groups = new Map(), c = new THREE.Color();
   for (const m of mapGroup.children.slice()) {
-    if (!m.isMesh || m.isInstancedMesh || m.userData.keep || Array.isArray(m.material) || m.material.transparent) continue;
-    const key = m.material.uuid + (m.castShadow ? 'c' : '') + (m.receiveShadow ? 'r' : '');
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(m);
+    if (!m.isMesh || m.isInstancedMesh || m.userData.keep || !m.material.userData.kind) continue;
+    m.updateMatrix();
+    const e = m.matrix.elements, { kind } = m.material.userData, see = m.material.transparent;
+    const i = clamp(Math.floor((e[12] / ARENA + 1) / 2 * BAKE.wide), 0, BAKE.wide - 1), j = clamp(Math.floor((e[14] / DEEP + 1) / 2 * BAKE.deep), 0, BAKE.deep - 1);
+    const key = kind + (m.castShadow ? 'c' : '') + (see ? '' : edgeDist(e[12], e[14]) > 30 ? 'far' : i + ',' + j);
+    if (!groups.has(key)) groups.set(key, { list: [], corners: 0, faces: 0 });
+    const g = groups.get(key), w = weld(m.geometry);
+    g.list.push(m); g.corners += w.pos.length / 3; g.faces += w.idx.length;
   }
-  for (const list of groups.values()) {
-    if (list.length < 2) continue;
-    const parts = list.map(m => {
-      m.updateMatrix();
-      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-      g.applyMatrix4(m.matrix);
-      return g.attributes.position.array;
-    });
-    const pos = new Float32Array(parts.reduce((n, a) => n + a.length, 0));
-    let at = 0;
-    for (const a of parts) { pos.set(a, at); at += a.length; }
-    const geo = new THREE.BufferGeometry();
+  const whole = [];
+  for (const { list, corners, faces } of groups.values()) {
+    const pos = new Float32Array(corners * 3), skin = new Uint8Array(corners * 4), up = new Int8Array(corners * 4), idx = corners > 65535 ? new Uint32Array(faces) : new Uint16Array(faces);
+    let v = 0, f = 0;
+    for (const m of list) {
+      const w = weld(m.geometry), e = m.matrix.elements, n = w.pos.length / 3, plain = m.material.isMeshBasicMaterial || m.material.transparent;
+      let low = 1e9;
+      for (let k = 0; k < n; k++) {
+        const x = w.pos[k * 3], y = w.pos[k * 3 + 1], z = w.pos[k * 3 + 2], q = (v + k) * 3;
+        pos[q] = e[0] * x + e[4] * y + e[8] * z + e[12]; pos[q + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; pos[q + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        if (pos[q + 1] < low) low = pos[q + 1];
+      }
+      const foot = Math.min(low, groundHeight(e[12], e[14])), tone = plain ? 255 : 255 * (0.97 + 0.06 * hash3(e[12], e[13], e[14]));
+      c.copy(m.material.color);
+      for (let k = 0; k < n; k++) {
+        const q = v + k, l = plain ? tone : tone * (0.78 + 0.22 * smooth(c01((pos[q * 3 + 1] - foot) / 1.5)));
+        skin[q * 4] = Math.min(255, c.r * l); skin[q * 4 + 1] = Math.min(255, c.g * l); skin[q * 4 + 2] = Math.min(255, c.b * l); up[q * 4 + 1] = 127;
+      }
+      const flip = m.matrix.determinant() < 0;
+      for (let k = 0; k < w.idx.length; k += 3) { idx[f++] = v + w.idx[k]; idx[f++] = v + w.idx[k + (flip ? 2 : 1)]; idx[f++] = v + w.idx[k + (flip ? 1 : 2)]; }
+      v += n; m.parent = null;
+    }
+    const geo = new THREE.BufferGeometry(), one = list[0].material, key = 'all|' + one.userData.kind;
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.computeVertexNormals();
-    const merged = new THREE.Mesh(geo, list[0].material);
-    merged.castShadow = list[0].castShadow; merged.receiveShadow = list[0].receiveShadow;
-    for (const m of list) { mapGroup.remove(m); m.geometry.dispose(); }
-    mapGroup.add(merged);
+    // Four bytes each: three to a colour would cost a graphics card more than the one that is left over.
+    geo.setAttribute('color', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(skin, 4), 3, 0, true));
+    geo.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(up, 4), 3, 0, true));      // (only the shadows ask for one)
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    let mat = matCache.get(key);
+    if (!mat) { matCache.set(key, mat = one.clone()); mat.color.setHex(0xffffff); mat.vertexColors = true; }
+    const all = new THREE.Mesh(geo, mat);
+    all.castShadow = list[0].castShadow; all.receiveShadow = !one.isMeshBasicMaterial;
+    whole.push(all);
   }
+  mapGroup.children = mapGroup.children.filter(m => m.parent);                                // thousands at once: one by one takes far longer
+  mapGroup.add(...whole);
 }
 
 // How high the solid scenery reaches over every half metre of ground, read off
@@ -438,183 +578,17 @@ function setCrateKind(c, kind) {
   c.icon.add(crateIcon(kind, c.paint, c.ink));
 }
 
-// ---------------- Ground ----------------
-// The floor, the scenery beyond it, and the holes cut in both. Grid lines are
-// laid exactly on the edges of every pit, so banks come out straight.
-function buildGround(colorAt, bankColor = 0x4a3f35) {
-  const far = ARENA + 150;
-  const lines = (a, b, inner) => {
-    const edges = [];
-    for (const r of [...terrain.pits, ...terrain.islands]) edges.push(r[a], r[b]);
-    const v = [];
-    for (let t = -inner; t < inner; t += 1.2) v.push(t);
-    for (let t = inner, step = 1.8; t < far; t += step, step *= 1.3) v.push(t, -t);
-    v.push(far, -far);
-    const keep = v.filter(t => !edges.some(e => Math.abs(e - t) < 0.3));
-    for (const e of edges) if (Math.abs(e) < far) keep.push(e);
-    return [...new Set(keep.map(t => +t.toFixed(3)))].sort((m, n) => m - n);
-  };
-  const xs = lines('x0', 'x1', ARENA + 7), zs = lines('z0', 'z1', DEEP + 7), nx = xs.length - 1, nz = zs.length - 1;
-  const deep = new Float32Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) deep[j * nx + i] = pitDepth((xs[i] + xs[i + 1]) / 2, (zs[j] + zs[j + 1]) / 2);
-  const base = (x, z) => { const d = edgeDist(x, z); return d > 0 && terrain.rim ? terrain.rim(x, z, d) : 0; };
-
-  const buckets = [{ pos: [], col: [] }, { pos: [], col: [] }];
-  const c = new THREE.Color();
-  const vert = (b, x, y, z) => {
-    colorAt(c, x, z, y, edgeDist(x, z), noise2(x * 2.3, z * 2.3) * 0.5 + hash3(x, 0, z) * 0.5);
-    b.pos.push(x, y, z); b.col.push(c.r, c.g, c.b);
-  };
-  const bank = new THREE.Color(bankColor);
-  const wall = (b, ax, az, bx, bz, ya, yb, floor) => {
-    const q = [[ax, ya, az], [ax, floor, az], [bx, floor, bz], [ax, ya, az], [bx, floor, bz], [bx, yb, bz]];
-    for (const [x, y, z] of q) { c.copy(bank).multiplyScalar(y > floor + 0.01 ? 1.15 : 0.6); b.pos.push(x, y, z); b.col.push(c.r, c.g, c.b); }
-  };
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
-    const x0 = xs[i], x1 = xs[i + 1], z0 = zs[j], z1 = zs[j + 1], d = deep[j * nx + i];
-    const b = buckets[edgeDist((x0 + x1) / 2, (z0 + z1) / 2) < 8 ? 0 : 1];
-    const y = (x, z) => d ? -d : base(x, z);
-    for (const [x, z] of [[x0, z0], [x0, z1], [x1, z0], [x1, z0], [x0, z1], [x1, z1]]) vert(b, x, y(x, z), z);
-    if (!d) continue;
-    for (const [di, dj, ax, az, bx, bz] of [[-1, 0, x0, z0, x0, z1], [1, 0, x1, z1, x1, z0], [0, -1, x1, z0, x0, z0], [0, 1, x0, z1, x1, z1]]) {
-      const ni = i + di, nj = j + dj;
-      if (ni < 0 || nj < 0 || ni >= nx || nj >= nz) continue;
-      const nd = deep[nj * nx + ni];
-      if (nd >= d) continue;
-      wall(b, ax, az, bx, bz, nd ? -nd : base(ax, az), nd ? -nd : base(bx, bz), -d);
-    }
-  }
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true, side: THREE.DoubleSide });
-  buckets.forEach((b, k) => {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-    g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat);
-    m.receiveShadow = !k; m.userData.keep = true;      // the far scenery is outside the shadow map
-    mapGroup.add(m);
-  });
-}
-
-// Decks, ramps and bridges. Every raised edge gets a dark face and a bright lip,
-// and every ramp is striped uphill: you should never have to guess what you can
-// drive onto.
-function buildStructures(look) {
-  const flat = (x, y, z, w, h, d, mat, shadow = true) => addMesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, shadow);
-  for (const k of terrain.decks) {
-    const s = { ...look, ...k.look }, w = k.x1 - k.x0, d = k.z1 - k.z0, cx = (k.x0 + k.x1) / 2, cz = (k.z0 + k.z1) / 2;
-    flat(cx, (k.h - 0.08) / 2, cz, w, k.h - 0.08, d, std(s.side));
-    flat(cx, k.h - 0.06, cz, w, 0.12, d, std(s.top));
-    for (let y = k.h - 1.1; y > 0.3; y -= 1.1) flat(cx, y, cz, w + 0.08, 0.1, d + 0.08, std(s.band || s.trim), false);   // courses, so height reads
-    const lip = std(s.trim);
-    flat(cx, k.h + 0.03, k.z0 + 0.14, w, 0.08, 0.28, lip, false); flat(cx, k.h + 0.03, k.z1 - 0.14, w, 0.08, 0.28, lip, false);
-    flat(k.x0 + 0.14, k.h + 0.03, cz, 0.28, 0.08, d, lip, false); flat(k.x1 - 0.14, k.h + 0.03, cz, 0.28, 0.08, d, lip, false);
-  }
-  for (const r of terrain.ramps) {
-    const s = { ...look, ...r.look };
-    const along = r.axis === 'x';
-    const len = along ? r.x1 - r.x0 : r.z1 - r.z0, wid = along ? r.z1 - r.z0 : r.x1 - r.x0;
-    const up = r.h1 > r.h0 ? 1 : -1, hi = Math.max(r.h0, r.h1), lo = Math.min(r.h0, r.h1);
-    // Built pointing +x with the low end at 0, then turned into place.
-    const grp = new THREE.Matrix4().makeRotationY(along ? (up > 0 ? 0 : Math.PI) : (up > 0 ? -Math.PI / 2 : Math.PI / 2));
-    grp.setPosition((r.x0 + r.x1) / 2, 0, (r.z0 + r.z1) / 2);
-    const wedge = (pts, mat) => {
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(), 3));
-      g.applyMatrix4(grp); g.computeVertexNormals();
-      addMesh(g, mat, 0, 0, 0);
-    };
-    const L = len / 2, W = wid / 2;
-    const A = [-L, lo, -W], B = [-L, lo, W], C = [L, hi, W], D = [L, hi, -W];
-    const E = [-L, 0, -W], F = [-L, 0, W], G = [L, 0, W], I = [L, 0, -W];
-    wedge([A, B, C, A, C, D], std(s.ramp, { side: THREE.DoubleSide }));
-    wedge([F, C, B, F, G, C, E, A, D, E, D, I, I, D, C, I, C, G, E, F, B, E, B, A], std(s.side, { side: THREE.DoubleSide }));
-    const slope = Math.atan2(hi - lo, len), stripe = std(s.chevron);
-    for (let t = -L + 0.9; t < L - 0.5; t += 1.5) {
-      const y = lerp(lo, hi, (t + L) / len) + 0.035;
-      for (const side of [-1, 1]) {
-        const g = new THREE.BoxGeometry(0.34, 0.06, W * 0.82);
-        const m4 = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0, side * 0.62, slope, 'ZYX'));
-        m4.setPosition(t - 0.28, y - 0.0, side * W * 0.34);
-        g.applyMatrix4(m4); g.applyMatrix4(grp);
-        addMesh(g, stripe, 0, 0, 0, false);
-      }
-    }
-    for (const side of [-1, 1]) {                      // kerbs down both edges
-      const g = new THREE.BoxGeometry(Math.hypot(len, hi - lo), 0.14, 0.26);
-      const m4 = new THREE.Matrix4().makeRotationZ(slope);
-      m4.setPosition(0, (lo + hi) / 2 + 0.05, side * (W - 0.13));
-      g.applyMatrix4(m4); g.applyMatrix4(grp);
-      addMesh(g, std(s.trim), 0, 0, 0, false);
-    }
-  }
-  for (const b of terrain.bridges) {
-    const s = { ...look, ...b.look };
-    const w = b.x1 - b.x0, d = b.z1 - b.z0, cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
-    const along = b.axis === 'x';                       // the way you drive across it
-    flat(cx, b.h - 0.16, cz, w, 0.36, d, std(s.deck || 0x8a6a45));
-    const seam = std(s.seam || 0x4a3624), rail = std(s.rail || 0x3a2c1e);
-    const len = along ? w : d, wid = along ? d : w;
-    for (let t = -len / 2 + 0.8; t < len / 2; t += 0.95)
-      flat(cx + (along ? t : 0), b.h + 0.02, cz + (along ? 0 : t), along ? 0.1 : wid, 0.03, along ? wid : 0.1, seam, false);
-    for (const side of [-1, 1]) {
-      const off = side * (wid / 2 - 0.16);
-      for (let t = -len / 2 + 0.3; t <= len / 2; t += (len - 0.6) / Math.max(2, Math.round(len / 2.2)))
-        flat(cx + (along ? t : off), b.h + 0.4, cz + (along ? off : t), 0.24, 0.8, 0.24, rail);
-      flat(cx + (along ? 0 : off), b.h + 0.74, cz + (along ? off : 0), along ? len : 0.14, 0.14, along ? 0.14 : len, rail);
-      for (let t = -len / 4; t <= len / 4 + 0.01; t += len / 2)
-        flat(cx + (along ? t : off), b.h - 3.4, cz + (along ? off : t), 0.6, 6.2, 0.6, rail, false);
-    }
-  }
-}
-
-// One sheet of water under the whole map: it shows wherever the ground is cut
-// away, and as the sea round an island.
-function buildWater(y, color) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(700, 700), new THREE.MeshStandardMaterial({ color, transparent: true, opacity: 0.86, roughness: 0.25, metalness: 0.1 }));
-  m.rotation.x = -Math.PI / 2; m.position.y = y; m.receiveShadow = true; mapGroup.add(m);
-}
-
-// The glowing line that marks where the arena ends, laid onto the ground.
-function buildBoundary(color, opacity) {
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide });
-  const pts = [];
-  const n = MAP.shape === 'circle' ? 128 : 4;
-  const at = i => {
-    if (MAP.shape === 'circle') { const a = i / n * TAU; return [Math.sin(a) * (ARENA - 0.6), Math.cos(a) * (ARENA - 0.6)]; }
-    const A = ARENA - 0.6, D = DEEP - 0.6;
-    return [[-A, -D], [A, -D], [A, D], [-A, D]][i % 4];
-  };
-  const idx = [];
-  for (let i = 0; i <= n; i++) {
-    const [x, z] = at(i % n), [x2, z2] = at((i + 1) % n);
-    const steps = MAP.shape === 'circle' ? 1 : 60;
-    for (let s = 0; s < steps; s++) {
-      const t = s / steps, px = lerp(x, x2, t), pz = lerp(z, z2, t);
-      const dx = x2 - x, dz = z2 - z, l = Math.hypot(dx, dz) || 1;
-      const ox = -dz / l * 0.16, oz = dx / l * 0.16;
-      const y = Math.max(0, groundHeight(px, pz)) + 0.06;
-      pts.push(px - ox, y, pz - oz, px + ox, y, pz + oz);
-    }
-  }
-  const v = pts.length / 3;
-  for (let i = 0; i < v - 2; i += 2) idx.push(i, i + 1, i + 3, i, i + 3, i + 2);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-  geo.setIndex(idx);
-  mapGroup.add(new THREE.Mesh(geo, mat));
-}
-
 // Instanced decoration outside the arena: one draw call per part.
 function scatter(n, minEdge, parts, spread) {
   const far = spread || ARENA + 85;
   const meshes = parts.map(pt => new THREE.InstancedMesh(pt.geo, pt.mat, n * (pt.per || 1)));
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), pos = new THREE.Vector3(), scl = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
   let placed = 0, tries = 0;
+  const xs = groundLines('x0', 'x1', ARENA, 3.4), zs = groundLines('z0', 'z1', DEEP, 3.4);
   while (placed < n && tries++ < n * 30) {
     const x = mrand(-far, far), z = mrand(-far, far);
     if (edgeDist(x, z) < minEdge || groundHeight(x, z) < CFG.floor) continue;
-    const y = groundHeight(x, z), s = mrand(0.8, 1.6);
+    const y = slopeAt(x, z, xs, zs), s = mrand(0.8, 1.6);
     q.setFromAxisAngle(up, mrand(0, TAU));
     parts.forEach((pt, k) => {
       for (let j = 0; j < (pt.per || 1); j++) {

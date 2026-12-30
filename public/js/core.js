@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 11;
+const BUILD = 12;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -112,7 +112,7 @@ function keySeed(k) { let h = 2166136261; for (let i = 0; i < k.length; i++) { h
 
 // ---------------- Tuning ----------------
 const CFG = {
-  arena: 30,                 // default half-size; each map can override
+  arena: 70, deep: 50,       // half the width and half the depth of every arena
   tankR: 1.35, maxSpeed: 6.3, turnRate: 3.4, accelK: 7,
   g: 22, muzzleY: 1.32, muzzleFwd: 2.0,
   maxClimb: 0.95,            // tan of the steepest ground a tank can drive up (~44 deg). Ramps are ~0.4; rock faces are 6+
@@ -294,7 +294,7 @@ const STRIKE_KNOCK = { speed: 14, reach: 5 };  // and how hard, and how far out,
 // ---------------- Game modes ----------------
 // teams   : two, three or four sides instead of a free-for-all
 // respawn : destroyed tanks come back instead of sitting out the round
-// needs   : map features a mode cannot run without
+// needs   : what it is played round: bases, capture points or flags
 const MODES = {
   lastman: {
     key: 'lastman', name: 'Last Tank Standing', short: 'Last Standing',

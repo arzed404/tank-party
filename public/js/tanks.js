@@ -1021,7 +1021,7 @@ function settle(p, dt) {
 // One tank kept out of the scenery and inside the arena.
 function offWalls(p) {
   const R = CFG.tankR, A = ARENA - R, D = DEEP - R;
-  for (const o of obstacles) {
+  for (const o of obstaclesNear(p.x, p.z)) {
     const far = o.br + R;
     if (Math.abs(p.x - o.x) > far || Math.abs(p.z - o.z) > far) continue;
     if (o.top < p.y + 0.35 || o.base > p.y + 2) continue;   // sunk below us, or up on a ledge above
@@ -1046,13 +1046,8 @@ function offWalls(p) {
     p.x += nx * pen; p.z += nz * pen;
     const vn = p.vx * nx + p.vz * nz; if (vn < 0) { p.vx -= vn * nx; p.vz -= vn * nz; }
   }
-  if (MAP.shape === 'circle') {
-    const d = Math.hypot(p.x, p.z);
-    if (d > A) { const nx = p.x / d, nz = p.z / d; p.x = nx * A; p.z = nz * A; const vn = p.vx * nx + p.vz * nz; if (vn > 0) { p.vx -= vn * nx; p.vz -= vn * nz; } }
-  } else {
-    if (p.x < -A) { p.x = -A; p.vx = Math.max(0, p.vx); } if (p.x > A) { p.x = A; p.vx = Math.min(0, p.vx); }
-    if (p.z < -D) { p.z = -D; p.vz = Math.max(0, p.vz); } if (p.z > D) { p.z = D; p.vz = Math.min(0, p.vz); }
-  }
+  if (p.x < -A) { p.x = -A; p.vx = Math.max(0, p.vx); } if (p.x > A) { p.x = A; p.vx = Math.min(0, p.vx); }
+  if (p.z < -D) { p.z = -D; p.vz = Math.max(0, p.vz); } if (p.z > D) { p.z = D; p.vz = Math.min(0, p.vz); }
 }
 
 function collide() {

@@ -7,8 +7,7 @@ const cam = { x: 0, z: 0, d: 90, y: 0 };
 
 // ---------------- Sky and shade ----------------
 const Look = (() => {
-  // Overhead, per arena. At the horizon the sky is the arena's own haze.
-  const ZENITH = { quarry: 0x4a6f86, canyon: 0x5b8bb0, yard: 0x4c6377, atoll: 0x2f7fc4, highland: 0x55809c, dunes: 0x6494bb, works: 0x465a6c };
+  // Overhead every arena has a colour of its own (`zenith`), at the horizon there is its haze.
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 14), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     uniforms: { haze: { value: new THREE.Color() }, top: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) } },
@@ -46,7 +45,7 @@ const Look = (() => {
     dressed = MAP;
     const u = dome.material.uniforms, haze = new THREE.Color(MAP.sky);
     u.haze.value.copy(haze);
-    u.top.value.setHex(ZENITH[MAP.key] || 0x4c6f88);
+    u.top.value.setHex(MAP.zenith);
     u.glow.value.copy(sun.color).lerp(haze, 0.35);
     sunDir.copy(sun.position).normalize();
     // The sun you see hangs lower than the light that is thrown, or nobody ever would.

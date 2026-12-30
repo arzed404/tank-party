@@ -15,9 +15,7 @@ const STRIKE_SPREAD = 1.1, STRIKE_SIDE = 0.4;
 
 // The nearest spot inside the arena wall.
 function clampSpot(x, z) {
-  const lim = ARENA - CFG.tankR;
-  if (MAP.shape === 'circle') { const d = Math.hypot(x, z); if (d > lim) { x *= lim / d; z *= lim / d; } return { x, z }; }
-  const deep = DEEP - CFG.tankR;
+  const lim = ARENA - CFG.tankR, deep = DEEP - CFG.tankR;
   return { x: clamp(x, -lim, lim), z: clamp(z, -deep, deep) };
 }
 
@@ -148,7 +146,7 @@ function makeBomb() {
 // The highest solid thing under a point: where a falling shell stops.
 function surfaceAt(x, z) {
   let y = Math.max(0, groundHeight(x, z));
-  for (const o of obstacles) if (o.top > y && insideObstacle(o, x, z)) y = o.top;
+  for (const o of obstaclesNear(x, z)) if (o.top > y && insideObstacle(o, x, z)) y = o.top;
   return y;
 }
 

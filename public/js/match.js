@@ -36,7 +36,6 @@ function buildObjectives() {
   if (objGroup) { scene.remove(objGroup); objGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
   objGroup = new THREE.Group(); scene.add(objGroup);
   zones = []; flagState = [];
-  if (!MAP.zones) return;
   const z = teamLayout();
   if (modeDef().needs === 'zones') {
     for (const def of z.points) {
@@ -426,8 +425,7 @@ function startSession(cfg) {
 
 function roundMapKey() {
   if (match.mapKey !== 'mix') return match.mapKey;
-  const pool = mapsFor(match.mode);
-  return pool[(match.mixStart + round - 1) % pool.length].key;
+  return MAPS[(match.mixStart + round - 1) % MAPS.length].key;
 }
 
 function nextRound() {

@@ -264,8 +264,8 @@ tr.first td{background:rgba(255,211,77,.08)}
 @media (max-height:800px){
   #setup .panel{gap:7px}
   #setup h1{font-size:22px}
-  #setup .card .sw{height:14px}
   #setup .card{padding-bottom:7px}
+  #setup .card.mode b{padding-top:9px}
   #setup .chip{padding:3px 4px 3px 9px}
   #setup .chip button{width:24px;height:24px}
   #setup .chip.add{padding:0}
@@ -273,18 +273,30 @@ tr.first td{background:rgba(255,211,77,.08)}
   #setup .seg button{padding:8px 14px}
 }
 #setup .panel>*{flex:0 0 auto}
+#setup .line{display:flex;align-items:baseline;gap:6px 14px;flex-wrap:wrap}
+#setup .line.top{align-items:flex-start;justify-content:space-between;gap:8px 32px}
+#setup .line.top>div:last-child{flex:1 1 520px;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+#setup .line.top .chips{justify-content:flex-end}
+@media (max-width:900px){#setup .line.top>div:last-child{align-items:flex-start}#setup .line.top .chips{justify-content:flex-start}}
 #setup .foot{position:sticky;bottom:calc(var(--pad)*-1);justify-content:space-between;margin:0 calc(var(--pad)*-1) calc(var(--pad)*-1);padding:10px var(--pad) var(--pad);background:#14181c}
 #results .panel>*{flex:0 0 auto}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:8px}
 .card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:0 0 10px;border-radius:12px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);overflow:hidden}
-.card .sw{height:clamp(26px,4.6vh,46px);display:block}
-.card b{font-size:14.5px;padding:9px 11px 0}
-.card .sw+b{padding-top:0}
+.card b{font-size:14.5px;padding:12px 11px 0}
 .card span{font-size:11.5px;color:var(--dim);padding:0 11px;line-height:1.3}
 .card em{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding:0 11px;font-weight:800}
 .card[aria-pressed="true"]{border-color:var(--accent);background:rgba(255,211,77,.1)}
-.card:disabled{opacity:.4}
-.card.mode b{padding-top:12px}
+/* The arenas are pictures. What there is in one is said on the line above them. */
+.maps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.map{position:relative;height:clamp(58px,11.6vh,122px);padding:0;border-radius:12px;border:2px solid var(--line);background:#20262b center/cover no-repeat border-box;color:#fff;text-align:left;overflow:hidden}
+.map b{position:absolute;inset:auto 0 0;padding:20px 10px 6px;font-size:14px;line-height:1.15;background:linear-gradient(transparent,rgba(8,10,12,.85) 70%)}
+.map:last-child{grid-column:span 2}
+.map[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.map[aria-pressed="true"] b{color:var(--accent)}
+.map:disabled{opacity:.4}
+.map:hover:enabled{filter:brightness(1.12)}
+@media (max-height:660px){.map{height:50px}#setup .line.top .eyebrow{display:none}}
+@media (max-width:760px){.maps{grid-template-columns:repeat(3,1fr)}}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:700;font-size:14px}
 .chip .sw{width:14px;height:14px;border-radius:4px}
@@ -402,16 +414,16 @@ body.scope>:not(#c,.pic){display:none!important}
 
 <section id="setup" hidden>
   <div class="panel" role="dialog" aria-labelledby="setupTitle">
-    <div><div class="eyebrow">New session</div><h1 id="setupTitle">Choose the battle</h1></div>
-    <div class="eyebrow">Players</div>
-    <div id="setupPlayers" class="chips"></div>
+    <div class="line top">
+      <div><div class="eyebrow">New session</div><h1 id="setupTitle">Choose the battle</h1></div>
+      <div><div class="eyebrow">Players</div><div id="setupPlayers" class="chips"></div></div>
+    </div>
     <div class="eyebrow">Mode</div>
     <div id="modeCards" class="cards"></div>
     <div id="teamRow" hidden><div class="seg" id="teamSeg" role="group" aria-label="How many teams"></div><span class="note" id="teamHint"></span></div>
-    <div class="eyebrow">Arena</div>
-    <div id="mapCards" class="cards"></div>
-    <div class="eyebrow" id="lenLabel">Length</div>
-    <div class="seg" id="lenSeg" role="group" aria-label="Match length"></div>
+    <div class="line"><div class="eyebrow">Arena</div><span class="note" id="mapSays" aria-live="polite"></span></div>
+    <div id="mapCards" class="maps"></div>
+    <div class="line"><div class="eyebrow" id="lenLabel">Length</div><div class="seg" id="lenSeg" role="group" aria-label="Match length"></div></div>
     <div class="row foot">
       <span class="note" id="setupHint">Choose a mode.</span>
       <div class="row"><button class="btn ghost" id="setupBack" type="button">Back</button><button class="btn" id="goBtn" type="button" disabled>Start</button></div>
@@ -471,9 +483,21 @@ body.scope>:not(#c,.pic){display:none!important}
 <script src="js/soft.js"></script>
 <script src="js/picture.js"></script>
 <script src="js/world.js"></script>
+<script src="js/props.js"></script>
+<script src="js/floor.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/arenas/town.js"></script>
+<script src="js/arenas/quarry.js"></script>
+<script src="js/arenas/canyon.js"></script>
+<script src="js/arenas/yard.js"></script>
+<script src="js/arenas/atoll.js"></script>
+<script src="js/arenas/fair.js"></script>
+<script src="js/arenas/highland.js"></script>
+<script src="js/arenas/dunes.js"></script>
+<script src="js/arenas/works.js"></script>
+<script src="js/arenas/ember.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
 <script src="js/blackhole.js"></script>

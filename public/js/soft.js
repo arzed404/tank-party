@@ -19,11 +19,11 @@ const softRenderer = (() => {
   // and where it lies on its texture. Kept for as long as the shape is.
   const known = new WeakMap();
   function facesOf(geo) {
-    const at = geo.attributes, stamp = at.position.version + (at.color ? at.color.version * 1e4 : 0);
+    const at = geo.attributes, stamp = at.position.version + (at.color ? (at.color.version || 0) * 1e4 : 0);
     let f = known.get(geo);
     if (f && f.stamp === stamp) return f;
     const p = at.position, c = at.color, t = at.uv, ix = geo.index, n = (ix ? ix.count : p.count) / 3 | 0;
-    const pos = [], col = c ? [] : null, uv = t ? [] : null;
+    const pos = [], col = c ? [] : null, uv = t ? [] : null, whole = c && c.normalized ? 765 : 3;
     const add = (A, B, C, tint) => {
       const ab = Math.hypot(A[0] - B[0], A[1] - B[1], A[2] - B[2]), bc = Math.hypot(B[0] - C[0], B[1] - C[1], B[2] - C[2]), ca = Math.hypot(C[0] - A[0], C[1] - A[1], C[2] - A[2]), most = Math.max(ab, bc, ca);
       if (most > LONG) {
@@ -39,7 +39,7 @@ const softRenderer = (() => {
       for (let j = 0; j < 3; j++) {
         const i = ix ? ix.getX(k * 3 + j) : k * 3 + j;
         q.push([p.getX(i), p.getY(i), p.getZ(i), t ? t.getX(i) : 0, t ? t.getY(i) : 0]);
-        if (c) { tint[0] += c.getX(i) / 3; tint[1] += c.getY(i) / 3; tint[2] += c.getZ(i) / 3; }
+        if (c) { tint[0] += c.getX(i) / whole; tint[1] += c.getY(i) / whole; tint[2] += c.getZ(i) / whole; }
       }
       add(q[0], q[1], q[2], tint);
     }
@@ -101,11 +101,12 @@ const softRenderer = (() => {
     // ---------------- What never moves ----------------
     // In place in the world and lit once, near things findable without looking at the rest.
     let chunks = [], stamp = '';
+    const painted = new THREE.MeshStandardMaterial({ vertexColors: true });
     function settle(still) {
       const cells = new Map();
       still.updateMatrixWorld(true);
       const add = (geo, mat, m, tint) => {
-        const f = facesOf(geo), e = m.elements, q = turn.getNormalMatrix(m).elements, C = mat.color, both = mat.side === THREE.DoubleSide, k0 = dull(mat), w = new Float32Array(9);
+        const f = facesOf(geo), e = m.elements, q = turn.getNormalMatrix(m).elements, C = mat.userData.soft || mat.color, both = mat.side === THREE.DoubleSide, k0 = dull(mat), w = new Float32Array(9);
         for (let t = 0; t < f.n; t++) {
           for (let k = 0; k < 9; k += 3) {
             const x = f.pos[t * 9 + k], y = f.pos[t * 9 + k + 1], z = f.pos[t * 9 + k + 2];
@@ -129,6 +130,7 @@ const softRenderer = (() => {
       };
       for (const o of still.children) {
         if (!o.isMesh || !o.visible || o.material.transparent) continue;
+        if (o.userData.soft) { add(o.userData.soft(), painted, o.matrixWorld); continue; }        // the floor: its picture as the colours of smaller pieces
         if (!o.isInstancedMesh) { add(o.geometry, o.material, o.matrixWorld); continue; }
         const ic = o.instanceColor && o.instanceColor.array;
         for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, one); add(o.geometry, o.material, full.multiplyMatrices(o.matrixWorld, one), ic ? ic.slice(i * 3, i * 3 + 3) : null); }
@@ -253,7 +255,7 @@ const softRenderer = (() => {
     function shape(o, m, see, tint, E) {
       const mat = o.material, f = facesOf(o.geometry), q = m.elements, u = turn.getNormalMatrix(m).elements, C = mat.color, plain = mat.isMeshBasicMaterial, side = mat.side, haze = mat.fog !== false, own = mat.vertexColors && f.col, k0 = dull(mat), hot = mat.emissive && mat.emissiveIntensity ? mat.emissive : null;
       const range = o.geometry.drawRange, from = range.start / 3 | 0, to = Math.min(f.n, from + (range.count === Infinity ? f.n : range.count / 3 | 0));
-      const tex = see && mat.map && f.uv ? pixelsOf(mat.map) : null;
+      const tex = see && mat.map && f.uv && mat.map.wrapS === THREE.ClampToEdgeWrapping ? pixelsOf(mat.map) : null;
       let t = null;
       if (tex) { if (mat.map.matrixAutoUpdate) mat.map.updateMatrix(); t = mat.map.matrix.elements; }
       if (see) ink.tex = tex;

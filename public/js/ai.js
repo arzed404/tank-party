@@ -6,20 +6,31 @@
 // ---------------- Finding the way ----------------
 // Which way to drive to get to `dest`: straight there if nothing is in the way,
 // otherwise along a planned route, cutting every corner that can be cut. With a
-// `foe`, by the way that shows them the least of you.
+// `foe`, by the way that shows them the least of you. `ai.ease` is how fast to take it.
 function navHeading(p, dest, dt, foe) {
   const ai = p.ai;
-  if (!foe && navClear(p.x, p.z, p.y, dest.x, dest.z)) { ai.path = null; return Math.atan2(dest.x - p.x, dest.z - p.z); }
+  ai.ease = 1;
+  // A tank slides on for a moment when it turns, so they steer from where that takes them.
+  const to = q => { const far = Math.hypot(q.x - p.x, q.z - p.z) > 1.6 ? 1 / CFG.accelK : 0; return Math.atan2(q.x - p.x - p.vx * far, q.z - p.z - p.vz * far); };
+  if (!foe && navClear(p.x, p.z, p.y, dest.x, dest.z)) { ai.path = null; return to(dest); }
   ai.pathT -= dt;
   if (!ai.path || ai.pathT <= 0 || Math.hypot(dest.x - ai.pathTo.x, dest.z - ai.pathTo.z) > 3) {
     ai.path = navPath(p, dest, foe); ai.pathTo = { x: dest.x, z: dest.z }; ai.pathT = rand(0.8, 1.4);
   }
   const path = ai.path;
-  if (!path || !path.length) return Math.atan2(dest.x - p.x, dest.z - p.z);
-  while (path.length > 1 && Math.hypot(path[0].x - p.x, path[0].z - p.z) < 1.3) path.shift();
+  if (!path || !path.length) return to(dest);
+  // One it has come close to is done with, unless there is something between it and the next.
+  while (path.length > 1) {
+    const d = Math.hypot(path[0].x - p.x, path[0].z - p.z);
+    if (d > 1.3 || (d > 0.7 && !navClear(p.x, p.z, p.y, path[1].x, path[1].z))) break;
+    path.shift();
+  }
   let k = 0;
   while (k + 1 < Math.min(path.length, foe ? 5 : 14) && navClear(p.x, p.z, p.y, path[k + 1].x, path[k + 1].z)) k++;
-  return Math.atan2(path[k].x - p.x, path[k].z - p.z);
+  // Round a sharp corner beside a drop they take their time.
+  const q = path[k], on = path[k + 2];
+  if (on && NAV.brink[navCell(q.z) * NAV.n + navCell(q.x)] && Math.hypot(q.x - p.x, q.z - p.z) < 2.6 && (on.x - q.x) * p.vx + (on.z - q.z) * p.vz < 1.4 * Math.hypot(p.vx, p.vz)) ai.ease = 0.45;
+  return to(q);
 }
 
 // ---------------- Who to fight ----------------
@@ -212,6 +223,7 @@ function aiControl(p, dt) {
   const reach = gunReach(w);
   const want = w.key === 'shotgun' ? reach * 0.42 : w.key === 'sniper' ? 42 : Math.min(26, reach * 0.7);
   let goalH, moveWant = 0;
+  ai.ease = 1;
 
   const dist = tg ? Math.max(0.5, Math.hypot(tg.x - p.x, tg.z - p.z)) : 0;
   const seen = !!tg && (!w.flat || !lineBlocked(p.x, p.y + CFG.muzzleY, p.z, tg.x, tg.y + 1, tg.z));
@@ -279,7 +291,7 @@ function aiControl(p, dt) {
   }
   // They drive as people do: off at once in the direction they want, hull or no hull.
   const drive = (h, mag) => Object.assign(out, steer(p, h, mag));
-  drive(goalH, moveWant);
+  drive(goalH, moveWant * ai.ease);
   // Stuck is judged by ground covered, not by the speed it thinks it has: a tank
   // wedged against something can read as moving while it goes nowhere.
   if (moveWant > 0.5) ai.stuck += dt;

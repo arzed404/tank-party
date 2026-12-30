@@ -152,6 +152,7 @@ body.guest #matchBtn em,body.guest #goBtn{display:none}
 .map>*:not(.art){position:relative}
 .map b{font-weight:800;font-size:18px;text-transform:uppercase;line-height:1}
 .map span:not(.art){font-size:13px;color:#d5dee4;line-height:1.1}
+.map:last-child{grid-column:span 2}
 .map[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--accent)}
 .map[aria-pressed=true]::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 3px var(--accent);pointer-events:none}
 .map[aria-pressed=true] b{color:var(--accent)}
@@ -455,6 +456,11 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
 #turnMe{position:absolute;left:50%;top:calc(var(--st) + 92px);transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 14px;background:var(--glass);font-size:15px;pointer-events:none;animation:tip 5s ease-out both;white-space:nowrap}
 #turnMe svg{width:22px;height:22px;color:var(--accent)}
 
+/* ---------- a tablet on its side: room for all the arenas at once ---------- */
+@media (orientation:landscape) and (min-height:560px){
+  #mapCards{grid-auto-flow:row;grid-template-columns:repeat(6,1fr);overflow:visible;margin:0;padding:0}
+  .map{height:17vh}
+}
 /* ---------- held upright ---------- */
 @media (orientation:portrait){
   body:is([data-at=start],[data-at=wait]) #shade{background:linear-gradient(0deg,rgba(7,11,14,.96) 0,rgba(7,11,14,.8) 42%,rgba(7,11,14,0) 76%)}
@@ -469,6 +475,9 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #roomCode{text-indent:0}
   #matchBtn{min-height:104px}
   #modeCards{grid-template-columns:1fr 1fr}
+  #mapCards{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);overflow:visible;margin:0;padding:0}
+  .map{height:clamp(58px,9vh,120px);padding:7px 8px}
+  .map b{font-size:15px}
   .duo{grid-template-columns:1fr}
   #menu,#menu.bare{width:100%}
   #menu .scroll{grid-template-columns:1fr}
@@ -640,7 +649,9 @@ html.desk #roomCode{font-size:40px}
 html.desk #inviteS{font-size:15.5px;max-width:230px}
 html.desk #crew .keylist{padding-top:12px;border-top:1px solid var(--line)}
 html.desk #goHint{font-size:15px}
-html.desk .map{height:clamp(92px,17vh,136px)}
+html.desk #mapCards{grid-auto-flow:row;grid-template-columns:repeat(6,1fr);overflow:visible;margin:0;padding:0}
+html.desk .map{height:clamp(64px,15vh,136px)}
+@media (max-width:760px){html.desk #mapCards{grid-template-columns:repeat(3,1fr)}}
 html.desk #menu{width:min(720px,100%);padding-right:calc(var(--sr) + 4px)}
 html.desk #menu .keylist{margin-top:16px;grid-template-columns:1fr 1fr}
 html.desk #menu.bare{width:min(420px,100%)}

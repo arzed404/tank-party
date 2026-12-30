@@ -9,7 +9,7 @@ A multiplayer tank battle for up to **8 players**, in the same room or far apart
   **A laptop or PC can play the same way**, with a mouse to aim and the keys to drive, alone against CPU tanks or together with people on phones. [How that works](#on-a-computer-with-mouse-and-keys)
 - **On a big screen.** Open it on a laptop or TV and scan the QR code: the phones become the controllers and the whole arena is on the screen. (Anyone who would rather have the battle on their own phone picks that instead.) Friends who are not in the room can open the same game on **their own screen**.
 
-Four modes, two to four teams, four guns, and seven arenas full of roofless ruins, bridges and sniper nooks, and [voice chat](#voice-chat) for whoever wants it. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
+Four modes, two to four teams, four guns, [ten big arenas](#arenas) full of roofless houses, bridges and sniper nooks, and [voice chat](#voice-chat) for whoever wants it. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
 
 | On a phone of its own | On a big screen, with phones as controllers |
 |---|---|
@@ -19,7 +19,7 @@ Four modes, two to four teams, four guns, and seven arenas full of roofless ruin
 
 | The lobby on the phone that hosts | Artillery: drag the circle, let go to fire |
 |---|---|
-| ![Lobby on a phone: QR code, room code, the players, the arena and Start](docs/screenshots/play-lobby.jpg) | ![The camera high up behind the tank, with a red circle on an enemy 27 m away](docs/screenshots/play-lob.jpg) |
+| ![Lobby on a phone: QR code, room code, the players, the arena and Start](docs/screenshots/play-lobby.jpg) | ![The camera high up behind the tank, with a red circle on an enemy 26 m away](docs/screenshots/play-lob.jpg) |
 
 | Down the sniper's scope | Calling an air strike |
 |---|---|
@@ -105,14 +105,6 @@ The same game as on a phone, the camera right behind your tank, with the mouse i
 |---|---|
 | ![Phone: a live map with every enemy on it, the mark, and the Drop button](docs/screenshots/phone-strike.jpg) | ![End-of-session ranking](docs/screenshots/results.jpg) |
 
-| Frost Quarry | Red Canyon | Container Yard | Green Atoll |
-|---|---|---|---|
-| ![Frost Quarry](docs/screenshots/map-quarry.jpg) | ![Red Canyon](docs/screenshots/map-canyon.jpg) | ![Container Yard](docs/screenshots/map-yard.jpg) | ![Green Atoll](docs/screenshots/map-atoll.jpg) |
-
-| Highland Pass | Dune Fortress | Harbour Works |
-|---|---|---|
-| ![Highland Pass](docs/screenshots/map-highland.jpg) | ![Dune Fortress](docs/screenshots/map-dunes.jpg) | ![Harbour Works](docs/screenshots/map-works.jpg) |
-
 ## Online or local
 
 | | **Online (Vercel)** | **Local (your PC)** |
@@ -196,7 +188,7 @@ It needs a page opened over `https`, so it works on the website but not in local
 |---|---|---|
 | **Last Tank Standing** | Free-for-all rounds, one life each. Last tank alive takes the round. | 3 / 5 / 7 / 10 rounds |
 | **Team Deathmatch** | Two to four teams, endless respawns, first team to the kill target. | 15 / 25 / 40 kills |
-| **Domination** | Two to four teams and three to five capture points, depending on the arena. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
+| **Domination** | Two to four teams and four to six capture points, depending on the arena. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
 | **Capture the Flag** | Two to four teams, a flag each. Drive an enemy flag back to your stand. Yours has to be home for it to count. | 3 / 5 / 7 captures |
 
 ### Teams, and picking your side
@@ -211,7 +203,7 @@ Once it has started, the sides are settled: being destroyed offers you another g
 
 Before each round, each phone shows the four guns and a **Start** button, and the round begins once every player has pressed it. That goes for the winner, the runner-up and whoever went out first alike. CPU tanks need no press, a keyboard player presses fire, a guest screen has its own Start button, and the main screen has **Start now** for when somebody has wandered off. The team modes, where you respawn, ask once at the start of the match.
 
-The team modes use the three big arenas. Each has its own camps, flags and capture points for two, three and four teams, [laid out so that where you go matters](#camps-flags-and-points).
+**Every mode runs in every arena.** Each has its own camps, flags and capture points for two, three and four teams, [laid out so that where you go matters](#camps-flags-and-points).
 
 ### Destroyed? Change your gun and go again
 
@@ -309,26 +301,35 @@ Raised ground is reached **by its ramps only**: a tank cannot drive up a wall or
 Broken walls are the sniper's friend. The tall stretches stop everything; the low sills, with their dark coping, stop a tank but not a level shot, so you can peek through the gap.
 
 ### Arenas
-| Arena | What is there |
-|---|---|
-| **Frost Quarry** | A rock bench with two ramps and a sniper's wall, a roofless mine office, a loader deck and an ice pond |
-| **Red Canyon** | A ravine with one plank bridge across it, a sniper's mesa and adobe ruins |
-| **Container Yard** | A roofless warehouse, a raised loading dock and a derailed train |
-| **Green Atoll** | A broken tower on an islet with one bridge in, temple ruins and a wreck |
-| **Highland Pass** *(big)* | A stream that bends twice on its way across, with a gatehouse bridge in the middle and one near each end, a windmill and a chapel up on the knolls, a farm and a forge |
-| **Dune Fortress** *(big)* | Two forts facing each other across a bay, a shrine on the island between them, a temple terrace above it all and a fallen obelisk in the middle |
-| **Harbour Works** *(big)* | Two canals with a pier between them, a gantry crane astride it, bridges at four places, warehouses and stacks of containers |
-| **Mix** | A different arena every round |
+
+There are ten, all of them the same size: **140 × 100 m**, which is about 25 seconds from one end to the other at full speed. None is symmetrical, and most of what stands there is a place to hide, to look over or to drive through.
+
+| Old Town | Lost Fair | Ember Crater |
+|---|---|---|
+| ![Old Town: a market square with a fountain, painted houses without roofs, and a castle behind its moat](docs/screenshots/map-town.jpg) | ![Lost Fair: a big wheel, a roller coaster, a big top and a lake with an island, at dusk](docs/screenshots/map-fair.jpg) | ![Ember Crater: a lake of lava with bridges over it, hot springs, a power station and a dragon's bones](docs/screenshots/map-ember.jpg) |
+| A market square, streets of painted houses, a church and its yard, and a tram stuck where it was. A walk runs along the town wall. The castle is across the moat, and only two bridges reach it | A fairground on the evening after everybody went home. A platform under the big wheel, a coaster overhead, a big top, bumper cars, a ghost house, a maze of mirrors behind a clown's mouth, and a lake whose island only two piers reach | The floor of a sleeping volcano. Lava that only bridges cross, an observatory whose dome has come down, a power station that lives on steam, hot springs, terraces of basalt, and a dragon's ribs to drive through |
+
+| Frost Quarry | Red Canyon | Container Yard |
+|---|---|---|
+| ![Frost Quarry](docs/screenshots/map-quarry.jpg) | ![Red Canyon](docs/screenshots/map-canyon.jpg) | ![Container Yard](docs/screenshots/map-yard.jpg) |
+| A frozen mine: huts, a rock bench with a sniper's wall, a stone crusher, and a lake with ice that bears a tank, except where somebody has been fishing | A gorge right across the desert and three ways over it: a slab of rock, a plank bridge and the railway. A mesa and a mine on one side, a ghost town, a clay village and a station on the other | A rail depot round a deep cutting with three bridges: a long warehouse, an engine shed with its turntable, a train that came off the rails, and a terminal full of stacks |
+
+| Green Atoll | Highland Pass | Dune Fortress | Harbour Works |
+|---|---|---|---|
+| ![Green Atoll](docs/screenshots/map-atoll.jpg) | ![Highland Pass](docs/screenshots/map-highland.jpg) | ![Dune Fortress](docs/screenshots/map-dunes.jpg) | ![Harbour Works](docs/screenshots/map-works.jpg) |
+| Three islands round a lagoon and nothing but bridges between them. A broken tower on its islet, a village on stilts, a temple, and a ship that broke in two | A stream winds through the glen with four bridges over it, one of them an old gatehouse. A chapel, standing stones, a crag to shoot from, and sheep everywhere | Two forts across a bay and a shrine on the island between them. A market, an oasis, a temple above it all, and a king they are still digging out | Docks, a pier and seven bridges. A freighter at the quay, a ship in the dry dock, the customs house on its island, a fish market and a lighthouse |
+
+**Mix** plays a different one every round.
 
 **In a free-for-all you start somewhere else every round.** The places are drawn afresh each time, far apart, behind cover and out of sight of each other.
 
 ### Camps, flags and points
 
-The three team arenas are wider than they are deep, and two teams get the same ground, dressed differently. With three or four, each side has its own ground to work with.
+With two teams, three or four, every arena is laid out anew: where the camps are, where each flag stands and which points there are.
 
-- **Your flag does not stand in your camp.** It is some 40 m away, and three times as far from theirs, so somebody has to decide to look after it. From one flag to the other is around 130 m of driving, and there are always several ways: the short one over the bridge in the middle, where everybody can see you, or a long one round the back.
-- **From one point to the next is 65 to 90 m of driving.** One is close to your camp, and one or two are in somebody else's back yard. Going for a far one leaves the near one open.
-- **No camp can see another** with two teams, and straight lines from one to the other run into rocks, ruins or water.
+- **Your flag does not stand in your camp.** It is a drive of 25 to 60 m away, and two to five times as far from theirs, so somebody has to decide to look after it. There are always several ways to an enemy flag: the short one, over the bridge where everybody can see you, or a long one round the back.
+- **The points are spread wide.** Each side has one that is close to its camp, and one or two are in somebody else's back yard, 100 m and more away. Going for a far one leaves the near one open.
+- **With two teams, no camp can see the other.** Straight lines from one to the other run into houses, rocks or water.
 
 ## Keeping a match interesting
 
@@ -451,10 +452,13 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/play-own.js` | Moves a guest's own tank at once, and squares it with the host's word afterwards |
 | `public/js/play-ui.js` | Its pages: start, lobby, set-up, guns, results |
 | `public/js/core.js` | Constants shared by screen and phone: guns, modes, teams, power-ups |
-| `public/js/world.js` | Lights, camera, the height field and map building blocks |
+| `public/js/world.js` | Lights, camera, the height field, shores, and putting thousands of small parts together so that they draw as a few |
 | `public/js/picture.js` | Who draws: the graphics card, the card with less to do, or the processor, and when to change over |
 | `public/js/soft.js` | The same picture without a graphics card, face by face on the processor |
-| `public/js/maps.js` | The seven arenas, their terrain and their objectives |
+| `public/js/floor.js` | The ground: the brushes that paint it, water, ice and lava, decks, ramps and bridges |
+| `public/js/props.js` | Everything that stands on it: walls and houses, trees, cars, trains, boats, furniture, signs |
+| `public/js/maps.js` | What an arena is made of, and loading one |
+| `public/js/arenas/` | The ten arenas, a file each: terrain, painting, buildings, camps, flags and points |
 | `public/js/nav.js` | Where a tank can drive: bot routes, where everybody starts and comes back in, and the places crates may land |
 | `public/js/fx.js` | Particles, scorch marks, screen shake and all the sound |
 | `public/js/tanks.js` | Tank models, driving over terrain, ballistics, aim guide, damage |
@@ -477,7 +481,7 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/voice-worker.js` | Packs and unpacks voices with the Opus codec, sends them straight to the others as well, repairs what got lost, and listens for people in the same room |
 | `public/js/keyboard.js` | Playing on the big screen's picture with a keyboard: keys, mouse and the bar that shows them |
 | `public/js/main.js` | The big screen's camera framing and frame loop |
-| `public/img/` | Pictures of the arenas for the phone's set-up page, and the app icon |
+| `public/img/` | Pictures of the arenas for choosing one, and the app icon |
 | `public/vendor/` | Three.js r128, qrcode-generator, PeerJS 1.5.4, the Opus codec and the Saira Condensed font, stored locally |
 | `server.js` | Local mode only: static server and relay (Node built-ins only) |
 | `api/relay.js` | The relay on the website, a Vercel Function |
@@ -489,7 +493,7 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 ## Tweaking
 
 - Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `reload` is the time between two shots and `pace` how fast the tank drives with that gun. `sight` says what there is to look down, `'glass'` for the scope and `'shoulder'` for the view beside the barrel (`SHOULDER` in `public/js/tanks.js` is where that camera stands), and `aimed` lists whatever is different about the gun for as long as somebody does. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit, and `rim` how much of the damage is left at its edge. Modes are in `MODES`, crate contents in `PICKUPS` and how often each one turns up in `DROP_BAG`, the speed boost in `BOOST`, Rapid Shot in `RAPID`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
-- Arenas are entries in `MAPS` in `public/js/maps.js`. Each has a theme, a `land()` that lays out decks, ramps, water, ravines and bridges, a `build()` that places walls, ruins and props, and `zones` for the team modes: camps (`at`), flags and capture points for each number of teams, and optionally the other places a side comes back to (`posts`), which are looked for if there are none. Where people start in a free-for-all is worked out from the ground itself. The same lists drive the meshes and the driving rules, so what you see is what stops you.
+- Each arena is one call of `arena({ … })` in a file of its own in `public/js/arenas/`, and the order of the `<script>` tags in `index.html` and `play.html` is their order in the menu. It has its colours, a `land()` that lays out decks, ramps, water, ravines and bridges, a `paint()` for the bare ground and an `art()` for what is painted on it, a `build()` that places walls, houses and props, and `zones` for the team modes: camps (`at`), flags and capture points for each number of teams, and optionally the other places a side comes back to (`posts`), which are looked for if there are none. Where people start in a free-for-all is worked out from the ground itself. The same lists drive the picture and the driving rules, so what you see is what stops you. All arenas have the size in `CFG.arena` and `CFG.deep`, half of each side in metres.
 - **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Behind your own tank, how far back the camera sits is in `Cam` in `public/js/play-cam.js`. How much the turret turns for every bit you drag is at the top of `public/js/play-touch.js`, and for the mouse and the arrow keys at the top of `public/js/play-keys.js`.

@@ -228,7 +228,7 @@ const Play = (() => {
     const q = new URLSearchParams(location.search), room = cleanCode(q.get('room'));
     ROLE = 'host';
     UI.hush();
-    const show = mapsFor('lastman'), key = show[(Math.random() * show.length) | 0].key;
+    const key = MAPS[(Math.random() * MAPS.length) | 0].key;
     loadMap(key);
     for (let i = 0; i < 6; i++) makePlayer('cpu', null, null);
     startSession({ mode: 'lastman', map: key, rounds: 99 });

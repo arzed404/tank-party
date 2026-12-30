@@ -477,21 +477,18 @@ const r1 = n => Math.round(n * 10) / 10;
 function arenaPlan() {
   const area = q => [r1(q.x0), r1(q.z0), r1(q.x1), r1(q.z1)];
   const css = hex => '#' + new THREE.Color(hex).getHexString();
-  // The ground's own colour, near enough: the average of what it is painted with.
+  // The ground's own colour, near enough: the average of what there is of it.
   const mean = new THREE.Color(0), c = new THREE.Color();
   let n = 0;
-  for (let x = -ARENA; x <= ARENA; x += 4) for (let z = -DEEP; z <= DEEP; z += 4) {
-    if (edgeDist(x, z) > -2 || groundHeight(x, z) < CFG.floor) continue;
-    MAP.paint(c, x, z, 0, edgeDist(x, z), 0.5);
-    mean.add(c); n++;
-  }
+  for (let x = 4 - ARENA; x < ARENA; x += 4) for (let z = 4 - DEEP; z < DEEP; z += 4) if (Math.abs(groundHeight(x, z)) < 0.05) { mean.add(floorColor(x, z, c)); n++; }
   mean.multiplyScalar(1 / Math.max(1, n));
+  const deep = MAP.water ? MAP.water[0] : null, wet = deep ? css(deep[2] === 'lava' ? 0xe0561c : deep[1]) : '#2a211c';
   return {
-    t: 'plan', k: MAP.key, n: MAP.name, a: ARENA, b: DEEP, c: MAP.shape === 'circle' ? 1 : 0,
-    col: { ground: css(mean), pit: MAP.water ? css(MAP.water[1]) : '#2a211c', deck: css(MAP.look.top), ramp: css(MAP.look.ramp), bridge: css(MAP.look.deck || 0x8a6a45) },
-    pits: terrain.pits.map(area), isles: terrain.islands.map(area), bridges: terrain.bridges.map(area),
+    t: 'plan', k: MAP.key, n: MAP.name, a: ARENA, b: DEEP,
+    col: { ground: css(mean), pit: wet, deck: css(MAP.look.top), ramp: css(MAP.look.ramp), bridge: css(MAP.look.deck || 0x8a6a45) },
+    pits: terrain.pits.map(area), isles: terrain.islands.map(area), bridges: terrain.bridges.map(area), shore: shoreLoops(),
     decks: terrain.decks.map(q => [...area(q), r1(q.h)]), ramps: terrain.ramps.map(q => [...area(q), q.axis === 'x' ? 1 : 0, r1(q.h0), r1(q.h1)]),
-    walls: obstacles.map(o => (o.type === 'box' ? [r1(o.x), r1(o.z), r1(o.hw), r1(o.hd), +o.rot.toFixed(3)] : [r1(o.x), r1(o.z), r1(o.r)])),
+    walls: obstacles.filter(o => o.br > 0.42).map(o => (o.type === 'box' ? [r1(o.x), r1(o.z), r1(o.hw), r1(o.hd), +o.rot.toFixed(3)] : [r1(o.x), r1(o.z), r1(o.r)])),
   };
 }
 function openMap(p, on, has) {

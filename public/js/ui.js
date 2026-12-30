@@ -329,12 +329,9 @@ function closeSetup() { setupOpen = false; $('#setup').hidden = true; syncPads(t
 
 function choose(what, value) {
   if (what === 'mode' && MODES[value]) {
-    pick.mode = value;
-    if (pick.map && !mapsFor(value).some(m => m.key === pick.map) && pick.map !== 'mix') pick.map = null;
-    pick.len = null;
+    pick.mode = value; pick.len = null;
   } else if (what === 'map') {
-    const ok = value === 'mix' || (pick.mode && mapsFor(pick.mode).some(m => m.key === value));
-    if (ok) {
+    if (value === 'mix' || mapByKey(value)) {
       pick.map = value;
       if (value !== 'mix') { loadMap(value); if (phase === 'lobby') players.forEach((p, i) => { placeAtSpawn(p, i, CFG.maxPlayers); resetTank(p); }); }
     }
@@ -347,6 +344,11 @@ function choose(what, value) {
   renderSetup(); syncPads(true);
 }
 
+// What there is in the arena under the pointer, or else in the one that is picked.
+function mapSays(key = pick.map) {
+  const m = key === MIX.key ? MIX : mapByKey(key);
+  $('#mapSays').textContent = m ? m.blurb + '.' : '';
+}
 function renderSetup() {
   $('#setupPlayers').innerHTML = players.map(p => `<span class="chip"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}
     <span class="kind">${p.kind === 'pad' ? (p.desk ? 'computer' : p.screen && !p.hand ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
@@ -358,10 +360,11 @@ function renderSetup() {
       <b>${m.name}</b><span>${m.blurb}</span><em>${m.teams ? `2 to ${MAX_TEAMS} teams · respawns` : 'free-for-all · one life'}</em></button>`;
   }).join('');
 
-  const pool = pick.mode ? mapsFor(pick.mode) : MAPS;
-  const mapList = pick.mode ? [...pool, MIX] : pool;
-  $('#mapCards').innerHTML = mapList.map(m => `<button class="card" type="button" data-map="${m.key}" aria-pressed="${pick.map === m.key}" ${pick.mode ? '' : 'disabled'}>
-    <i class="sw" style="background:linear-gradient(160deg,${m.card[0]} 0 38%,${m.card[1]} 38% 55%,${m.card[2]} 55%)"></i><b>${m.name}</b><span>${m.blurb}</span>${m.big ? '<em>big arena</em>' : ''}</button>`).join('');
+  // Put up once, so that the pictures do not blink with every click.
+  const maps = $('#mapCards');
+  if (!maps.firstChild) maps.innerHTML = [...MAPS, MIX].map(m => `<button class="map" type="button" data-map="${m.key}" style="background-image:url(img/arena-${m.key}.webp)"><b>${m.name}</b></button>`).join('');
+  for (const b of maps.children) { b.disabled = !pick.mode; b.setAttribute('aria-pressed', pick.map === b.dataset.map); }
+  mapSays();
 
   // Sides: as many as there are tanks to put on them.
   const sided = !!(pick.mode && MODES[pick.mode].teams), most = Math.min(MAX_TEAMS, players.length);
@@ -399,6 +402,10 @@ $('#setupPlayers').addEventListener('click', e => {
 });
 $('#modeCards').addEventListener('click', e => { const c = e.target.closest('[data-mode]'); if (c) choose('mode', c.dataset.mode); });
 $('#mapCards').addEventListener('click', e => { const c = e.target.closest('[data-map]'); if (c && !c.disabled) choose('map', c.dataset.map); });
+for (const [on, off] of [['pointerover', 'pointerleave'], ['focusin', 'focusout']]) {
+  $('#mapCards').addEventListener(on, e => { const c = e.target.closest('[data-map]'); if (c && !c.disabled) mapSays(c.dataset.map); });
+  $('#mapCards').addEventListener(off, () => mapSays());
+}
 $('#teamSeg').addEventListener('click', e => { const b = e.target.closest('[data-teams]'); if (b && !b.disabled) choose('teams', b.dataset.teams); });
 $('#lenSeg').addEventListener('click', e => { const b = e.target.closest('[data-len]'); if (b) choose('len', b.dataset.len); });
 $('#goBtn').addEventListener('click', goSetup);
