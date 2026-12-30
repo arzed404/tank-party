@@ -108,14 +108,26 @@ const Play = (() => {
   // whichever frame that happens in has to draw.
   let wiped = false;
   addEventListener('resize', () => { wiped = true; });
+  Picture.on((kind, why) => {
+    wiped = true; Fine.anew();
+    if (why === 'stopped' && Room.as) UI.toast('Graphics card stopped', 'The game goes on with a simpler picture', '#ffb04a', 5);
+  });
 
   // As sharp as it can go without falling behind. Too slow for a while, and the
   // picture gets coarser; if that turns out not to help, it was not the pixels and
   // it goes back. It is let up again carefully, and no further than where it held.
   const Fine = (() => {
-    const most = Math.min(devicePixelRatio || 1, 2), least = Math.min(most, atDesk() ? 0.75 : 0.9), SLOW = 21.5;
-    let now = most, roof = most, slow = 0, n = 0, sum = 0, calm = 0, hold = 2.5, tried = null;
-    const set = v => { now = clamp(v, least, most); renderer.setPixelRatio(now); resize(); wiped = true; hold = 0.6; };
+    // At a computer the screen is 60 Hz or more, and what does not keep up with it has too much to do.
+    const least = Math.min(devicePixelRatio || 1, atDesk() ? 0.75 : 0.9), SLOW = atDesk() ? 18.4 : 21.5;
+    let most = Picture.ratio(2), now = most, roof = most, slow = 0, n = 0, sum = 0, calm = 0, hold = 2.5, tried = null;
+    const set = v => { now = clamp(v, Math.min(least, most), most); resize(); wiped = true; hold = 0.6; };
+    // A bigger window, or somebody else drawing it: what was all it could take still is.
+    function anew() {
+      const was = most; most = Picture.ratio(2);
+      now = now >= was ? most : Math.min(now, most); roof = roof >= was ? most : Math.min(roof, most);
+      slow = n = sum = calm = 0; tried = null; hold = Math.max(hold, 1.5);
+    }
+    sharp = () => { if (most !== Picture.ratio(2)) anew(); return now; };
     function judge(avg) {
       if (tried) {
         const { from, was } = tried; tried = null;
@@ -134,12 +146,13 @@ const Play = (() => {
       settle(s) { hold = Math.max(hold, s); n = sum = 0; },            // a hitch is coming that says nothing about the phone
       tick(ms, dt) {
         if (hold > 0) { hold -= dt; return; }
+        if (renderer.isSoft) return;                                   // which sees to that itself
         sum += Math.min(ms, 100);
         if (++n < 40) return;
         const avg = sum / n; n = sum = 0;
         judge(avg);
       },
-      ratio: () => now,
+      ratio: () => now, anew,
     };
   })();
 
@@ -151,12 +164,14 @@ const Play = (() => {
     if (leaving) return;
     requestAnimationFrame(frame);
     const ms = now - last;
-    // A 120 Hz screen: every other one is plenty, and half the battery. Not with a mouse.
-    if (ms < (atDesk() ? 5.5 : 9.5) && !wiped) return;
+    // A 120 Hz screen: every other one is plenty, and half the battery.
+    if (ms < 9.5 && !wiped) return;
     last = now;
     const dt = Math.min(0.05, ms / 1000);
     if (drawn !== MAP) { drawn = MAP; Fine.settle(2); }
 
+    // Not while there is a tank to look after, unless the menu is over it anyway.
+    { const p = mine(), at = UI.at(); Picture.tick(!(p && p.alive && (at === 'play' || at === 'warm')) || UI.sheet() === 'menu'); }
     Desk.tick(dt); Thumbs.tick(dt);
     if (Room.as === 'guest') {
       View.apply(dt);

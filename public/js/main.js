@@ -87,11 +87,14 @@ function updateCamera(dt) {
 }
 
 // ---------------- Frame loop ----------------
+Picture.on((kind, why) => { if (why === 'stopped') feedText('Graphics card stopped. Simpler picture for now', '#ffb04a'); });
 let last = performance.now(), scoreT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - last < 9.5) return;                // a 120 Hz screen or faster: every other one is plenty
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
 
+  Picture.tick(ROLE === 'scope' ? !Scope.awake() : phase !== 'play');
   if (ROLE === 'scope') { Scope.draw(dt); return; }
   if (ROLE === 'view') {
     View.apply(dt);

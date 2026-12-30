@@ -33,7 +33,7 @@ puffs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 puffs.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS * 3), 3).setUsage(THREE.DynamicDrawUsage);
 const pSolid = new THREE.InstancedBufferAttribute(new Float32Array(PUFFS), 1).setUsage(THREE.DynamicDrawUsage);
 pGeo.setAttribute('solid', pSolid);
-puffs.frustumCulled = false; puffs.renderOrder = 2; puffs.count = 0; puffs.visible = false;
+puffs.frustumCulled = false; puffs.renderOrder = 2; puffs.count = 0; puffs.visible = false; puffs.userData.soft = SOFT;
 scene.add(puffs);
 const pool = [], poolCol = new THREE.Color();
 for (let i = 0; i < PUFFS; i++) {
@@ -58,9 +58,14 @@ function emit(x, y, z, o) {
     p.floor = o.floor ?? groundHeight(x, z);
   }
 }
-const alight = [];
+// A gun that goes off right under the scope would have its smoke drawn over the whole
+// picture forty times. Nobody sees through that many, so it ends with the nearest few.
+const LAYERS = 6;
+const alight = [], ahead = new THREE.Vector3();
 function updateParticles(dt) {
-  const drag = Math.exp(-2.2 * dt), eye = camera.position;
+  const drag = Math.exp(-2.2 * dt), eye = camera.position, tall = Math.tan(camera.fov * Math.PI / 360), room = 4 * camera.aspect * tall * tall;
+  const wide = tall * Math.hypot(1, camera.aspect) * 1.3;                  // to the corners, and a bit: the camera has yet to move
+  camera.getWorldDirection(ahead);
   alight.length = 0;
   for (const p of pool) {
     if (p.life <= 0) continue;
@@ -70,15 +75,20 @@ function updateParticles(dt) {
     if (!p.g) { p.vx *= drag; p.vy *= drag; p.vz *= drag; }
     p.x += p.vx * dt; p.z += p.vz * dt;
     p.y = Math.max(p.floor + 0.05, p.y + p.vy * dt);
-    p.far = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+    const x = p.x - eye.x, y = p.y - eye.y, z = p.z - eye.z, on = x * ahead.x + y * ahead.y + z * ahead.z;
+    p.far = Math.hypot(x, y, z);
+    p.s = lerp(p.s0, p.s1, Math.sqrt(1 - p.life / p.max));
+    if (on < -p.s || Math.sqrt(Math.max(0, p.far * p.far - on * on)) - p.s * 1.3 > (on + p.s) * wide) continue;      // out of the picture
     alight.push(p);
   }
   // Farthest first, so the see-through ones cover each other in the right order.
   alight.sort((a, b) => b.far - a.far);
+  let from = alight.length;
+  for (let full = 0; from > 0 && full < LAYERS; from--) { const p = alight[from - 1], r = p.s / Math.max(0.1, p.far); full += Math.min(1, 3.14 * r * r / room); }
   const M = puffs.instanceMatrix.array, C = puffs.instanceColor.array, A = pSolid.array;
   let n = 0;
-  for (const p of alight) {
-    const t = 1 - p.life / p.max, s = lerp(p.s0, p.s1, Math.sqrt(t)), q = p.turn;
+  for (; from < alight.length; from++) {
+    const p = alight[from], t = 1 - p.life / p.max, s = p.s, q = p.turn;
     let a = p.op * (1 - t * t);
     if (SOFT) { a *= c01((p.far - s * 0.9) / (s * 0.8 + 1.6)); if (a < 0.01) continue; }
     const i = n * 16, j = n * 3;
@@ -96,9 +106,8 @@ transientClears.push(() => { for (const p of pool) p.life = 0; puffs.count = 0; 
 
 const scorchGeo = new THREE.CircleGeometry(1, 18);
 // Seen from the tank beside it a burn has a ragged, soft edge, not eighteen corners.
-const scorchMap = PHONE ? (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'), img = g.createImageData(64, 64);
+const scorchMap = PHONE ? artMap(64, 64, g => {
+  const img = g.createImageData(64, 64);
   for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
     const dx = (x - 31.5) / 31.5, dy = (y - 31.5) / 31.5, a = Math.atan2(dy, dx);
     const rim = 0.86 + 0.08 * Math.sin(a * 5 + 1) + 0.06 * Math.sin(a * 11 + 4);
@@ -106,8 +115,7 @@ const scorchMap = PHONE ? (() => {
     img.data[(y * 64 + x) * 4 + 3] = 255 * smooth(c01((rim - Math.hypot(dx, dy)) / 0.42));
   }
   g.putImageData(img, 0, 0);
-  return new THREE.CanvasTexture(c);
-})() : null;
+}) : null;
 const scorches = [];
 function scorch(x, z, r) {
   let s;

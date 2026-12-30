@@ -126,21 +126,20 @@ const UP3 = new THREE.Vector3(0, 1, 0);
 const ringGeo = new THREE.RingGeometry(0.82, 1, 40);
 const streakGeo = new THREE.PlaneGeometry(0.55, 4.2);
 const streakMat = (() => {
-  const c = document.createElement('canvas'); c.width = 8; c.height = 64;
-  const g = c.getContext('2d'), fade = g.createLinearGradient(0, 0, 0, 64);
-  fade.addColorStop(0, 'rgba(198,245,61,0)'); fade.addColorStop(1, 'rgba(226,255,140,1)');
-  g.fillStyle = fade; g.fillRect(1, 0, 6, 64);
-  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+  const map = artMap(8, 64, g => {
+    const fade = g.createLinearGradient(0, 0, 0, 64);
+    fade.addColorStop(0, 'rgba(198,245,61,0)'); fade.addColorStop(1, 'rgba(226,255,140,1)');
+    g.fillStyle = fade; g.fillRect(1, 0, 6, 64);
+  });
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
 })();
 // A special shell gives off light in the colour of the crate it came from, in the
 // barrel and in the air.
-const glowMap = (() => {
-  const c = document.createElement('canvas'); c.width = c.height = 64;
-  const g = c.getContext('2d'), f = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+const glowMap = artMap(64, 64, g => {
+  const f = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.18, 'rgba(255,255,255,.75)'); f.addColorStop(0.5, 'rgba(255,255,255,.2)'); f.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = f; g.fillRect(0, 0, 64, 64);
-  return new THREE.CanvasTexture(c);
-})();
+});
 const emberMat = {
   kill: new THREE.SpriteMaterial({ map: glowMap, color: 0xff4a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }),
 };

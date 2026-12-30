@@ -72,7 +72,7 @@ The same game as on a phone, the camera right behind your tank, with the mouse i
 | `Q` | Repair |
 | `E` | The map for an **air strike**, once you have picked one up. The mouse moves the circle, a click drops it, `E` again keeps it for later. `W` `A` `S` `D` go on driving. |
 | `V` | Mutes or unmutes you, once [voice chat](#voice-chat) is on |
-| `Esc` | Closes whatever is open, or opens the menu: mouse speed, voice chat, sound, invitation, the way out |
+| `Esc` | Closes whatever is open, or opens the menu: mouse speed, voice chat, sound, [graphics card](#if-the-graphics-card-stops), invitation, the way out |
 
 - **Artillery:** hold the button, move the circle with the mouse, and let go to fire. The wheel moves it further out or closer. A right click keeps the shell.
 - **Without a mouse** the arrow keys look about too: quick taps for a little, held down for more. That helps on a touchpad, because many laptops switch it off for as long as a key is held.
@@ -291,6 +291,14 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 
 **On a big screen** one shot holds the whole round. The view frames **everyone still alive** — your friends, the bots, the players on another screen — and pulls back as far as it needs to so nobody fights off the edge of the picture. When the round collapses into one corner it comes right back in, close enough to see who is shouting at whom. Part of each aim line is kept in frame too, so you can see what you are about to shoot at as well as who you are about to shoot. An artillery circle is always in the picture too, even when every tank is bunched somewhere else.
 
+### If the graphics card stops
+
+A graphics card can stop in the middle of a game: too much to do, too warm, a driver that gives up. The browser then takes it away from the page, and after a second time within two minutes it does not give it back at all. What used to be left was a white screen.
+
+Now the game goes on, from the very next picture. The processor draws it instead, a little coarser and without shadows, and everything else stays as it was: the match, the other players, your controls. When nothing is at stake, after you have been destroyed or between rounds, the card gets another chance, for the next week with less to do. If it stops twice within half an hour, it is left alone for that long. The same goes for a computer that has no graphics card the browser wants to use.
+
+The menu of a computer playing behind its own tank shows what the card is called and whether it has stopped, and turns it off and on.
+
 ## Walls, ramps and bridges
 
 Raised ground is reached **by its ramps only**: a tank cannot drive up a wall or a cliff face, however fast it hits it. You can drive off a deck and drop to the ground, but not back up the same way. Water and ravines cannot be driven into, so the bridges are the only way across. Anything lower than a kerb is driven straight over, and the floor between the landmarks is flat.
@@ -429,7 +437,9 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/play-own.js` | Moves a guest's own tank at once, and squares it with the host's word afterwards |
 | `public/js/play-ui.js` | Its pages: start, lobby, set-up, guns, results |
 | `public/js/core.js` | Constants shared by screen and phone: guns, modes, teams, power-ups |
-| `public/js/world.js` | Renderer, lights, camera, the height field and map building blocks |
+| `public/js/world.js` | Lights, camera, the height field and map building blocks |
+| `public/js/picture.js` | Who draws: the graphics card, the card with less to do, or the processor, and when to change over |
+| `public/js/soft.js` | The same picture without a graphics card, face by face on the processor |
 | `public/js/maps.js` | The seven arenas, their terrain and their objectives |
 | `public/js/nav.js` | Where a tank can drive: bot routes, where everybody starts and comes back in, and the places crates may land |
 | `public/js/fx.js` | Particles, scorch marks, screen shake and all the sound |

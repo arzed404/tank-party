@@ -1310,6 +1310,9 @@ const PV = (() => {
 
   function build() {
     renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'low-power' });
+    // Only an extra: if the phone takes the graphics away it is put aside until they are back.
+    cv.addEventListener('webglcontextlost', () => { st = 'lost'; el.classList.remove('live'); note.textContent = 'Preview unavailable'; });
+    cv.addEventListener('webglcontextrestored', () => { st = 'live'; el.classList.add('live'); });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     scene = new THREE.Scene();
     const sky = 0x242c34;

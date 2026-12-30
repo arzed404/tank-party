@@ -27,13 +27,14 @@ const Scope = (() => {
   // for them when the arena changes. Nothing that moves is in them.
   function bake() {
     baked = MAP;
+    if (renderer.isSoft) return;
     for (const p of players) p.group.visible = false;
     scene.fog.near = ARENA * 1.1; scene.fog.far = ARENA * 4 + 60;
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
-  // The phone took the graphics away while it was in the background, and gave them back.
-  canvas.addEventListener('webglcontextrestored', () => { baked = null; });
+  // Another one draws from now on, or the same one has lost everything it had.
+  Picture.on(() => { baked = null; if (MAP && current) bake(); });
 
   // One message of the stream, exactly as the big screen sent it.
   function feed(data) {
@@ -84,6 +85,7 @@ const Scope = (() => {
       return seen;
     },
     // Opened or put away. What it last saw is out of date by the next time.
+    awake: () => awake,
     wake(on) { awake = on; current = false; kick = 0; seen.live = false; View.forget(); if (on) fit(); },
   };
 })();

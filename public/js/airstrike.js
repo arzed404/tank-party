@@ -48,11 +48,12 @@ const jetGlass = new THREE.MeshStandardMaterial({ color: 0x102a44, roughness: 0.
 const flameOuter = new THREE.MeshBasicMaterial({ color: 0xff7a1f, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending });
 const flameInner = new THREE.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending });
 const trailMat = (() => {                          // vapour off the wingtips, fading out behind
-  const c = document.createElement('canvas'); c.width = 8; c.height = 64;
-  const g = c.getContext('2d'), fade = g.createLinearGradient(0, 0, 0, 64);
-  fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(0.6, 'rgba(255,255,255,.28)'); fade.addColorStop(1, 'rgba(255,255,255,.75)');
-  g.fillStyle = fade; g.fillRect(1, 0, 6, 64);
-  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  const map = artMap(8, 64, g => {
+    const fade = g.createLinearGradient(0, 0, 0, 64);
+    fade.addColorStop(0, 'rgba(255,255,255,0)'); fade.addColorStop(0.6, 'rgba(255,255,255,.28)'); fade.addColorStop(1, 'rgba(255,255,255,.75)');
+    g.fillStyle = fade; g.fillRect(1, 0, 6, 64);
+  });
+  return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 })();
 const liveryMats = new Map();
 function livery(color) {

@@ -10,12 +10,6 @@ let ROLE = /[?&]scope(=|&|$)/.test(location.search) ? 'scope' : /[?&](room|join)
 const PHONE = /\/play(\.html)?\/?$/.test(location.pathname);
 
 const canvas = $('#c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE ? 2 : ROLE === 'scope' ? 1.5 : 1.75));
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-// A phone draws the arena's shadows once and keeps them, which costs it nothing.
-if (ROLE === 'scope' || PHONE) { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFShadowMap; }
 const scene = new THREE.Scene();
 const SKY = 0x9db2bc;
 scene.background = new THREE.Color(SKY);
@@ -32,12 +26,43 @@ sun.shadow.bias = -0.0008;
 scene.add(sun);
 scene.add(sun.target);
 
+// Whoever draws it all, for now (picture.js).
+let renderer = null;
+// How many dots to a point of the page. A phone page works out for itself what it can manage (play.js).
+let sharp = () => Picture.ratio(ROLE === 'scope' ? 1.5 : 1.75);
+Picture.open(canvas, (r, kind) => {
+  renderer = r;
+  if (!r.isSoft) {
+    const once = ROLE === 'scope' || PHONE, light = kind === 'light', side = light ? 1024 : 2048;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = once || light ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+    // A phone draws the arena's shadows once and keeps them, which costs it nothing.
+    r.shadowMap.autoUpdate = !once;
+    if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
+    sun.shadow.mapSize.set(side, side);
+  }
+  resize();
+});
+
 function resize() {
-  const w = innerWidth, h = innerHeight;
+  const w = innerWidth, h = innerHeight, k = sharp();
+  if (renderer.getPixelRatio() !== k) renderer.setPixelRatio(k);
   renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+addEventListener('resize', resize);
+
+// A small picture for a texture, painted once. Kept as plain numbers: what is on a
+// canvas is wiped when the graphics card stops, and nobody would paint it again.
+function artMap(w, h, paint) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true }); paint(g);
+  const d = g.getImageData(0, 0, w, h).data, up = new Uint8Array(d.length), row = w * 4;
+  for (let y = 0; y < h; y++) up.set(d.subarray(y * row, y * row + row), (h - 1 - y) * row);       // textures start at the bottom
+  const t = new THREE.DataTexture(up, w, h, THREE.RGBAFormat);
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}
 
 // ---------------- Terrain ----------------
 // A map lays its ground out as rectangles: raised decks with sheer sides, the
@@ -46,6 +71,7 @@ addEventListener('resize', resize); resize();
 // driving rules are all read from this one list, so what you see is what you
 // can drive on.
 const mapGroup = new THREE.Group(); scene.add(mapGroup);
+scene.userData.still = mapGroup;         // soft.js: nothing in here ever moves
 const obstacles = [];
 const terrain = { decks: [], ramps: [], pits: [], islands: [], bridges: [], rim: null };
 // Half the arena's width and half its depth. Most are square; the big ones are

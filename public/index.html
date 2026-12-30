@@ -31,7 +31,9 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--ink);color:var(--fg);font-family:var(--body);overflow:hidden}
 [hidden]{display:none!important}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas:is(#c,.pic){position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#c.blank{opacity:0}
+canvas.pic{pointer-events:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 h1,h2{font-family:var(--display);margin:0;line-height:1;letter-spacing:.01em;text-wrap:balance}
 .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700}
@@ -343,7 +345,7 @@ body.readying #vPair,body.spawning #vPair,body.keyed #vPair,#results:not([hidden
   #views{grid-template-columns:1fr 1fr;max-width:620px}
 }
 /* Inside a phone's scope there is only the picture. */
-body.scope>:not(#c){display:none!important}
+body.scope>:not(#c,.pic){display:none!important}
 @media (prefers-reduced-motion:reduce){ .kf,.tile.lit{animation:none} .zc.con{animation:none} #roundTag .clk.hot{animation:none} }
 </style>
 <link rel="stylesheet" href="voice.css">
@@ -466,6 +468,8 @@ body.scope>:not(#c){display:none!important}
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/link.js"></script>
+<script src="js/soft.js"></script>
+<script src="js/picture.js"></script>
 <script src="js/world.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/voice.js"></script>

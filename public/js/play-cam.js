@@ -43,14 +43,15 @@ const Look = (() => {
   // A tank's shade on the ground, soft at the rim. The arena's own shadows are
   // drawn once and kept, so nothing that moves can be in them.
   const shadeMat = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g = c.getContext('2d'), img = g.createImageData(64, 64);
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-      const u = Math.max(0, Math.abs(x - 31.5) / 32 - 0.42) / 0.58, v = Math.max(0, Math.abs(y - 31.5) / 32 - 0.5) / 0.5;
-      img.data[(y * 64 + x) * 4 + 3] = 255 * smooth(c01(1 - Math.hypot(u, v)));
-    }
-    g.putImageData(img, 0, 0);
-    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const map = artMap(64, 64, g => {
+      const img = g.createImageData(64, 64);
+      for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
+        const u = Math.max(0, Math.abs(x - 31.5) / 32 - 0.42) / 0.58, v = Math.max(0, Math.abs(y - 31.5) / 32 - 0.5) / 0.5;
+        img.data[(y * 64 + x) * 4 + 3] = 255 * smooth(c01(1 - Math.hypot(u, v)));
+      }
+      g.putImageData(img, 0, 0);
+    });
+    return new THREE.MeshBasicMaterial({ map, color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   })();
   const shadeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const shades = [];
@@ -86,15 +87,16 @@ const Look = (() => {
   // Everything that stands still casts its shadow, once per arena and mode.
   function bake() {
     baked = objGroup;
+    if (renderer.isSoft) return;               // (that one does without)
     const moving = scene.children.filter(o => o.visible && !o.isLight && o !== mapGroup && o !== objGroup);
     for (const o of moving) o.visible = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     for (const o of moving) o.visible = true;
   }
-  // A phone may throw a page's graphics away while it is in the background. The rest
-  // comes back by itself; the shadows have to be cast again.
-  canvas.addEventListener('webglcontextrestored', () => { baked = null; });
+  // A phone may throw a page's graphics away while it is in the background, and a card
+  // may stop. Whatever draws after that has to cast the shadows again.
+  Picture.on(() => { baked = null; });
 
   // How high whatever stands outside the arena reaches, over every metre of
   // ground: the camera may back out over it, but not into it.

@@ -485,11 +485,24 @@ const UI = (() => {
     put('#meT', lobby ? 'Menu' : d.rounds ? `Round ${round} of ${match.rounds}` : d.name);
     paintSens(); show('#meVoice', canTalk());
     put('#muteBtn', Opt.mute ? icon('mute') + 'Off' : icon('sound') + 'On');
+    paintCard();
     show('#meCode', !!Room.url); put('#meCode span', Room.code ? `Room code <b>${esc(Room.code)}</b>` : 'Room for one more?');
     put('#meTable', lobby ? '' : `<tr><th>Player</th><th>Kills</th><th>Lost</th></tr>` + ranking().map(p => `<tr class="${p === mine() ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join(''));
     $('#menu').classList.toggle('bare', lobby);
     $('#meOut').textContent = lobby ? (host ? 'Close the game' : 'Leave the game') : host ? 'End the match' : 'Leave the game';
   }
+  // The graphics card: what it is called, and whether it has let us down. On a phone only if it has.
+  function paintCard() {
+    const c = Picture.state(), n = c.stops, often = n > 2 ? `${n} times` : ['', 'once', 'twice'][n];
+    show('#meCard', atDesk() || !!n || c.off);
+    put('#meCard small', esc(c.off ? 'Off: a simpler picture, drawn without it' : n ? `Stopped ${often} today${c.rest ? '. It rests for half an hour' : c.on ? ', so it has less to do now' : ''}` : c.on ? c.name : 'This browser has none to offer'));
+    put('#cardBtn', c.on ? 'On' : 'Off');
+  }
+  $('#cardBtn').addEventListener('click', () => {
+    const on = !Picture.state().on;
+    if (!Picture.set(on)) toast('Not available', 'Load the page again and it may be', '#ffb04a', 3);
+    paintMenu();
+  });
   function menu() { if (sheet || !ON['#hud'].includes(was)) return; sheet = 'menu'; $('#menu').hidden = false; $('#toast').hidden = true; paintMenu(); }
   $('#menuBtn').addEventListener('click', menu);
   $('#meGo').addEventListener('click', close);
