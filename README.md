@@ -355,7 +355,7 @@ Everything else **falls out of the sky**. Nobody picks a loadout; you choose a g
 
 All three work with every gun, and go exactly where the gun's own shot would go. With a Kill Shot or a Black Hole in hand as well, it is the first of the three. A controller fires by pushing its aim stick out, so there the quick ones follow each other about three a second for as long as it stays out.
 
-A controller shows what you are holding next to the Repair button, and a phone of its own above the health bar. CPU tanks go for crates too, and more eagerly when they are hurt.
+A controller shows what you are holding next to the Repair button, and a phone of its own above the health bar. CPU tanks leave them to you, mostly: one only takes a crate that lies on its way, with nobody in its reach to fight.
 
 ### The black hole
 
@@ -427,7 +427,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 - With artillery, hold the button to place the circle under the pointer and let go to fire. Seen from above there is no closer look, so the sniper's barrel tilts ±15° instead. ([Behind your own tank](#on-a-computer-with-mouse-and-keys) there is one, on the right mouse button.)
 - Shield and Speed Boost work by themselves. A Kill Shot and a Black Hole go off with your next shot, and Rapid Shot is three of them, one for every press.
 
-**CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank. They aim the way people do: they need a moment to line up, they are less exact the further away you are and the faster you move, and they miss. One with a sniper keeps its line on you for a second before it fires, so you can see it coming and get out of the way.
+**CPU tanks:** add them in the lobby. A phone joining a full lobby replaces a CPU tank. They come to fight: whoever is in reach of their gun goes before a point, a flag or a crate, whoever hits one of them has its attention at once, and in a team game they return to the objective when a fight drags on. They aim the way people do: they need a moment to line up, they are less exact the further away you are and the faster you move, and they miss. One with a sniper keeps its line on you for a second before it fires, so you can see it coming and get out of the way.
 
 ## When a session ends
 

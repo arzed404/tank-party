@@ -222,7 +222,7 @@ function makePlayer(kind, id, name, opts) {
     boostT: 0, boostFx: 0, strike: false, scope: null, dragAim: false, queuedShot: null, laser: false,
     hold: false, fresh: false, outT: 0, mapT: 0, wish: null,
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
-    ai: kind === 'cpu' ? { target: null, retarget: 0, stuck: 0, revT: 0, revDir: -1, revTurn: 1, react: 0.6, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0, eyeOn: null, track: 0, sway: 0, swayTo: 0, swayT: 0, far: 0, farOff: 0, farTo: 0, hide: null, hideT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0 } : null,
+    ai: kind === 'cpu' ? { target: null, retarget: 0, hurtBy: null, hurtT: 0, crateT: rand(2, 8), brawl: 0, stuck: 0, revT: 0, revWay: 0, react: 0.6, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0, eyeOn: null, track: 0, sway: 0, swayTo: 0, swayT: 0, far: 0, farOff: 0, farTo: 0, hide: null, hideT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
     streak: 0, best: 0, multi: 0, multiAt: 0,
   };
@@ -584,6 +584,7 @@ function harm(t, owner, team, dmg, push, ms) {
   const shielded = t.shieldT > 0 || t.shieldHold;
   const dx = t.x - push.x, dz = t.z - push.z, by = push.by * (shielded ? 0.35 : 1) / (Math.hypot(dx, dz) || 1);
   t.vx += dx * by; t.vz += dz * by;
+  if (t.ai && t !== owner && !friendly) { t.ai.hurtBy = owner; t.ai.hurtT = 4; t.ai.retarget = 0; }       // that one wants it
   if (shielded) {
     // A picked-up shield holds for as long as it takes: no clock on it. The
     // first thing that lands breaks it, a direct hit and a blast at the rim
