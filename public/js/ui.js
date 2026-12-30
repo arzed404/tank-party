@@ -16,8 +16,8 @@ function paintJoin(url, code) {
   $('#roomCode').textContent = code || '';
   $('#roomRow').hidden = !code;
   $('#screenHint').textContent = code
-    ? 'Friends far away: open this link on their own TV or laptop and type the code.'
-    : 'Another screen on this Wi-Fi: open this address and tap "Join another room as a screen".';
+    ? 'Friends far away can join too. The link opens on phones, laptops and TVs.'
+    : 'Another laptop or TV on this Wi-Fi can join too: open the same address on it.';
 }
 
 let bannerTimer = 0, bannerNow = null;
@@ -161,8 +161,8 @@ function updateLabels() {
     p.tagCh.style.opacity = p.charging && !p.dragAim ? 1 : 0;       // a dragged ring has no charge to show
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
-    const badge = phase === 'ready' && p.ready ? 'READY' : p.next ? pickupOf(p.next).name.toUpperCase() : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
-    if (p.tagBadge.textContent !== badge) { p.tagBadge.textContent = badge; p.tagBadge.style.color = p.next ? pickupOf(p.next).css : ''; }
+    const badge = phase === 'ready' && p.ready ? 'READY' : p.next ? pickupOf(p.next).name.toUpperCase() : p.rapid ? `RAPID ×${p.rapid}` : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
+    if (p.tagBadge.textContent !== badge) { p.tagBadge.textContent = badge; p.tagBadge.style.color = p.next || p.rapid ? pickupOf(p.next || 'rapid').css : ''; }
   }
 }
 
@@ -286,7 +286,7 @@ function refreshLobby() {
   for (let i = 0; i < CFG.maxPlayers; i++) {
     const p = players[i];
     if (!p) { html += `<div class="slot empty">Open: scan to join</div>`; continue; }
-    const kind = p.kind === 'pad' ? (p.connected ? (p.hand ? 'Own phone' : p.screen ? 'Remote screen' : 'Phone') : 'Phone (offline)') : p.kind === 'cpu' ? 'CPU' : KB_SCHEMES[p.kbScheme].label;
+    const kind = p.kind === 'pad' ? (p.connected ? (p.desk ? 'Own computer' : p.hand ? 'Own phone' : p.screen ? 'Remote screen' : 'Phone') : 'Phone (offline)') : p.kind === 'cpu' ? 'CPU' : KB_SCHEMES[p.kbScheme].label;
     html += `<div class="slot"><span class="sw" style="background:${p.color}"></span><span class="nm">${esc(p.name)}</span><span class="kind">${kind}</span><button class="x" data-rm="${p.colorIdx}" type="button" aria-label="Remove ${esc(p.name)}">✕</button></div>`;
   }
   $('#slots').innerHTML = html;
@@ -295,6 +295,7 @@ function refreshLobby() {
   $('#startBtn').disabled = !canStart();
   $('#addCpu').disabled = players.length >= CFG.maxPlayers;
   $('#addKb').disabled = players.length >= CFG.maxPlayers || players.filter(p => p.kind === 'kb').length >= 2;
+  $('#views').hidden = players.some(p => p.kind === 'kb');      // whoever plays here with the mouse clicks all over the arena
   const n = players.filter(p => p.kind === 'pad' && p.connected).length;
   $('#screenCount').textContent = viewerCount() ? `${viewerCount()} extra screen${viewerCount() === 1 ? '' : 's'} watching` : '';
   syncPads(true);
@@ -328,12 +329,9 @@ function closeSetup() { setupOpen = false; $('#setup').hidden = true; syncPads(t
 
 function choose(what, value) {
   if (what === 'mode' && MODES[value]) {
-    pick.mode = value;
-    if (pick.map && !mapsFor(value).some(m => m.key === pick.map) && pick.map !== 'mix') pick.map = null;
-    pick.len = null;
+    pick.mode = value; pick.len = null;
   } else if (what === 'map') {
-    const ok = value === 'mix' || (pick.mode && mapsFor(pick.mode).some(m => m.key === value));
-    if (ok) {
+    if (value === 'mix' || mapByKey(value)) {
       pick.map = value;
       if (value !== 'mix') { loadMap(value); if (phase === 'lobby') players.forEach((p, i) => { placeAtSpawn(p, i, CFG.maxPlayers); resetTank(p); }); }
     }
@@ -348,7 +346,7 @@ function choose(what, value) {
 
 function renderSetup() {
   $('#setupPlayers').innerHTML = players.map(p => `<span class="chip"><span class="sw" style="background:${p.color}"></span>${esc(p.name)}
-    <span class="kind">${p.kind === 'pad' ? (p.screen && !p.hand ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
+    <span class="kind">${p.kind === 'pad' ? (p.desk ? 'computer' : p.screen && !p.hand ? 'screen' : 'phone') : p.kind === 'cpu' ? 'CPU' : 'keys'}</span><button type="button" data-rmc="${p.colorIdx}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')
     + (players.length < CFG.maxPlayers ? '<span class="chip add"><button type="button" data-addcpu="1">+ CPU tank</button></span>' : '');
 
   $('#modeCards').innerHTML = MODE_KEYS.map(k => {
@@ -357,10 +355,8 @@ function renderSetup() {
       <b>${m.name}</b><span>${m.blurb}</span><em>${m.teams ? `2 to ${MAX_TEAMS} teams · respawns` : 'free-for-all · one life'}</em></button>`;
   }).join('');
 
-  const pool = pick.mode ? mapsFor(pick.mode) : MAPS;
-  const mapList = pick.mode ? [...pool, MIX] : pool;
-  $('#mapCards').innerHTML = mapList.map(m => `<button class="card" type="button" data-map="${m.key}" aria-pressed="${pick.map === m.key}" ${pick.mode ? '' : 'disabled'}>
-    <i class="sw" style="background:linear-gradient(160deg,${m.card[0]} 0 38%,${m.card[1]} 38% 55%,${m.card[2]} 55%)"></i><b>${m.name}</b><span>${m.blurb}</span>${m.big ? '<em>big arena</em>' : ''}</button>`).join('');
+  $('#mapCards').innerHTML = [...MAPS, MIX].map(m => `<button class="card" type="button" data-map="${m.key}" aria-pressed="${pick.map === m.key}" ${pick.mode ? '' : 'disabled'}>
+    <i class="sw" style="background:linear-gradient(160deg,${m.card[0]} 0 38%,${m.card[1]} 38% 55%,${m.card[2]} 55%)"></i><b>${m.name}</b><span>${m.blurb}</span></button>`).join('');
 
   // Sides: as many as there are tanks to put on them.
   const sided = !!(pick.mode && MODES[pick.mode].teams), most = Math.min(MAX_TEAMS, players.length);

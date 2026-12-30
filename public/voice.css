@@ -73,6 +73,11 @@
 #voiceBox .far{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:#c3d0d9;line-height:1.25}
 #voiceBox .far input{width:20px;height:20px;margin:0;flex:none;accent-color:#ffd34d}
 
+#voiceBox .more{display:block;margin:8px 0 -4px;padding:6px 0;color:#9fb0bb;font-size:13px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+#voiceBox .facts{margin-top:4px;user-select:text;-webkit-user-select:text}
+#voiceBox .facts p{display:flex;gap:8px;margin:3px 0 0;font-size:13px;overflow-wrap:anywhere}
+#voiceBox .facts b{flex:0 0 3.4em;color:#9fb0bb}
+
 /* A phone on its side is not high: wider instead. */
 @media (max-height:350px){
   #voiceBox{width:min(440px,calc(100% - 24px));padding:9px 12px 11px}

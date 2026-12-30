@@ -87,11 +87,14 @@ function updateCamera(dt) {
 }
 
 // ---------------- Frame loop ----------------
+Picture.on((kind, why) => { if (why === 'stopped') feedText('Graphics card stopped. Simpler picture for now', '#ffb04a'); });
 let last = performance.now(), scoreT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
+  if (now - last < 9.5) return;                // a 120 Hz screen or faster: every other one is plenty
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
 
+  Picture.tick(ROLE === 'scope' ? !Scope.awake() : phase !== 'play');
   if (ROLE === 'scope') { Scope.draw(dt); return; }
   if (ROLE === 'view') {
     View.apply(dt);
@@ -125,6 +128,17 @@ function frame(now) {
 
 // ---------------- Boot ----------------
 $('#joinScreenBtn')?.addEventListener('click', () => { location.search = '?join'; });
+// Everybody with a picture of their own is another page, and a game of its own. Whoever is
+// in here already would lose this one, so then it takes two clicks.
+$('#ownView')?.addEventListener('click', e => {
+  const el = e.currentTarget, note = el.querySelector('i'), was = note.textContent;
+  if (el.classList.contains('sure') || !players.some(p => p.kind === 'pad' && p.connected)) return;
+  e.preventDefault();
+  el.classList.add('sure'); note.textContent = 'That closes this room for those who are in it. Click again to go';
+  setTimeout(() => { el.classList.remove('sure'); note.textContent = was; }, 5000);
+});
+addEventListener('keydown', () => { if (actx && actx.state === 'suspended') initAudio(); });
+$('#vjOwn')?.addEventListener('click', () => View.own());
 $('#vjWatch')?.addEventListener('click', () => View.join(false));
 $('#vjPlay')?.addEventListener('click', () => View.join(true));
 $('#seatBtn')?.addEventListener('click', () => View.requestSeat());

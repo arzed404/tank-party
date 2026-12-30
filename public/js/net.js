@@ -2,11 +2,13 @@
 // Host networking. Phones and guest screens are both "clients": phones send
 // input, guest screens receive a stream of the match and draw it themselves. A
 // phone looking down its sniper scope gets that same stream while it does, and
-// somebody playing on their own phone (`hand`) is a guest screen with a seat.
+// somebody playing on their own phone (`hand`), or in the same way on a computer
+// (`desk`), is a guest screen with a seat.
 
 // net.send: to one of them. net.cast: the same words to several, which anyone who
 // is falling behind may miss - there is another picture of the match right after.
-const net = { mode: null, send: () => {}, cast: (ids, s) => { for (const id of ids) net.send(id, s); } };
+// net.hurry: the same, for what is no use to anybody when it is late.
+const net = { mode: null, send: () => {}, cast: (ids, s) => { for (const id of ids) net.send(id, s); }, hurry: (ids, s) => net.cast(ids, s) };
 const clients = new Map();         // client id -> { kind, name }
 // Where the controllers of this room open, and where people it invites are sent:
 // the same page, unless the game is running on a phone and there is no big screen.
@@ -18,6 +20,7 @@ let nextUp = () => 0;
 
 function rawTo(id, s) { if (ROLE === 'host') net.send(id, s); }
 function castTo(ids, s) { if (ROLE === 'host') net.cast(ids, s); }
+function hurryTo(ids, s) { if (ROLE === 'host') net.hurry(ids, s); }
 // News for one player alone. Whoever is playing on this very page is told directly.
 let tellMe = () => {};
 function sendTo(p, obj) { if (p && p.kind === 'touch') tellMe(obj); else if (p && p.kind === 'pad' && p.connected) rawTo(p.id, JSON.stringify(obj)); }
@@ -104,13 +107,13 @@ function roomCode(fresh) {
 // through the relay on this website where it does not (see link.js for the other
 // end of both). The relay is only used while somebody may need it: it has a
 // monthly allowance, and a game nobody is stuck outside of has no use for it.
-const links = new Map();            // client id -> { direct, relay, use }
+const links = new Map();            // client id -> { direct, lane, relay, use }
 function startOnline() {
   net.mode = 'online';
-  Voice.up(VoiceHub.here);
   const code = { now: roomCode(false) };
+  Voice.up(VoiceHub.here, { room: () => code.now });
   const live = l => (l && l.use === 'direct' && l.direct && l.direct.open ? 'direct' : l && l.relay ? 'relay' : l && l.direct && l.direct.open ? 'direct' : '');
-  const linkOf = id => { let l = links.get(id); if (!l) links.set(id, l = { direct: null, relay: null, use: '' }); return l; };
+  const linkOf = id => { let l = links.get(id); if (!l) links.set(id, l = { direct: null, lane: null, relay: null, use: '' }); return l; };
   net.send = (id, s) => {
     const l = links.get(id), way = live(l);
     if (way === 'direct') { try { l.direct.send(s); } catch (e) {} } else if (way === 'relay' && l.relay.readyState === 1) l.relay.send(`${id}|${s}`);
@@ -124,6 +127,10 @@ function startOnline() {
       else if (way === 'relay') { if (!by.has(l.relay)) by.set(l.relay, []); by.get(l.relay).push(id); }
     }
     for (const [ws, list] of by) if (ws.readyState === 1 && ws.bufferedAmount < 96e3) ws.send(`~${list.join(',')}|${s}`);
+  };
+  net.hurry = (ids, s) => {
+    const rest = ids.filter(id => { const l = links.get(id); return live(l) !== 'direct' || !l.lane || !l.lane.send(s); });
+    if (rest.length) net.cast(rest, s);
   };
   // Somebody's line opened or closed. With two of them, the newer is the one in use.
   const opened = (id, way, what) => { const l = linkOf(id); l[way] = what; l.use = way; onClientMsg(id, '{"t":"open"}'); };
@@ -225,6 +232,7 @@ function startOnline() {
       else setTimeout(() => { if (!conn.open) needRelay(60); }, 1300);
       conn.on('open', () => {
         const l = linkOf(id), old = l.direct;
+        l.lane = makeLane(conn, m => onClientMsg(id, m));
         opened(id, 'direct', conn);
         if (old && old !== conn) { try { old.close(); } catch (e) {} }
       });
@@ -294,7 +302,7 @@ function onClientMsg(id, body) {
     const f = a[5] === '1', lk = a[6] === '1';
     // Latch the press. A quick tap can begin and end between two frames, and a
     // trigger that silently does nothing is the worst feeling in the game.
-    if (f && !p.input.f) p.input.tap = true;
+    if (f && !p.input.f) p.input.tap++;
     if (lk && !p.input.lock) p.input.lockTap = true;
     p.input.f = f;
     p.input.lock = lk;
@@ -307,7 +315,7 @@ function onClientMsg(id, body) {
     q.x = clamp(+a[1] / 100, -1, 1) || 0; q.y = clamp(+a[2] / 100, -1, 1) || 0;
     if (Number.isFinite(yaw)) q.yaw = wrap(yaw);
     q.reach = clamp(+a[5] / 10, 0, 99) || 0;
-    if (f && !q.f) q.tap = true;
+    if (f && !q.f) q.tap++;
     q.f = f;
     return;
   }
@@ -341,7 +349,7 @@ function onClientMsg(id, body) {
     // A controller needs a screen to look at. This game has none, unless somebody
     // brought one along, so they are asked to play on their phone like the rest.
     if (kind === 'pad' && joinPath !== '/pad' && !m.via && !p) { rawTo(id, '{"t":"play"}'); return; }
-    clients.set(id, { kind, name, hand: !!m.hand });
+    clients.set(id, { kind, name, hand: +m.hand || 0 });         // 1: a phone, 2: a computer
     VoiceHub.greet(id);
     if (kind === 'view') {
       rawTo(id, JSON.stringify({ t: 'welcome', v: BUILD, room: roomCodeNow, pad: padBase, tv: joinPath === '/pad' ? 1 : 0 }));
@@ -361,7 +369,7 @@ function onClientMsg(id, body) {
     return;
   }
   if (m.t === 'need') { if (cl) netWorld(id); return; }
-  if (m.t === 'vc') { if (cl) VoiceHub.set(id, m); return; }
+  if (m.t === 'vc' || m.t === 'vn') { if (cl) VoiceHub.news(id, m); return; }
   if (m.t === 'bye' || m.t === 'close') {
     clients.delete(id);
     VoiceHub.drop(id);
@@ -428,7 +436,7 @@ function syncPads(force) {
       wp: p.weapon, ct: w.charge, hint: w.hint,
       setup: setupOpen ? 1 : 0,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
-      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, fl: p.carrying != null ? 1 : 0, sk: p.strike ? 1 : 0, sp: Math.ceil(p.boostT) },
+      act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, rp: p.rapid, fl: p.carrying != null ? 1 : 0, sk: p.strike ? 1 : 0, sp: Math.ceil(p.boostT) },
       // Out of the fight: whether they come back this round, whether the clock is
       // stopped while they choose, and whether they have only just joined.
       rsp: match.respawn ? 1 : 0, hold: p.hold ? 1 : 0, fresh: p.fresh ? 1 : 0, scope: p.scope ? 1 : 0,
@@ -469,21 +477,18 @@ const r1 = n => Math.round(n * 10) / 10;
 function arenaPlan() {
   const area = q => [r1(q.x0), r1(q.z0), r1(q.x1), r1(q.z1)];
   const css = hex => '#' + new THREE.Color(hex).getHexString();
-  // The ground's own colour, near enough: the average of what it is painted with.
+  // The ground's own colour, near enough: the average of what there is of it.
   const mean = new THREE.Color(0), c = new THREE.Color();
   let n = 0;
-  for (let x = -ARENA; x <= ARENA; x += 4) for (let z = -DEEP; z <= DEEP; z += 4) {
-    if (edgeDist(x, z) > -2 || groundHeight(x, z) < CFG.floor) continue;
-    MAP.paint(c, x, z, 0, edgeDist(x, z), 0.5);
-    mean.add(c); n++;
-  }
+  for (let x = 4 - ARENA; x < ARENA; x += 4) for (let z = 4 - DEEP; z < DEEP; z += 4) if (Math.abs(groundHeight(x, z)) < 0.05) { mean.add(floorColor(x, z, c)); n++; }
   mean.multiplyScalar(1 / Math.max(1, n));
+  const deep = MAP.water ? MAP.water[0] : null, wet = deep ? css(deep[2] === 'lava' ? 0xe0561c : deep[1]) : '#2a211c';
   return {
-    t: 'plan', k: MAP.key, n: MAP.name, a: ARENA, b: DEEP, c: MAP.shape === 'circle' ? 1 : 0,
-    col: { ground: css(mean), pit: MAP.water ? css(MAP.water[1]) : '#2a211c', deck: css(MAP.look.top), ramp: css(MAP.look.ramp), bridge: css(MAP.look.deck || 0x8a6a45) },
-    pits: terrain.pits.map(area), isles: terrain.islands.map(area), bridges: terrain.bridges.map(area),
+    t: 'plan', k: MAP.key, n: MAP.name, a: ARENA, b: DEEP,
+    col: { ground: css(mean), pit: wet, deck: css(MAP.look.top), ramp: css(MAP.look.ramp), bridge: css(MAP.look.deck || 0x8a6a45) },
+    pits: terrain.pits.map(area), isles: terrain.islands.map(area), bridges: terrain.bridges.map(area), shore: shoreLoops(),
     decks: terrain.decks.map(q => [...area(q), r1(q.h)]), ramps: terrain.ramps.map(q => [...area(q), q.axis === 'x' ? 1 : 0, r1(q.h0), r1(q.h1)]),
-    walls: obstacles.map(o => (o.type === 'box' ? [r1(o.x), r1(o.z), r1(o.hw), r1(o.hd), +o.rot.toFixed(3)] : [r1(o.x), r1(o.z), r1(o.r)])),
+    walls: obstacles.filter(o => o.br > 0.42).map(o => (o.type === 'box' ? [r1(o.x), r1(o.z), r1(o.hw), r1(o.hd), +o.rot.toFixed(3)] : [r1(o.x), r1(o.z), r1(o.r)])),
   };
 }
 function openMap(p, on, has) {
@@ -506,12 +511,13 @@ function syncMaps(dt) {
 }
 
 // ---------------- Outgoing: guest screens and scopes ----------------
-// Looking down the scope: the gun follows the phone's crosshair, starting from
-// wherever it was already pointing. Coming out of it levels the barrel again.
+// Aiming down the gun, through the scope or from beside the barrel: it follows the
+// phone's crosshair, starting from wherever it was already pointing. Coming out of it
+// levels the barrel again.
 function openScope(p, on) {
   if (!on) { p.scope = null; p.elev = 0; }
-  else if (p.alive && weaponOf(p).elev && (phase === 'play' || phase === 'lobby')) {
-    p.scope = { yaw: wrap(p.h + p.tr), pitch: p.elev };
+  else if (p.alive && weaponOf(p).sight && (phase === 'play' || phase === 'lobby')) {
+    p.scope = { yaw: wrap(p.h + p.tr), pitch: weaponOf(p).elev ? p.elev : 0 };
     p.lockOn = null;
     netWorld(p.id);
   }
@@ -546,7 +552,7 @@ function netWorld(onlyId) {
   const base = {
     t: 'w', v: worldVer, map: MAP ? MAP.key : 'quarry', mode: match.mode, teams: match.teams ? 1 : 0, tc: match.teamCount,
     target: match.target, time: match.time, rounds: match.rounds, round, phase, one: oneSided() ? 1 : 0,
-    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1, p.screen && p.screen === p.id ? 1 : 0]),
+    pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1, p.screen && p.screen === p.id ? 1 : 0, p.desk ? 1 : 0]),
     last: phase === 'ready' && round > 1 ? outroMsg : '', nx: phase === 'lobby' || phase === 'over' ? nextUp() : 0,
     fin: phase === 'over' ? players.map(p => [p.best || 0, p.shots, p.hits]) : 0,
   };
@@ -574,7 +580,7 @@ function netFrame(dt) {
   const f = {
     t: 'f', v: worldVer, ph: phase, cl: r2(clock), rd: round,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0),
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 13,
       r2(p.charge), r2(p.elev), r2(p.cool), p.alive || !match.respawn ? 0 : p.hold ? -1 : r2(Math.max(0.01, p.respawnT))]),
     s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), shellSize(s.w, s.kind), players.indexOf(s.owner), ...(s.kind ? [SPECIAL.indexOf(s.kind) + 1] : [])]),
   };

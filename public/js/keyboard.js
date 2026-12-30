@@ -79,16 +79,7 @@ const Keys = (() => {
   const layout = p => KB_SCHEMES[p.kbScheme || 0];
   const send = m => View.sendInput(JSON.stringify(m)), away = () => ROLE === 'view';
 
-  // What is printed on a key. Where the browser can tell, it is what is printed on this keyboard.
-  let printed = null;
-  try { if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { printed = m; }, () => {}); } catch (e) {}
-  const NAMES = { ShiftLeft: 'Shift', ShiftRight: 'Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Slash: '/', Quote: "'", Semicolon: ';', Comma: ',', Period: '.' };
-  function name(code) {
-    if (/\d$/.test(code)) return code.slice(-1);
-    const own = printed && printed.get(code);
-    return own ? own.toUpperCase() : NAMES[code] || code.replace(/^Key/, '');
-  }
-  const cap = code => `<kbd>${esc(name(code))}</kbd>`;
+  const name = KeyName.of, cap = KeyName.cap;
 
   // With two people at one keyboard each has numbers on their own side of it. One alone
   // has 1 to 4, and the number pad as well.
@@ -173,7 +164,7 @@ const Keys = (() => {
     el.innerHTML = `<p class="word" hidden></p><p class="how">${how(p)}</p>
       <div class="tiles">${many ? `<b class="who">${esc(p.name)}</b>` : ''}${WEAPON_KEYS.map((w, i) => tile('gun', cap(codes[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}<u></u>${tile('fix', cap(s.ab.h), 'Repair', '#6ee08c')}${tile('strike', cap(s.call), 'Air strike', pickupOf('strike').css)}${tile('lock', cap(s.lock), 'Lock', '#ffd34d')}${tile('tilt', cap(s.raise) + cap(s.lower), 'Tilt', '#7fe3ff')}${tile('shot', '', '', '#fff')}${tile('shield', '', 'Shield', pickupOf('shield').css)}${tile('speed', '', 'Speed', pickupOf('speed').css)}${tile('mic', cap('KeyV'), '', '#6ee08c')}</div>`;
     const q = c => el.querySelector('.' + c);
-    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: printed, word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], fix: q('fix'), strike: q('strike'), lock: q('lock'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed'), mic: q('mic') };
+    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: KeyName.map(), word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], fix: q('fix'), strike: q('strike'), lock: q('lock'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed'), mic: q('mic') };
   }
   // Only what has changed is touched.
   const text = (el, t) => { const s = el.querySelector('span'); if (s._was !== t) { s._was = t; s.textContent = t; } };
@@ -205,8 +196,9 @@ const Keys = (() => {
     show(r.lock, !out && !!w.flat); state(r.lock, p.lockOn ? 'on' : ''); text(r.lock, p.lockOn ? 'Locked' : 'Lock');
     show(r.tilt, !out && !!w.elev);
     if (w.elev) { const deg = Math.round(p.elev * 180 / Math.PI); text(r.tilt, `Tilt ${deg > 0 ? '+' : deg < 0 ? '−' : ''}${Math.abs(deg)}°`); }
-    show(r.shot, !out && !!p.next);
-    if (p.next) { const d = pickupOf(p.next); text(r.shot, `${d.name}: next shot`); if (r.shot._c !== d.css) { r.shot._c = d.css; r.shot.style.setProperty('--c', d.css); } state(r.shot, 'on'); }
+    const armed = p.next ? pickupOf(p.next) : p.rapid ? pickupOf('rapid') : null;
+    show(r.shot, !out && !!armed);
+    if (armed) { text(r.shot, p.next ? `${armed.name}: next shot` : `${armed.name}: ${p.rapid} left`); if (r.shot._c !== armed.css) { r.shot._c = armed.css; r.shot.style.setProperty('--c', armed.css); } state(r.shot, 'on'); }
     show(r.shield, !out && !!(p.shieldHold || p.shieldT > 0)); state(r.shield, 'on');
     show(r.speed, !out && p.boostT > 0); state(r.speed, 'on');
     // One microphone at one computer, once somebody has turned the voice chat on.
@@ -256,7 +248,7 @@ const Keys = (() => {
       if (r && !seats.includes(p)) { show(r.el, false); continue; }
       if (!seats.includes(p)) continue;
       const many = list.length > 1;
-      if (!r || r.codes !== gunKeys(p).join() || r.color !== p.color || r.name !== (many ? p.name : '') || r.gun !== p.weapon || r.map !== printed) {
+      if (!r || r.codes !== gunKeys(p).join() || r.color !== p.color || r.name !== (many ? p.name : '') || r.gun !== p.weapon || r.map !== KeyName.map()) {
         const was = r; r = build(p, many); rows.set(p, r);
         if (was) was.el.replaceWith(r.el); else box.append(r.el);
       }
@@ -286,7 +278,8 @@ const Keys = (() => {
 localSeats.kb = (p, dt) => {
   const s = KB_SCHEMES[p.kbScheme];
   Keys.presses(p);
-  let fire = s.fire.some(k => keys[k] || struck.has(k)) || !!(s.mouse && (mouse.down || mouse.hit));
+  const press = s.fire.some(k => struck.has(k)) || !!(s.mouse && mouse.hit);
+  let fire = press || s.fire.some(k => keys[k]) || !!(s.mouse && mouse.down);
   const released = !fire && p.firePrev;
   p.firePrev = fire;
   // A press that brought them back is spent: it does not also fire the gun.
@@ -304,10 +297,11 @@ localSeats.kb = (p, dt) => {
     p.aimAbs = wrap(p.aimAbs + dir * 2.4 * dt);
     aim = p.aimAbs;
   }
+  // The way the key points on the screen, at once, as with a phone's stick.
+  const x = (keys[s.right] ? 1 : 0) - (keys[s.left] ? 1 : 0), y = (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0);
   const out = {
-    aim, fire, elev,
-    move: (keys[s.up] ? 1 : 0) - (keys[s.down] ? 1 : 0),
-    turn: (keys[s.left] ? 1 : 0) - (keys[s.right] ? 1 : 0),
+    aim, fire, press, elev,
+    ...(x || y ? steer(p, Math.atan2(x, -y), 1) : { move: 0, turn: 0 }),
     lock: !!keys[s.lock] || struck.has(s.lock),
     call: Keys.strike(p),
   };

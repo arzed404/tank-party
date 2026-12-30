@@ -73,10 +73,8 @@ function holeBang(h) {
 // ---------------- What it looks like ----------------
 const holeArt = (() => {
   const paint = (size, draw) => {
-    const c = document.createElement('canvas'); c.width = c.height = size;
-    const g = c.getContext('2d'); g.translate(size / 2, size / 2);
-    draw(g, size / 2);
-    const t = new THREE.CanvasTexture(c); t.center.set(0.5, 0.5);
+    const t = artMap(size, size, g => { g.translate(size / 2, size / 2); draw(g, size / 2); });
+    t.center.set(0.5, 0.5);
     return t;
   };
   const stops = (f, list) => { for (const [at, col] of list) f.addColorStop(at, col); return f; };

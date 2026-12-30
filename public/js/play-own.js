@@ -10,7 +10,7 @@ const Own = (() => {
   const GAIN = 0.16, LOST = 2.6;               // how much of the difference is made up every time we hear, and when to give up and jump
   let g = null, said = null, idx = -1;         // the tank as worked out here; the last word on it; and its place on the list
   const trail = [];                            // where it has been: what we hear now is about back then
-  let loadedAt = 0, shotAt = -9, queued = null, lobbed = false;
+  let loadedAt = 0, shotAt = -9, rapid = 0, pulled = false;
   const now = () => performance.now() / 1000;
   const lag = () => Math.min(0.6, View.ping() / 1000) + 0.02;         // from a thumb moving to hearing what came of it
 
@@ -21,7 +21,7 @@ const Own = (() => {
     if (!said || !(said[6] & 1)) return;
     const t = now(), cool = said[9] || 0;
     // Loaded or not is the game's to say, once it has had time to hear about our last shot.
-    if (t - shotAt > lag() + 0.15) loadedAt = cool > 0 ? t + cool - lag() : Math.min(loadedAt, t);
+    if (t - shotAt > lag() + 0.15) { loadedAt = cool > 0 ? t + cool - lag() : Math.min(loadedAt, t); rapid = said[6] >> 13 & 3; }
     if (!g) return;
     let past = trail[0];
     for (let i = trail.length - 1; i >= 0; i--) if (trail[i].t <= t - lag()) { past = trail[i]; break; }
@@ -42,33 +42,36 @@ const Own = (() => {
   function step(p, dt) {
     for (const k in p.cd) p.cd[k] = Math.max(0, p.cd[k] - dt);
     fly(dt);
-    if (!p.alive || !said || !(said[6] & 1)) { g = null; queued = null; return; }
+    if (!p.alive || !said || !(said[6] & 1)) { g = null; p.queuedShot = null; return; }
     if (!g) { start(); loadedAt = now() + said[9]; Thumbs.face(g.h); Thumbs.say(true); }
-    const go = phase === 'play' || phase === 'lobby', w = weaponOf(p);
-    g.boostT = p.boostT; g.carrying = p.carrying;
+    const go = phase === 'play' || phase === 'lobby', aims = Thumbs.aiming();
+    p.scope = aims ? p : null;
+    const w = weaponOf(p);
+    g.weapon = p.weapon; g.boostT = p.boostT; g.carrying = p.carrying; g.scope = p.scope;
     const c = go ? Thumbs.drive(g) : { move: 0, turn: 0 };
-    swing(g, c.turn, dt); roll(g, c.move, dt); offWalls(g); jostle(p);
+    swing(g, c.turn, dt); roll(g, c.move, dt, c.way); offWalls(g); jostle(p);
     trail.push({ t: now(), x: g.x, y: g.y, z: g.z, h: g.h });
     while (trail.length > 2 && trail[1].t < now() - 1.2) trail.shift();
 
     Object.assign(p, { x: g.x, y: g.y, z: g.z, h: g.h, vx: g.vx, vz: g.vz });
-    p.cool = Math.max(0, loadedAt - now());
-    const scoped = Thumbs.scoped();
-    p.scope = scoped ? p : null; p.elev = scoped ? Eye.pitch : 0;
-    p.tr = wrap((w.flat && !scoped ? assistAngle(p, Eye.yaw) : Eye.yaw) - p.h);
+    p.cool = Math.max(0, loadedAt - now()); p.rapid = rapid;
+    const by = aims && heldGun(p, Eye.yaw, Eye.pitch);
+    p.elev = by ? by.pitch : 0;
+    p.tr = wrap((by ? by.yaw : w.flat ? assistAngle(p, Eye.yaw) : Eye.yaw) - p.h);
     if (go) pull(p, w, Thumbs.gun(p));
     poseTank(p); fumes(p, dt);
   }
   // The trigger, as the game will see it.
   function pull(p, w, gun) {
-    if (!w.charge) { if (gun.fire && p.cool <= 0) shoot(p, w); return; }
-    if (gun.shot) View.sendInput(JSON.stringify({ t: 'lob', a: Math.round(gun.shot.ang * 1000), d: Math.round(gun.shot.dist * 10) }));
-    if (gun.lob) queued = null;
-    const shot = gun.shot || (queued && p.cool <= 0 ? queued : null);
-    if (shot) {
-      queued = null;
-      if (p.cool <= 0) { layGun(p, shot); shoot(p, w); } else if (p.cool < 0.3) queued = shot; else clunk(p);
+    if (!w.charge) {
+      const press = gun.press || !pulled; pulled = gun.fire;
+      if (gun.fire && p.cool <= 0 && (press || now() - shotAt >= w.reload)) shoot(p, w);
+      return;
     }
+    if (gun.shot) View.sendInput(JSON.stringify({ t: 'lob', a: Math.round(gun.shot.ang * 1000), d: Math.round(gun.shot.dist * 10) }));
+    if (gun.lob) p.queuedShot = null;
+    if (gun.shot) p.queuedShot = lobSpot(p, gun.shot);
+    if (p.queuedShot && p.cool <= 0) { layGun(p, lobAt(p, p.queuedShot)); p.queuedShot = null; shoot(p, w); }
     if (gun.lob) layGun(p, gun.lob);
     p.charging = p.dragAim = !!gun.lob;
     if (!gun.lob) p.charge = 0;
@@ -104,7 +107,8 @@ const Own = (() => {
     const ang = p.h + p.tr, fx = Math.sin(ang), fz = Math.cos(ang);
     muzzleFx(p.x + fx * CFG.muzzleFwd, p.y + CFG.muzzleY, p.z + fz * CFG.muzzleFwd, fx, fz, w.key, n);
     recoil(g, w, fx, fz);
-    shotAt = now(); loadedAt = shotAt + w.reload; p.cool = w.reload; p.charge = 0;
+    if (rapid) sfxQuick(p.rapid = --rapid);
+    p.cool = rapid ? 0 : w.reload; p.charge = 0; shotAt = now(); loadedAt = shotAt + p.cool;
   }
   function fly(dt) {
     for (let i = flying.length - 1; i >= 0; i--) {

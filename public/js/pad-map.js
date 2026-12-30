@@ -48,8 +48,7 @@ const StrikeMap = (() => {
     if (!plan) return;
     const r = cv.getBoundingClientRect(), lim = plan.a - CFG.tankR, deep = plan.b - CFG.tankR;
     let x = ((e.clientX - r.left) * dpr - ox) / k, z = ((e.clientY - r.top) * dpr - oy) / k;
-    if (plan.c) { const d = Math.hypot(x, z); if (d > lim) { x *= lim / d; z *= lim / d; } }
-    else { x = clamp(x, -lim, lim); z = clamp(z, -deep, deep); }
+    x = clamp(x, -lim, lim); z = clamp(z, -deep, deep);
     if (!mark) buzz(10);
     mark = { x, z };
   }

@@ -31,7 +31,9 @@
 *{box-sizing:border-box}
 html,body{height:100%;margin:0;background:var(--ink);color:var(--fg);font-family:var(--body);overflow:hidden}
 [hidden]{display:none!important}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas:is(#c,.pic){position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#c.blank{opacity:0}
+canvas.pic{pointer-events:none}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 h1,h2{font-family:var(--display);margin:0;line-height:1;letter-spacing:.01em;text-wrap:balance}
 .eyebrow{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);font-weight:700}
@@ -47,6 +49,16 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #lobby>.panel{pointer-events:auto;padding:clamp(14px,2.4vh,22px);display:flex;flex-direction:column;gap:clamp(8px,1.8vh,16px);min-height:0;overflow:auto}
 #lobby .slot{min-height:clamp(38px,5.6vh,48px);padding-block:clamp(6px,1vh,10px)}
 #lobby h1{font-size:40px}
+/* Round this one screen, or everybody with a picture of their own. */
+#views{pointer-events:auto;display:grid;grid-template-columns:1fr 1fr;gap:6px;max-width:620px;margin:0 auto;padding:6px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
+#views>*,#vjOwn,#vjPlay{display:flex;align-items:center;gap:13px;padding:10px 13px;border-radius:13px;text-align:left;text-decoration:none;color:var(--dim)}
+#views svg,#viewjoin .way svg{width:30px;height:30px;flex:none;fill:currentColor}
+#views b,#viewjoin .way b{display:block;font:900 14px/1.15 var(--display);color:var(--fg)}
+#views i,#viewjoin .way i{display:block;margin-top:3px;font-style:normal;font-size:13px;line-height:1.25;color:var(--dim)}
+#views .on{background:rgba(255,255,255,.11);color:var(--accent)}
+#views a:hover{background:rgba(255,255,255,.07);color:var(--fg)}
+#views a.sure{background:#5a2a20}
+#views a.sure i{color:#ffd0c4}
 #qrBox{background:#fff;border-radius:14px;padding:12px;align-self:stretch;display:flex;justify-content:center}
 #qrBox svg{width:100%;height:auto;max-width:min(300px,30vh);display:block}
 #roomCode{font:900 34px/1 var(--display);letter-spacing:.18em;color:var(--fg)}
@@ -285,7 +297,12 @@ tr.first td{background:rgba(255,211,77,.08)}
 
 /* Guest screen */
 #viewjoin{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(8,10,12,.72);z-index:6}
-#viewjoin .panel{padding:30px;width:min(560px,100%);display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
+#viewjoin .panel{padding:28px;width:min(620px,100%);max-height:100%;overflow:auto;display:flex;flex-direction:column;gap:14px;text-align:center;align-items:center}
+#viewjoin .ways{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+#viewjoin .way{appearance:none;font:inherit;cursor:pointer;min-height:84px;padding:12px 16px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--accent)}
+#viewjoin .way svg{width:36px;height:36px}
+#viewjoin .way:hover{background:rgba(255,255,255,.13);border-color:rgba(255,255,255,.3)}
+@media (max-width:560px){ #viewjoin .ways,#views{grid-template-columns:1fr} }
 #vjRoom{font:900 28px var(--display);letter-spacing:.22em;text-transform:uppercase;padding:14px;border-radius:12px;border:2px solid var(--line);background:rgba(255,255,255,.05);color:var(--fg);text-align:center;width:100%}
 #vhud{position:fixed;inset:0;pointer-events:none}
 #vPair{position:absolute;right:14px;bottom:calc(14px + var(--deck,0px));display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--panel);border:1px solid var(--line);pointer-events:auto;max-width:330px}
@@ -313,6 +330,10 @@ body.readying #vPair,body.spawning #vPair,body.keyed #vPair,#results:not([hidden
 @media (max-height:640px){ #lobby .steps{display:none} #lobby{padding-block:14px} }
 /* Not much between them: just the guns. */
 @media (max-width:1240px){
+  #views{grid-template-columns:1fr;max-width:300px}
+  #views>*{padding:8px 12px}
+  #views i{display:none}
+  #views a.sure i{display:block}
   #deck.home .how,#deck.home u~*{display:none}
   #deck:not(.home) .gun.dim span{display:none}
   #deck:not(.home) .gun.dim{padding-inline:7px}
@@ -320,10 +341,11 @@ body.readying #vPair,body.spawning #vPair,body.keyed #vPair,#results:not([hidden
 @media (max-width:1000px){
   #deck.home{display:none}
   #lobby{grid-template-columns:1fr 1fr;grid-template-rows:auto;overflow:auto}
-  #lobby .spacer{display:none}
+  #lobby .spacer{grid-column:1/-1;order:-1}
+  #views{grid-template-columns:1fr 1fr;max-width:620px}
 }
 /* Inside a phone's scope there is only the picture. */
-body.scope>:not(#c){display:none!important}
+body.scope>:not(#c,.pic){display:none!important}
 @media (prefers-reduced-motion:reduce){ .kf,.tile.lit{animation:none} .zc.con{animation:none} #roundTag .clk.hot{animation:none} }
 </style>
 <link rel="stylesheet" href="voice.css">
@@ -345,9 +367,14 @@ body.scope>:not(#c){display:none!important}
       <li>Press <b>Start session</b> and pick the mode.</li>
     </ol>
     <p class="note" id="screenHint"></p>
-    <button class="btn ghost small" id="joinScreenBtn" type="button">Join another room as a screen</button>
+    <button class="btn ghost small" id="joinScreenBtn" type="button">Join somebody else's game</button>
   </div>
-  <div class="spacer"></div>
+  <div class="spacer">
+    <nav id="views" aria-label="How to play on this computer">
+      <span class="on" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 3.5h17A1.5 1.5 0 0 1 22 5v11a1.5 1.5 0 0 1-1.5 1.5h-6.3v1.8H17v2H7v-2h2.8v-1.8H3.5A1.5 1.5 0 0 1 2 16V5a1.5 1.5 0 0 1 1.5-1.5zm.7 2.2v9.6h15.6V5.7z"/></svg><span><b>All on this screen</b><i>The arena from above, for everybody in the room</i></span></span>
+      <a id="ownView" href="/play"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1.6h2v6.6h1.6c1 0 1.9.8 1.9 1.9v2.1h2.3A1.7 1.7 0 0 1 20.5 14v6.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7V14a1.7 1.7 0 0 1 1.7-1.7h2.3v-2.1c0-1 .8-1.9 1.9-1.9H11zM7 15.2v3.9h10v-3.9z"/></svg><span><b>Behind your own tank</b><i>The mouse aims. Everybody has a screen of their own</i></span></a>
+    </nav>
+  </div>
   <div class="panel">
     <div class="row" style="justify-content:space-between"><h2 style="font-size:24px">Players</h2><div id="lobVoice"><span class="eyebrow" id="countTag">0 / 8</span></div></div>
     <div id="slots"></div>
@@ -408,14 +435,14 @@ body.scope>:not(#c){display:none!important}
 
 <section id="viewjoin" hidden>
   <div class="panel">
-    <div class="eyebrow">Second screen</div>
+    <div class="eyebrow">Somebody else's game</div>
     <h1 style="font-size:34px">Join the battle</h1>
-    <p class="note">Watch the match on this screen, and play on it with your phone or this keyboard. The main screen stays wherever the game was started.</p>
     <input id="vjRoom" maxlength="8" placeholder="ROOM" autocapitalize="characters" autocomplete="off" spellcheck="false">
-    <div class="row" style="justify-content:center">
-      <button class="btn" id="vjPlay" type="button">Watch &amp; play</button>
-      <button class="btn ghost" id="vjWatch" type="button">Watch only</button>
+    <div class="ways">
+      <button class="way" id="vjOwn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 1.6h2v6.6h1.6c1 0 1.9.8 1.9 1.9v2.1h2.3A1.7 1.7 0 0 1 20.5 14v6.3a1.7 1.7 0 0 1-1.7 1.7H5.2a1.7 1.7 0 0 1-1.7-1.7V14a1.7 1.7 0 0 1 1.7-1.7h2.3v-2.1c0-1 .8-1.9 1.9-1.9H11zM7 15.2v3.9h10v-3.9z"/></svg><span><b>Behind your own tank</b><i>The mouse aims, the keys drive</i></span></button>
+      <button class="way" id="vjPlay" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 3.5h17A1.5 1.5 0 0 1 22 5v11a1.5 1.5 0 0 1-1.5 1.5h-6.3v1.8H17v2H7v-2h2.8v-1.8H3.5A1.5 1.5 0 0 1 2 16V5a1.5 1.5 0 0 1 1.5-1.5zm.7 2.2v9.6h15.6V5.7z"/></svg><span><b>From above</b><i>The whole arena. Play with the keys or your phone</i></span></button>
     </div>
+    <button class="btn ghost small" id="vjWatch" type="button">Only watch</button>
     <div id="vjStatus" class="note"></div>
   </div>
 </section>
@@ -441,10 +468,24 @@ body.scope>:not(#c){display:none!important}
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/link.js"></script>
+<script src="js/soft.js"></script>
+<script src="js/picture.js"></script>
 <script src="js/world.js"></script>
+<script src="js/props.js"></script>
+<script src="js/floor.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/arenas/town.js"></script>
+<script src="js/arenas/quarry.js"></script>
+<script src="js/arenas/canyon.js"></script>
+<script src="js/arenas/yard.js"></script>
+<script src="js/arenas/atoll.js"></script>
+<script src="js/arenas/fair.js"></script>
+<script src="js/arenas/highland.js"></script>
+<script src="js/arenas/dunes.js"></script>
+<script src="js/arenas/works.js"></script>
+<script src="js/arenas/ember.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
 <script src="js/blackhole.js"></script>

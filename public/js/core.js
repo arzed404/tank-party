@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 8;
+const BUILD = 11;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -112,7 +112,7 @@ function keySeed(k) { let h = 2166136261; for (let i = 0; i < k.length; i++) { h
 
 // ---------------- Tuning ----------------
 const CFG = {
-  arena: 30,                 // default half-size; each map can override
+  arena: 70, deep: 50,       // half the width and half the depth of every arena
   tankR: 1.35, maxSpeed: 6.3, turnRate: 3.4, accelK: 7,
   g: 22, muzzleY: 1.32, muzzleFwd: 2.0,
   maxClimb: 0.95,            // tan of the steepest ground a tank can drive up (~44 deg). Ramps are ~0.4; rock faces are 6+
@@ -121,7 +121,8 @@ const CFG = {
   stepUp: 0.55,              // a lip taller than this is a wall: the only way up is a ramp
   kerb: 0.3,                 // a tank bumps straight over anything lower than this
   floor: -0.05,              // ground below this is water or a ravine: never driveable
-  scopeUp: 26 * Math.PI / 180, scopeDown: 32 * Math.PI / 180,   // how far the sniper's barrel tilts through the scope
+  scopeUp: 26 * Math.PI / 180, scopeDown: 32 * Math.PI / 180,   // how far a barrel tilts while somebody is aiming down it
+  steady: 0.055,             // from beside the barrel: it comes to rest on an enemy this close to the crosshair, in radians
   elevMax: 15 * Math.PI / 180,  // and without it: on the assist lock, or by hand from a keyboard
   respawn: 3, spawnShield: 2.2, // seconds until a destroyed tank goes back in by itself
   firstSpawn: 12,               // the same for somebody who has only just joined
@@ -155,6 +156,22 @@ const KB_SCHEMES = [
   { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, call: 'KeyE', mouse: true, raise: 'KeyR', lower: 'KeyF', guns: ['Digit1', 'Digit2', 'Digit3', 'Digit4'] },
   { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, call: 'KeyL', mouse: false, raise: 'Quote', lower: 'Semicolon', guns: ['Digit7', 'Digit8', 'Digit9', 'Digit0'] },
 ];
+// What is printed on a key. Keys are known by where they are, so that they are in reach on
+// every keyboard; where the browser can tell, the name is the one on the keyboard at hand.
+const KeyName = (() => {
+  let printed = null, asked = false;
+  const NAMES = { ShiftLeft: 'Shift', ShiftRight: 'Shift', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', Slash: '/', Quote: "'", Semicolon: ';', Comma: ',', Period: '.' };
+  function of(code) {
+    if (!asked) {
+      asked = true;
+      try { if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then(m => { printed = m; }, () => {}); } catch (e) {}
+    }
+    if (/\d$/.test(code)) return code.slice(-1);
+    const own = printed && printed.get(code);
+    return own ? own.toUpperCase() : NAMES[code] || code.replace(/^Key/, '');
+  }
+  return { of, cap: code => `<kbd>${esc(of(code))}</kbd>`, map: () => printed };       // `map` is another one once the browser has told
+})();
 
 // ---------------- Guns ----------------
 // flat    : direct fire (press to shoot, hold to keep shooting) vs lobbed (hold to charge)
@@ -163,12 +180,15 @@ const KB_SCHEMES = [
 // grav    : gravity multiplier, so flat guns drop less
 // dmg     : what a direct hit takes off, out of 1
 // turret  : turret slew rate in rad/s
+// rim     : how much of a direct hit is still left at the very edge of the blast (a fifth, unless it says so)
+// pace    : how fast the tank that carries it is, against the others
+// sight   : it can be aimed from close up: 'glass' is the sniper's scope, 'shoulder' is from beside the barrel
+// aimed   : and what is different about the gun for as long as it is
 //
-// Every gun takes the same time to kill: KILL seconds from its first clean hit to
-// the one that finishes the job. A gun that needs four hits has three reloads in
-// between, and one that needs two has a single long one. What differs is how the
-// damage comes, a bit at a time or all at once, and from how far away.
-const KILL = 2.4, gapFor = hits => +(KILL / (hits - 1)).toFixed(2);
+// Reach is paid for in time. The closer a gun has to get, the faster it kills once it is
+// there: from its first clean hit to the one that finishes the job the shotgun takes half
+// a second, artillery a second and a half, the cannon a little longer, and the sniper,
+// which can do it from anywhere, two and a half. Nobody is hurt by a shell of their own.
 const WEAPONS = {
   // The three direct guns are stabilised: the shell leaves the barrel dead level
   // whatever the ground is doing, and the solid line on screen is exactly where
@@ -180,16 +200,17 @@ const WEAPONS = {
   // something.
   cannon: {
     key: 'cannon', name: 'Cannon', badge: 'CANNON', tint: '#ffd34d',
-    blurb: '25% a hit, but it reloads in 0.8 s. The all-rounder.', hint: 'Line it up, then push out.',
+    blurb: '25% a hit, hardly any reload. Aim along the barrel and it reaches 31 m.', hint: 'Line it up, then push out. Or tap Aim.',
     flat: true, charge: 0, v: 70, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
-    dmg: 0.25, splash: 3.4, knock: 9, reload: gapFor(4), turret: 1.9, shellR: 1, trail: 0.014,
+    dmg: 0.25, splash: 3.4, knock: 9, reload: 0.55, turret: 1.9, shellR: 1, trail: 0.014,
     life: 0.32, burst: true, hang: 0.25, drop: 1.45,
+    sight: 'shoulder', aimed: { life: 0.42, pace: 0.8 },
   },
   shotgun: {
     key: 'shotgun', name: 'Shotgun', badge: 'SHOTGUN', tint: '#ff8a5c',
-    blurb: 'Seven pellets, 80% point blank. Nothing past 12 m.', hint: 'Get right on top of them.',
+    blurb: '80% point blank and loaded again at once, on a faster tank. Nothing past 12 m.', hint: 'Get right on top of them.',
     flat: true, charge: 0, v: 52, pitch: 0, grav: 0, tilt: 0, pellets: 7, spread: 0.1,
-    dmg: 0.8 / 7, splash: 2.8, knock: 4, reload: gapFor(2), turret: 2.3, shellR: 0.72, trail: 0.03,
+    dmg: 0.8 / 7, splash: 2.8, knock: 2.4, reload: 0.45, turret: 2.6, pace: 1.15, shellR: 0.72, trail: 0.03,
     life: 0.237, burst: true, hang: 0.25, drop: 1.45,
     falloff: [2, 10, 0.25],   // measured from the muzzle: full bite to ~4 m, a quarter by 12 m
   },
@@ -197,19 +218,22 @@ const WEAPONS = {
     key: 'sniper', name: 'Sniper', badge: 'SNIPER', tint: '#8eeaff',
     blurb: '60% a hit from any range, slow to reload. Has a scope.', hint: 'Tap Scope and look down the barrel.',
     flat: true, elev: true, charge: 0, v: 170, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
-    dmg: 0.6, splash: 1.6, knock: 12, reload: gapFor(2), turret: 1.15, shellR: 0.85, trail: 0.008,
+    dmg: 0.6, splash: 1.6, knock: 12, reload: 2.4, turret: 1.15, shellR: 0.85, trail: 0.008,
     life: 99,
+    sight: 'glass', aimed: { pace: 0.6 },
   },
   artillery: {
     key: 'artillery', name: 'Artillery', badge: 'ARTILLERY', tint: '#c6a2ff',
     blurb: '50% a hit, over walls. Drag the circle where you want it.', hint: 'Drag to place, let go to fire.',
-    flat: false, charge: 1.15, v: [11, 31], pitch: 0.62, grav: 1, tilt: 0.6, pellets: 1, spread: 0,
-    dmg: 0.5, splash: 5.2, knock: 15, reload: gapFor(2), turret: 1.7, shellR: 1.15, trail: 0.025,
+    flat: false, charge: 1.15, v: [12, 55.5], pitch: 0.62, grav: 3.2, tilt: 0.6, pellets: 1, spread: 0,
+    dmg: 0.5, splash: 6, rim: 0.3, knock: 15, reload: 1.5, turret: 1.7, shellR: 1.15, trail: 0.016,
     life: 8,
   },
 };
 const WEAPON_KEYS = Object.keys(WEAPONS);
-const weaponOf = p => WEAPONS[p && p.weapon] || WEAPONS.cannon;
+for (const w of Object.values(WEAPONS)) if (w.aimed) w.aimed = { ...w, ...w.aimed };
+// Somebody's gun as it is this moment.
+function weaponOf(p) { const w = WEAPONS[p && p.weapon] || WEAPONS.cannon; return p && p.scope && w.aimed || w; }
 // A shell with `hang` runs dead level while it is carrying speed, then starts
 // to sink: no weight at all for the first `hang` of its life, full weight after.
 // The path has no kink at the handover - the shell is still falling at nothing
@@ -225,6 +249,8 @@ function gravScale(w, age) {
   return age > w.hang * w.life ? 1 : 0;
 }
 function shellGrav(w) { return w.drop ? dropGrav(w) : CFG.g * w.grav; }
+// How far below the barrel's own line a straight gun's shell is after so many metres.
+function sinkAt(w, d) { const t = d / muzzleSpeed(w, 1) - w.hang * w.life; return w.drop && t > 0 ? dropGrav(w) * t * t / 2 : 0; }
 
 function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1], charge) : w.v; }
 
@@ -235,22 +261,27 @@ function muzzleSpeed(w, charge) { return Array.isArray(w.v) ? lerp(w.v[0], w.v[1
 const AB = { h: { total: 15 } };
 const HEAL_AMOUNT = 0.5, SHIELD_BREAK = 0.3;
 const BOOST = { time: 5, mul: 2 };            // the speed boost: seconds, and how much faster
+// Quick shots: so many in a row that need no reload, and it takes a press for each. A
+// stick that is pushed out to fire cannot be pressed, and nor can a CPU tank's trigger,
+// so held down it goes on by itself after this many seconds.
+const RAPID = { shots: 3, held: 0.35 };
 // What a crate can hold. `does` is written on the crate, on the phone and on the
 // screen the moment it is grabbed - nobody should have to learn a colour code.
 const PICKUPS = [
   { key: 'shield', name: 'Shield', does: 'Blocks the next hit', tint: 0x5fd3f3, css: '#5fd3f3' },
   { key: 'kill', name: 'Kill Shot', does: 'Direct hit kills. Shields stop it', tint: 0xff3f34, css: '#ff5a4d' },
   { key: 'hole', name: 'Black Hole', does: 'Next shot tears open a black hole', tint: 0xffa531, css: '#ffb04a' },
+  { key: 'rapid', name: 'Rapid Shot', does: 'Next 3 shots need no reload', tint: 0xff5fae, css: '#ff86c4' },
   { key: 'strike', name: 'Air Strike', does: 'Press CALL to open the target map', tint: 0xc77dff, css: '#c77dff' },
   { key: 'speed', name: 'Speed Boost', does: 'Twice as fast for 5 seconds', tint: 0xc6f53d, css: '#c6f53d' },
 ];
 const PICKUP_KEYS = PICKUPS.map(p => p.key), pickupOf = key => PICKUPS.find(p => p.key === key) || PICKUPS[0];
-// The two that arm the next shot. That shot is a single special shell from any
-// gun, along the line the gun draws, and everybody can see who has one loaded.
+// The two that arm the next shot. That shot is a single special shell from any gun,
+// along the line the gun draws, and everybody can see who has one loaded.
 const SPECIAL = ['kill', 'hole'];
 // What comes down is drawn from a bag with these in it, and the bag is filled
 // again when it is empty: a Kill Shot now and then, and never a run of them.
-const DROP_BAG = ['shield', 'shield', 'speed', 'speed', 'strike', 'strike', 'hole', 'hole', 'kill'];
+const DROP_BAG = ['shield', 'shield', 'speed', 'speed', 'strike', 'strike', 'rapid', 'rapid', 'hole', 'hole', 'kill'];
 // The air strike: a circle on the map, and a heavy shell from each of two jets.
 // What it takes off depends only on how much of the hull is inside the circle
 // when they land, never on where in it they came down: all of it is a clean hit,

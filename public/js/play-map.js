@@ -94,7 +94,8 @@ const Plan = (() => {
     on = false; finger = null;
     document.body.classList.remove('planning'); show(box, false);
   }
-  // Between the stick on the left and the buttons on the right; upright, above both.
+  // Between the stick on the left and the buttons on the right; upright, above both. There
+  // is no stick at a computer.
   function fit() {
     const w = cv.clientWidth, h = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2);
     if (!w || !h) return false;
@@ -104,7 +105,7 @@ const Plan = (() => {
     const wide = w > h, long = of.a > of.b * 1.05, step = long ? Math.PI : Math.PI / 2, from = long && !wide ? Math.PI / 2 : 0;
     turn = from + Math.round((Eye.yaw - Math.PI - from) / step) * step;
     const on = Math.round(turn / (Math.PI / 2)) % 2 !== 0;      // on its side?
-    const x0 = wide ? Safe.l + 128 : Safe.l, x1 = w - Safe.r - (wide ? 208 : 0), y0 = wide ? 8 : Safe.t, y1 = wide ? h - 8 : h - Safe.b - 190;
+    const x0 = Safe.l + (wide && !atDesk() ? 128 : 0), x1 = w - Safe.r - (wide ? 208 : 0), y0 = wide ? 8 : Safe.t, y1 = wide ? h - 8 : h - Safe.b - 190;
     wideHalf = on ? of.b : of.a;
     k = Math.min((x1 - x0) / (2 * wideHalf + 1), (y1 - y0) / (2 * (on ? of.a : of.b) + 1)) * d; ox = (x0 + x1) / 2 * d; oy = (y0 + y1) / 2 * d;
     if (painted === MAP.key + k) return true;
@@ -113,11 +114,19 @@ const Plan = (() => {
     paintPlan(ground, of, k, ground.width / 2, ground.height / 2, d);
     return true;
   }
-  function put(e) {
-    const x = (e.clientX * dpr - ox) / k, y = (e.clientY * dpr - oy) / k, c = Math.cos(turn), s = Math.sin(turn);
-    mark = clampSpot(x * c + y * s, y * c - x * s);
+  // A way across the screen as one across the arena.
+  function across(x, y) { const c = Math.cos(turn), s = Math.sin(turn); return [(x * c + y * s) * dpr / k, (y * c - x * s) * dpr / k]; }
+  function put(e) { mark = clampSpot(...across(e.clientX - ox / dpr, e.clientY - oy / dpr)); }
+  // With a mouse that is held on to, the circle is the pointer.
+  function nudge(dx, dy) { const [x, z] = across(dx, dy); mark = clampSpot(mark.x + x, mark.z + z); }
+  function send() {
+    if (!on) return;
+    Do.call(mark.x, mark.z); buzz([30, 30, 30]);
+    UI.toast('Jets inbound', 'Nobody else knows where', '#c98bff', 2);
+    close();
   }
   cv.addEventListener('pointerdown', e => {
+    if (atDesk() && e.pointerType === 'mouse') return;
     // Beside the map it is still the drive stick.
     if (Safe.w > Safe.h && e.clientX * dpr < ox - wideHalf * k && Thumbs.stickFree()) { Thumbs.take(e, cv, 'stick'); return; }
     e.preventDefault();
@@ -127,12 +136,7 @@ const Plan = (() => {
   });
   cv.addEventListener('pointermove', e => { if (e.pointerId === finger) put(e); });
   for (const type of ['pointerup', 'pointercancel']) cv.addEventListener(type, e => { if (e.pointerId === finger) finger = null; });
-  $('#drop').addEventListener('click', () => {
-    if (!on) return;
-    Do.call(mark.x, mark.z); buzz([30, 30, 30]);
-    UI.toast('Jets inbound', 'Nobody else knows where', '#c98bff', 2);
-    close();
-  });
+  $('#drop').addEventListener('click', send);
   $('#planBack').addEventListener('click', () => { buzz(10); close(); });
 
   // Every tank first, and the names on top of them all.
@@ -180,8 +184,8 @@ const Plan = (() => {
     label(me, me, false);
     for (const p of mates) label(p, me, false);
     const caught = foes.filter(p => hullInside(p, mark.x, mark.z, STRIKE_RADIUS) > 0).length;
-    put2(caught ? `${caught === 1 ? 'One tank' : caught + ' tanks'} in the circle` : 'Tap the map to move the circle');
+    put2(caught ? `${caught === 1 ? 'One tank' : caught + ' tanks'} in the circle` : atDesk() ? 'Move the circle with the mouse' : 'Tap the map to move the circle');
   }
   const put2 = t => { if (tip.textContent !== t) tip.textContent = t; };
-  return { open, close, tick, isOpen: () => on, yaw: () => turn + Math.PI };
+  return { open, close, tick, isOpen: () => on, yaw: () => turn + Math.PI, put, nudge, send };
 })();

@@ -69,7 +69,7 @@ server.listen(PORT, '0.0.0.0', () => {
   console.log('  Tank Party is running.');
   console.log(`  Big screen:  http://localhost:${PORT}`);
   console.log(`  Phones join: http://${HOST_IP}:${PORT}/pad  (or scan the QR code on the screen)`);
-  console.log(`  No screen:   http://${HOST_IP}:${PORT}/play  (one phone hosts, everybody plays on their own)`);
+  console.log(`  No screen:   http://${HOST_IP}:${PORT}/play  (a phone or computer hosts, everybody plays on their own)`);
   console.log(`  Extra screen: http://${HOST_IP}:${PORT}/?join`);
   console.log('');
   console.log('  If phones cannot connect, allow Node.js through Windows Firewall on Private networks,');

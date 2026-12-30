@@ -7,8 +7,7 @@ const cam = { x: 0, z: 0, d: 90, y: 0 };
 
 // ---------------- Sky and shade ----------------
 const Look = (() => {
-  // Overhead, per arena. At the horizon the sky is the arena's own haze.
-  const ZENITH = { quarry: 0x4a6f86, canyon: 0x5b8bb0, yard: 0x4c6377, atoll: 0x2f7fc4, highland: 0x55809c, dunes: 0x6494bb, works: 0x465a6c };
+  // Overhead every arena has a colour of its own (`zenith`), at the horizon there is its haze.
   const dome = new THREE.Mesh(new THREE.SphereGeometry(400, 24, 14), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
     uniforms: { haze: { value: new THREE.Color() }, top: { value: new THREE.Color() }, glow: { value: new THREE.Color() }, sun: { value: new THREE.Vector3(0, 1, 0) } },
@@ -40,41 +39,13 @@ const Look = (() => {
     }
   }
 
-  // A tank's shade on the ground, soft at the rim. The arena's own shadows are
-  // drawn once and kept, so nothing that moves can be in them.
-  const shadeMat = (() => {
-    const c = document.createElement('canvas'); c.width = c.height = 64;
-    const g = c.getContext('2d'), img = g.createImageData(64, 64);
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-      const u = Math.max(0, Math.abs(x - 31.5) / 32 - 0.42) / 0.58, v = Math.max(0, Math.abs(y - 31.5) / 32 - 0.5) / 0.5;
-      img.data[(y * 64 + x) * 4 + 3] = 255 * smooth(c01(1 - Math.hypot(u, v)));
-    }
-    g.putImageData(img, 0, 0);
-    return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), color: 0x000000, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  })();
-  const shadeGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-  const shades = [];
-  const _t = new THREE.Vector3(), _a = new THREE.Quaternion(), _b = new THREE.Quaternion();
-  function underTanks() {
-    while (shades.length < players.length) { const m = new THREE.Mesh(shadeGeo, shadeMat); m.renderOrder = 1; scene.add(m); shades.push(m); }
-    shades.forEach((m, i) => {
-      const p = players[i];
-      m.visible = !!p && p.group.visible;
-      if (!m.visible) return;
-      const y = Math.max(groundHeight(p.x, p.z), p.y - 6), n = groundNormal(p.x, p.z), s = 1 + (p.y - y) * 0.1;
-      m.position.set(p.x - sunDir.x * 0.35, y + 0.045, p.z - sunDir.z * 0.35);
-      m.quaternion.copy(_a.setFromUnitVectors(UP3, _t.set(n.x, n.y, n.z))).multiply(_b.setFromAxisAngle(UP3, p.h));
-      m.scale.set(3.9 * s, 1, 4.5 * s);
-    });
-  }
-
   const sunDir = new THREE.Vector3(0, 1, 0);
   let dressed = null, baked = null;
   function newArena() {
     dressed = MAP;
     const u = dome.material.uniforms, haze = new THREE.Color(MAP.sky);
     u.haze.value.copy(haze);
-    u.top.value.setHex(ZENITH[MAP.key] || 0x4c6f88);
+    u.top.value.setHex(MAP.zenith);
     u.glow.value.copy(sun.color).lerp(haze, 0.35);
     sunDir.copy(sun.position).normalize();
     // The sun you see hangs lower than the light that is thrown, or nobody ever would.
@@ -86,15 +57,16 @@ const Look = (() => {
   // Everything that stands still casts its shadow, once per arena and mode.
   function bake() {
     baked = objGroup;
+    if (renderer.isSoft) return;               // (that one does without)
     const moving = scene.children.filter(o => o.visible && !o.isLight && o !== mapGroup && o !== objGroup);
     for (const o of moving) o.visible = false;
     renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
     for (const o of moving) o.visible = true;
   }
-  // A phone may throw a page's graphics away while it is in the background. The rest
-  // comes back by itself; the shadows have to be cast again.
-  canvas.addEventListener('webglcontextrestored', () => { baked = null; });
+  // A phone may throw a page's graphics away while it is in the background, and a card
+  // may stop. Whatever draws after that has to cast the shadows again.
+  Picture.on(() => { baked = null; });
 
   // How high whatever stands outside the arena reaches, over every metre of
   // ground: the camera may back out over it, but not into it.
@@ -142,7 +114,7 @@ const Look = (() => {
     dome.position.copy(camera.position);
     clouds.position.set(camera.position.x, 0, camera.position.z);
     clouds.rotation.y += dt * 0.0035;
-    underTanks();
+    shadeTanks();
   }
   return { update, outsideTop, sunDir };
 })();
@@ -239,8 +211,10 @@ const Cam = (() => {
       const p = o.p, fx = Math.sin(o.yaw), fz = Math.cos(o.yaw), wall = muzzleBlock(p, o.yaw);
       const d = (wall ? Math.max(0, Math.hypot(wall.x - p.x, wall.z - p.z) - 0.5) : CFG.muzzleFwd) - o.kick * 0.25;
       // The shorter side of the picture takes in the same at every shape of screen, and twice the zoom is everything twice the size.
-      return { x: p.x + fx * d, y: p.y + CFG.muzzleY, z: p.z + fz * d, yaw: o.yaw, pitch: o.pitch + o.kick * o.kick * 0.03, fov: 2 * Math.atan(Math.tan(23 * DEG) / o.zoom / Math.min(1, camera.aspect)) / DEG };
+      return { x: p.x + fx * d, y: ride + CFG.muzzleY, z: p.z + fz * d, yaw: o.yaw, pitch: o.pitch + o.kick * o.kick * 0.03, fov: 2 * Math.atan(Math.tan(23 * DEG) / o.zoom / Math.min(1, camera.aspect)) / DEG };
     },
+    // Beside the barrel, over its right shoulder.
+    shoulder: o => shoulderView(o.p, ride, o.yaw, o.pitch, o.kick),
     // Round what is left of it.
     wreck(o, dt) {
       orbit += dt * 0.16;
@@ -252,7 +226,7 @@ const Cam = (() => {
     },
   };
   // How long the glide into each of them takes.
-  const GLIDE = { orbit: 1.4, front: 0.9, chase: 0.42, lob: 0.34, scope: 0.2, wreck: 0.8 };
+  const GLIDE = { orbit: 1.4, front: 0.9, chase: 0.42, lob: 0.34, scope: 0.2, shoulder: 0.24, wreck: 0.8 };
 
   // `o` says who and which way: { way, p, yaw, el, dist, pitch, zoom, kick }.
   // Somebody else's tank (`o.who` changes) is a cut away, not a flight across the map.
@@ -274,10 +248,10 @@ const Cam = (() => {
     now.x = lerp(from.x, v.x, f); now.y = lerp(from.y, v.y, f); now.z = lerp(from.z, v.z, f);
     now.yaw = wrap(from.yaw + wrap(v.yaw - from.yaw) * f); now.pitch = lerp(from.pitch, v.pitch, f); now.fov = lerp(from.fov, v.fov, f);
     shakeAmt = Math.max(0, shakeAmt - dt * 2.4);
-    const s = shakeAmt * (way === 'scope' ? 0.12 : 0.34), j = () => (Math.random() - 0.5) * s;
+    const s = shakeAmt * (way === 'scope' ? 0.12 : way === 'shoulder' ? 0.16 : 0.34), j = () => (Math.random() - 0.5) * s;
     camera.position.set(now.x + j(), now.y + j(), now.z + j());
     camera.rotation.set(now.pitch + j() * 0.03, now.yaw + Math.PI + j() * 0.03, 0, 'YXZ');
-    const near = way === 'scope' && t > 0.6 ? 0.1 : 0.25;
+    const near = (way === 'scope' || way === 'shoulder') && t > 0.6 ? 0.1 : 0.25;
     if (camera.fov !== now.fov || camera.near !== near) { camera.fov = now.fov; camera.near = near; camera.updateProjectionMatrix(); }
     camera.updateMatrixWorld();
     // In the scope our own tank would fill the picture; so it does with the camera squeezed right up to it.

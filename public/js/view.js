@@ -61,24 +61,37 @@ const View = (() => {
     mode = found.mode;
     if (found.info) padUrl = found.info.padUrl;
     $('#vjRoom').hidden = mode === 'local';
-    if (mode === 'local') say('This screen is on the same network as the game. Tap Watch to join it.');
+    if (mode === 'local') say('The game on this network has been found.');
     else if (room) { $('#vjRoom').value = room; }
-    $('#viewjoin').hidden = false;
     setInterval(() => vsend(`p,${performance.now().toFixed(1)}`), 1000);
+    // They have said already that they want it from above, on the page that is played with a mouse (play.js).
+    let said = null;
+    try { said = sessionStorage.getItem('tp_above'); sessionStorage.removeItem('tp_above'); } catch (e) {}
+    if (said === (room || 'here')) join(true); else $('#viewjoin').hidden = false;
   }
 
+  // Is it known which game? Online that takes its code.
+  function which() {
+    if (mode !== 'online') return true;
+    room = cleanCode($('#vjRoom').value || room);
+    if (!room) say('Type the room code of the game first.', 'warn');
+    return !!room;
+  }
   function join(play) {
     wantSeat = play;
-    if (mode === 'online') {
-      room = cleanCode($('#vjRoom').value || room);
-      if (!room) { say('Type the room code shown on the main screen.', 'warn'); return; }
-      try { history.replaceState(null, '', `?room=${room}`); } catch (e) {}
-    }
+    if (!which()) return;
+    if (mode === 'online') { try { history.replaceState(null, '', `?room=${room}`); } catch (e) {} }
     $('#viewjoin').hidden = true;
     $('#vhud').hidden = false;
     initAudio();
     say('Connecting...');
     link.start(mode, room);
+  }
+  // From behind their own tank: that is the other page.
+  function own() {
+    if (!which()) return;
+    try { sessionStorage.setItem('tp_own', room || 'here'); } catch (e) {}
+    location.href = '/play' + (room ? `?room=${room}` : '?join');
   }
   // The same for a phone that has already asked for the code and a name.
   // `sure`: it is settled how they play, so there is nothing to ask.
@@ -122,9 +135,9 @@ const View = (() => {
     asleep = link.quiet;
     face.status(asleep ? 'The game is not answering. Its screen may be asleep or in the background.' : '');
     if (asking) { asking = 1; ask(); return; }
-    vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen', v: BUILD, hand: PHONE ? 1 : undefined }));
+    vsend(JSON.stringify({ t: 'hello', as: 'view', name: 'Screen', v: BUILD, hand: PHONE ? (atDesk() ? 2 : 1) : undefined }));
     if (wantSeat) vsend(JSON.stringify({ t: 'seat', name: viewerName(), back: seated ? 1 : 0 }));
-    if (mode === 'online') Voice.up(vsend);
+    if (mode === 'online') Voice.up(vsend, { room: () => room, hurry: link.hurry });
   }
   function viewerName() {
     let n = null; try { n = localStorage.getItem('tp_name'); } catch (e) {}
@@ -141,7 +154,7 @@ const View = (() => {
       if (m.t === 'p') { pingMs = performance.now() - m.ts; face.ping(Math.round(pingMs)); return; }
       if (m.t === 'w') return applyWorld(m);
       if (m.t === 'f') return applyFrame(m);
-      if (m.t === 'vt' || m.t === 'vr') { Voice.news(m); return; }
+      if (/^v[ter]$/.test(m.t)) { Voice.news(m); return; }
       if (m.t === 'welcome') { if (m.v !== BUILD) { outdated(m.v || 0); return; } padUrl = m.pad || padUrl; room = m.room || room; face.welcome(m); return; }
       if (m.t === 'here') { here(m); return; }
       if (m.t === 'nohost') { clearTimeout(askT); face.news('nohost'); return; }
@@ -195,13 +208,14 @@ const View = (() => {
     while (players.length > m.pl.length) removeAvatar(players[players.length - 1]);
     needs = [];
     m.pl.forEach((row, i) => {
-      const [name, color, team, kind, screen, weapon, ready, need, seat] = row;
+      const [name, color, team, kind, screen, weapon, ready, need, seat, desk] = row;
       let p = players[i];
       if (!p) p = makeAvatar(i);
       p.name = name; p.tagName.textContent = name;
       p.team = team < 0 ? null : team; p.kind = kind; p.screen = screen || null; p.weapon = weapon;
       p.ready = !!ready; needs[i] = !!need;
       if (p.color !== color) recolor(p, color);
+      p.desk = !!desk;
       p.own = ownIdx.includes(i);
       p.mouse = p.own && !!seat;                             // this screen's own keyboard-and-mouse tank
     });
@@ -256,7 +270,7 @@ const View = (() => {
   }
 
   function playEvent(ev) {
-    if (ev.e === 'x') blastFx(ev.x, ev.y, ev.z, ev.s, !!ev.b);
+    if (ev.e === 'x') blastFx(ev.x, ev.y, ev.z, ev.s, ev.b);
     else if (ev.e === 'f') {
       if (ROLE === 'scope' ? Scope.own(ev) : PHONE && Own.fired(ev)) return;      // seen and heard when the trigger was pulled
       muzzleFx(ev.x, ev.y, ev.z, ev.d[0], ev.d[1], ev.w, ev.n);
@@ -340,7 +354,7 @@ const View = (() => {
       p.charge = k[7]; p.elev = k[8];
       p.cool = k[9]; p.boostT = (fl & 128) ? 1 : 0;
       p.strike = !!(fl & 256); p.scope = (fl & 512) ? p : null; p.laser = !!(fl & 1024);
-      if (!PHONE || !p.own) p.next = SPECIAL.find((_, k) => fl & (2048 << k)) || null;       // ours we hear about first, and we know when it is gone
+      if (!PHONE || !p.own) { p.next = SPECIAL.find((_, k) => fl & (2048 << k)) || null; p.rapid = fl >> 13 & 3; }       // ours we hear about first, and we know when it is gone
       p.respawnT = k[10]; p.hold = k[10] < 0;                  // 0 unless they are on their way back in
       p.dragAim = p.charging && p.weapon === 'artillery' && p.kind !== 'cpu';
       poseTank(p);
@@ -415,7 +429,7 @@ const View = (() => {
   // What the ready panel needs to know about everyone in the room.
   const roster = () => players.map((p, i) => ({ name: p.name, color: p.color, weapon: p.weapon, cpu: p.kind === 'cpu', needs: !!needs[i], ready: p.ready, own: p.own, team: p.team }));
 
-  return { boot, join, enter, apply, ownTanks, allTanks, streamCam, requestSeat, sendInput, leave, hangUp, roster, id: () => myId, seated: () => seated,
+  return { boot, join, own, enter, apply, ownTanks, allTanks, streamCam, requestSeat, sendInput, leave, hangUp, roster, id: () => myId, seated: () => seated,
     ping: () => pingMs, wake: () => link.wake(), info: () => link.info(),
     crates: () => viewCrates, lastResult: () => lastRound, nextUp: () => ahead, oneSided: () => lopsided, feed: onMsg, forget: () => { buf.length = 0; } };
 })();

@@ -1,7 +1,8 @@
 'use strict';
 // A phone that plays: putting it all together. Hosting a game or joining one, the
 // frame loop for either, and what a phone needs looking after: its screen kept on
-// and full, its sound, and a picture no finer than it can draw smoothly.
+// and full, its sound, and a picture no finer than it can draw smoothly. A computer
+// that plays the same way needs less of that.
 
 const Play = (() => {
   const keep = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch (e) {} } };
@@ -22,7 +23,7 @@ const Play = (() => {
     clearField();
     match.mapKey = UI.choice()[1];
     toLobby();
-    makePlayer('touch', null, name);
+    makePlayer('touch', null, name).desk = atDesk();
     UI.opened(''); refreshLobby();
     initNet();
   }
@@ -42,12 +43,13 @@ const Play = (() => {
   }
   // It is this page they play on, so a reload comes straight back to it.
   function settled() { keep.set('tp_in', Room.code || 'here'); goFull(); }
-  // In front of a big screen, and they would rather steer: over to the page for that.
+  // In front of a big screen, and they would rather steer: over to the page for that. A
+  // computer is no controller. It can be a second big screen.
   function asPad() {
     if (leaving) return;
     leaving = true; document.body.classList.add('leaving');
-    keep.set('tp_in', null); keep.set('tp_pad', Room.code || 'here');
-    const to = '/pad' + (Room.code ? `?room=${Room.code}` : '');
+    keep.set('tp_in', null); keep.set(atDesk() ? 'tp_above' : 'tp_pad', Room.code || 'here');
+    const to = (atDesk() ? '/' : '/pad') + (Room.code ? `?room=${Room.code}` : atDesk() ? '?join' : '');
     View.hangUp(); Room.as = '';
     setTimeout(() => location.replace(to), 60);
   }
@@ -80,9 +82,10 @@ const Play = (() => {
 
   // ---------------- Looking after the phone ----------------
   // Full screen has to be asked for with a tap. Whoever got in without one, by a
-  // link, gets it with the first thing they touch.
+  // link, gets it with the first thing they touch. At a computer it is up to them.
   let fullDue = false, refused = 0;
   function goFull() {
+    if (atDesk()) return;
     const el = document.documentElement, ask = el.requestFullscreen || el.webkitRequestFullscreen;
     fullDue = false;
     if (!ask || document.fullscreenElement || document.webkitFullscreenElement || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) { sideways(); return; }
@@ -105,14 +108,26 @@ const Play = (() => {
   // whichever frame that happens in has to draw.
   let wiped = false;
   addEventListener('resize', () => { wiped = true; });
+  Picture.on((kind, why) => {
+    wiped = true; Fine.anew();
+    if (why === 'stopped' && Room.as) UI.toast('Graphics card stopped', 'The game goes on with a simpler picture', '#ffb04a', 5);
+  });
 
   // As sharp as it can go without falling behind. Too slow for a while, and the
   // picture gets coarser; if that turns out not to help, it was not the pixels and
   // it goes back. It is let up again carefully, and no further than where it held.
   const Fine = (() => {
-    const most = Math.min(devicePixelRatio || 1, 2), least = Math.min(most, 0.9), SLOW = 21.5;
-    let now = most, roof = most, slow = 0, n = 0, sum = 0, calm = 0, hold = 2.5, tried = null;
-    const set = v => { now = clamp(v, least, most); renderer.setPixelRatio(now); resize(); wiped = true; hold = 0.6; };
+    // At a computer the screen is 60 Hz or more, and what does not keep up with it has too much to do.
+    const least = Math.min(devicePixelRatio || 1, atDesk() ? 0.75 : 0.9), SLOW = atDesk() ? 18.4 : 21.5;
+    let most = Picture.ratio(2), now = most, roof = most, slow = 0, n = 0, sum = 0, calm = 0, hold = 2.5, tried = null;
+    const set = v => { now = clamp(v, Math.min(least, most), most); resize(); wiped = true; hold = 0.6; };
+    // A bigger window, or somebody else drawing it: what was all it could take still is.
+    function anew() {
+      const was = most; most = Picture.ratio(2);
+      now = now >= was ? most : Math.min(now, most); roof = roof >= was ? most : Math.min(roof, most);
+      slow = n = sum = calm = 0; tried = null; hold = Math.max(hold, 1.5);
+    }
+    sharp = () => { if (most !== Picture.ratio(2)) anew(); return now; };
     function judge(avg) {
       if (tried) {
         const { from, was } = tried; tried = null;
@@ -131,12 +146,13 @@ const Play = (() => {
       settle(s) { hold = Math.max(hold, s); n = sum = 0; },            // a hitch is coming that says nothing about the phone
       tick(ms, dt) {
         if (hold > 0) { hold -= dt; return; }
+        if (renderer.isSoft) return;                                   // which sees to that itself
         sum += Math.min(ms, 100);
         if (++n < 40) return;
         const avg = sum / n; n = sum = 0;
         judge(avg);
       },
-      ratio: () => now,
+      ratio: () => now, anew,
     };
   })();
 
@@ -148,12 +164,15 @@ const Play = (() => {
     if (leaving) return;
     requestAnimationFrame(frame);
     const ms = now - last;
-    if (ms < 9.5 && !wiped) return;             // a 120 Hz screen: every other one is plenty, and half the battery
+    // A 120 Hz screen: every other one is plenty, and half the battery.
+    if (ms < 9.5 && !wiped) return;
     last = now;
     const dt = Math.min(0.05, ms / 1000);
     if (drawn !== MAP) { drawn = MAP; Fine.settle(2); }
 
-    Thumbs.tick(dt);
+    // Not while there is a tank to look after, unless the menu is over it anyway.
+    { const p = mine(), at = UI.at(); Picture.tick(!(p && p.alive && (at === 'play' || at === 'warm')) || UI.sheet() === 'menu'); }
+    Desk.tick(dt); Thumbs.tick(dt);
     if (Room.as === 'guest') {
       View.apply(dt);
       const p = mine();
@@ -173,7 +192,7 @@ const Play = (() => {
     ear = quiet ? { x: 999, z: 999, yaw: 0 } : { x: lerp(camera.position.x, eye.p.x, 0.6), z: lerp(camera.position.z, eye.p.z, 0.6), yaw: Cam.pose().yaw };
     UI.update(dt);
     Hud.update(dt, quiet && UI.now() !== 'out' ? null : eye.p || me, eye.yaw == null ? Cam.pose().yaw : eye.yaw);
-    Thumbs.paint(dt); Plan.tick();
+    Thumbs.paint(dt); Desk.paint(); Plan.tick();
     if (Room.as === 'host') sendMatch(dt);
     Fine.tick(ms, dt);
     if (wiped || !Plan.isOpen() || (skip = !skip)) renderer.render(scene, camera);
@@ -186,7 +205,7 @@ const Play = (() => {
     const at = UI.at();
     if (at === 'ready') return { way: 'front', who: me, p: me };
     if (at === 'play' || at === 'warm') {
-      if (Thumbs.scoped()) return { way: 'scope', who: me, p: me, yaw: Eye.yaw, pitch: Eye.pitch, zoom: Eye.zoom, kick: Thumbs.kick() };
+      if (Thumbs.aiming()) return { way: Thumbs.scoped() ? 'scope' : 'shoulder', who: me, p: me, yaw: Eye.yaw, pitch: Eye.pitch, zoom: Eye.zoom, kick: Thumbs.kick() };
       if (Thumbs.lobbing()) return { way: 'lob', who: me, p: me, yaw: Eye.yaw, dist: Eye.dist };
       return { way: 'chase', who: me, p: me, yaw: Eye.yaw, el: Eye.el };
     }
@@ -209,7 +228,7 @@ const Play = (() => {
     const q = new URLSearchParams(location.search), room = cleanCode(q.get('room'));
     ROLE = 'host';
     UI.hush();
-    const show = mapsFor('lastman'), key = show[(Math.random() * show.length) | 0].key;
+    const key = MAPS[(Math.random() * MAPS.length) | 0].key;
     loadMap(key);
     for (let i = 0; i < 6; i++) makePlayer('cpu', null, null);
     startSession({ mode: 'lastman', map: key, rounds: 99 });
@@ -220,6 +239,9 @@ const Play = (() => {
     if (Room.local) UI.startWith('', q.has('join'));
     if (location.protocol === 'file:') { UI.startMsg('Start the server first: node server.js'); return; }
     const name = memo.get('tp_name'), asked = room || (Room.local && q.has('join'));
+    // They come from the page of a big screen, where they have said that they want this one.
+    Room.own = keep.get('tp_own') === (room || 'here');
+    keep.set('tp_own', null);
     // The page was only reloaded: straight back to where it was.
     if (keep.get('tp_host') && !room && !q.has('join')) host(name || 'Player');
     else if (asked && keep.get('tp_in') === (room || 'here')) join(room, name || 'Player', true);

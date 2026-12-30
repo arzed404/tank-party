@@ -5,22 +5,26 @@
 
 // ---------------- The grid ----------------
 // `open` cells can be stood in, `edge` says which neighbours each one leads to,
-// and `home` marks the ones every spawn can drive to and drive back from.
-const NAV = { step: 1, n: 0, min: 0, open: null, h: null, edge: null, home: null, spawns: {}, starts: [], drops: [] };
+// `home` marks the ones every spawn can drive to and drive back from, and `brink` the
+// ones a tank might fall off: 2 right beside a drop, 1 one step away from it.
+const NAV = { step: 1, n: 0, min: 0, open: null, h: null, edge: null, home: null, brink: null, spawns: {}, starts: [], drops: [] };
 const NAV_DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
-// Would the driving rules let a tank go straight from one spot to the other?
-function canDrive(x0, z0, y0, x1, z1) {
+// Would the driving rules let a tank go straight from one spot to the other? They let it
+// drop off a ledge; with `keep` that does not count.
+function canDrive(x0, z0, y0, x1, z1, keep) {
   const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.18);
   let px = x0, pz = z0, y = y0;
   for (let i = 1; i <= n; i++) {
     const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n;
     if (!canStep(px, pz, x, z, y)) return false;
-    px = x; pz = z; y = groundHeight(x, z);
+    const g = groundHeight(x, z);
+    if (keep && g < y - 0.5) return false;
+    px = x; pz = z; y = g;
   }
   return true;
 }
 function buildNav() {
-  NAV.min = -ARENA; NAV.n = Math.ceil(ARENA * 2 / NAV.step) + 1;
+  NAV.min = -ARENA; NAV.n = Math.ceil(ARENA * 2 / NAV.step) + 1; NAV.home = null;
   const n = NAV.n, open = NAV.open = new Uint8Array(n * n), h = NAV.h = new Float32Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const x = NAV.min + i * NAV.step, z = NAV.min + j * NAV.step, k = j * n + i;
@@ -28,51 +32,59 @@ function buildNav() {
     const y = h[k] = groundHeight(x, z);
     if (y < CFG.floor || wallPush(x, z, y) || voidPush(x, z)) continue;
     let blocked = false;
-    for (const o of obstacles) {
+    for (const o of obstaclesNear(x, z)) {
       if (o.top < y + 0.35 || o.base > y + 2) continue;
       if (insideObstacle(o, x, z, CFG.tankR - 0.1)) { blocked = true; break; }
     }
     if (!blocked) open[k] = 1;
   }
   // Which neighbours each cell leads to. It is one-way: you can drop, not climb.
-  const edge = NAV.edge = new Uint8Array(n * n);
+  const edge = NAV.edge = new Uint8Array(n * n), brink = NAV.brink = new Uint8Array(n * n);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const k = j * n + i;
     if (!open[k]) continue;
     NAV_DIRS.forEach(([di, dj], d) => {
       const a = i + di, b = j + dj;
-      if (a < 0 || b < 0 || a >= n || b >= n || !open[b * n + a]) return;
+      if (a < 0 || b < 0 || a >= n || b >= n) return;
+      if (h[b * n + a] < h[k] - 0.7) brink[k] = 2;
+      if (!open[b * n + a]) return;
       if (di && dj && (!open[j * n + a] || !open[b * n + i])) return;
       if (canDrive(NAV.min + i, NAV.min + j, h[k], NAV.min + a, NAV.min + b)) edge[k] |= 1 << d;
     });
   }
+  for (let k = n + 1; k < n * n - n - 1; k++) if (open[k] && !brink[k] && NAV_DIRS.some(([di, dj]) => brink[k + di + dj * n] > 1)) brink[k] = 1;
 }
 const navCell = v => clamp(Math.round((v - NAV.min) / NAV.step), 0, NAV.n - 1);
-// The nearest cell a tank can stand in, preferring one on the same level.
+// The nearest cell a tank can stand in: rather one on the same level than one up on the
+// ramp beside it, and rather one with a way out than a nook it has squeezed into.
 function navNearest(x, z, y) {
   const n = NAV.n, ci = navCell(x), cj = navCell(z);
   let best = -1, bd = 1e9;
-  for (let r = 0; r <= 5 && best < 0; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
-    const i = ci + di, j = cj + dj;
-    if (i < 0 || j < 0 || i >= n || j >= n || !NAV.open[j * n + i]) continue;
-    const d = Math.hypot(NAV.min + i - x, NAV.min + j - z) + Math.abs(NAV.h[j * n + i] - y) * 3;
-    if (d < bd) { bd = d; best = j * n + i; }
+  for (let r = 0; r <= 6 && r - 0.5 < bd; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
+    if (Math.abs(di) < r && Math.abs(dj) < r) continue;                // those were looked at before
+    const i = ci + di, j = cj + dj, k = j * n + i;
+    if (i < 0 || j < 0 || i >= n || j >= n || !NAV.open[k]) continue;
+    const d = Math.hypot(NAV.min + i - x, NAV.min + j - z) + Math.abs(NAV.h[k] - y) * 3 + (NAV.home && !NAV.home[k] ? 3 : 0);
+    if (d < bd) { bd = d; best = k; }
   }
   return best;
 }
 // Is the straight line between two spots clear, all the way, for a whole tank?
 // Both edges of the hull are checked as well as the middle, so a short cut never
-// clips the end of a wall.
+// clips the end of a wall or runs along the edge of a deck.
 function navClear(x0, z0, y0, x1, z1) {
   const L = Math.hypot(x1 - x0, z1 - z0), steps = Math.ceil(L / 0.5);
   if (!steps) return true;
   const ox = -(z1 - z0) / L * 0.45, oz = (x1 - x0) / L * 0.45;
   for (let i = 1; i <= steps; i++) {
     const x = x0 + (x1 - x0) * i / steps, z = z0 + (z1 - z0) * i / steps;
-    for (let side = -1; side <= 1; side++)
-      if (!NAV.open[navCell(z + oz * side) * NAV.n + navCell(x + ox * side)]) return false;
+    const y = NAV.h[navCell(z) * NAV.n + navCell(x)];
+    for (let side = -1; side <= 1; side++) {
+      const k = navCell(z + oz * side) * NAV.n + navCell(x + ox * side);
+      if (!NAV.open[k] || NAV.h[k] < y - 0.7) return false;
+    }
   }
-  return canDrive(x0, z0, y0, x1, z1);
+  return canDrive(x0, z0, y0, x1, z1, true);
 }
 // Which ground somebody can see, and so shoot at: worked out four metres at a
 // time, as it is asked for, and good for a second or so.
@@ -141,7 +153,7 @@ function navPath(from, to, foe) {
     for (let d = 0; d < 8; d++) {
       if (!(ways & (1 << d))) continue;
       const m = k + NAV_DIRS[d][0] + NAV_DIRS[d][1] * n;
-      const step = d > 3 ? 1.414 : 1;
+      const step = (d > 3 ? 1.414 : 1) * (NAV.brink[m] > 1 ? 2 : 1);
       const cost = g[k] + (eye && inSight(eye, NAV.min + (m % n) * NAV.step, NAV.min + ((m / n) | 0) * NAV.step, NAV.h[m]) ? step * EXPOSED : step);
       if (cost < g[m] - 1e-3) { g[m] = cost; came[m] = k; push(cost + heur(m), m); }
     }
@@ -191,7 +203,6 @@ function fanSpot(b, i) {
 }
 function buildTeamSpots() {
   NAV.spawns = {};
-  if (!MAP.zones) return;
   const n = NAV.n;
   const around = (b, places) => {
     const y = groundHeight(b.x, b.z), taken = [];

@@ -1,5 +1,6 @@
 'use strict';
-// A phone that plays (play.html): its pages and panels. The start page, the
+// A phone that plays (play.html), or a computer that plays the same way: its pages and
+// panels. The start page, the
 // lobby, choosing a gun, being out of it, the table at the end. Which of them is
 // up follows from how the match stands, looked at afresh every frame, so there is
 // nothing to keep in step. The engine calls some of these functions by name, the
@@ -12,7 +13,11 @@ const Room = {
   local: false,                // served from a PC on this Wi-Fi: one game, and no code
   tv: false,                   // somebody else's game, on a big screen
   warm: false,                 // driving around while the lobby waits
+  own: false,                  // they have said already that they want the picture here
 };
+// Is it played with a mouse and keys (play-keys.js), or with thumbs? The page finds out
+// before it draws anything. What only one of them is told is marked .ondesk or .onphone.
+const atDesk = () => document.documentElement.classList.contains('desk');
 // This player's own tank.
 function mine() { return Room.as === 'host' ? players.find(p => p.kind === 'touch') : Room.as === 'guest' ? players.find(p => p.own) : undefined; }
 
@@ -22,7 +27,8 @@ const Do = {
   put(msg, here) { const p = mine(); if (!p) return; if (Room.as === 'host') here(p); else View.sendInput(JSON.stringify(msg)); },
   ready() { Do.put({ t: 'ready' }, setReady); },
   spawn() { Do.put({ t: 'spawn' }, spawnNow); },
-  gun(w) { const p = mine(); if (p && Room.as === 'guest') p.weapon = w; Do.put({ t: 'weapon', w }, q => pickGun(q, w)); },
+  // `ahead`: in the middle of a life it is for the next one, and it does not stop the clock when they are out.
+  gun(w, ahead) { const p = mine(); if (p && Room.as === 'guest' && !(ahead && phase === 'play' && p.alive)) p.weapon = w; Do.put({ t: 'weapon', w, q: ahead ? 1 : undefined }, q => pickGun(q, w, ahead)); },
   side(v) { Do.put({ t: 'team', v }, p => pickSide(p, v)); },
   fix() { Do.put({ t: 'use', k: 'h' }, p => useAbility(p, 'h')); },
   call(x, z) { Do.put({ t: 'call', x: +x.toFixed(2), z: +z.toFixed(2) }, p => callAirStrike(p, x, z)); },
@@ -120,17 +126,17 @@ const zoneLetter = z => 'ABCDEF'[zones.indexOf(z)] || '';
 // Something out of a crate. Only your own is worth a line across the screen, and
 // not over the menu.
 function popup(p, def) {
-  if (p === mine() && !UI.sheet()) UI.toast(def.name, def.key === 'strike' ? 'Tap the jet when you want it' : def.does, def.css, 2.4, def.key);
+  if (p === mine() && !UI.sheet()) UI.toast(def.name, def.key === 'strike' ? (atDesk() ? `Press ${KeyName.of(KB_SCHEMES[0].call)} when you want it` : 'Tap the jet when you want it') : def.does, def.css, 2.4, def.key);
 }
 
 // ---------------- Pages ----------------
 const UI = (() => {
-  const GUN_LINE = { cannon: 'Fires the fastest', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
+  const GUN_LINE = { cannon: 'Quick, with an aim', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
   const ON = {                               // what is up when
     '#start': ['start'], '#wait': ['wait'], '#ask': ['ask'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
     '#hud': ['warm', 'play', 'dead', 'out', 'watch'], '#touch': ['warm', 'play'], '#warmOut': ['warm'],
   };
-  let was = '', due = 0, outFor = 0, by = null, sheet = '', noted = false;
+  let was = '', since = 0, due = 0, outFor = 0, by = null, sheet = '', noted = false;
 
   function at() {
     if (!Room.as) return 'start';
@@ -153,12 +159,13 @@ const UI = (() => {
     if (p && p.alive) by = null;
     const now = at();
     if (now !== was) {
-      was = now;
+      was = now; since = performance.now();
       document.body.dataset.at = now;
       for (const id in ON) show(id, ON[id].includes(now));
       if (sheet === 'setup' && now !== 'lobby' && now !== 'over') close();
       if (sheet === 'menu' && !ON['#hud'].includes(now)) close();
       if (now === 'lobby' || now === 'over' || now === 'ready') { Room.warm = false; $('#feed').textContent = ''; }
+      if (now === 'start' && atDesk() && !nameIn.value) nameIn.focus({ preventScroll: true });      // there a keyboard is not in the way
       due = 0;
     }
     if ((due -= dt) <= 0) { due = 0.12; paint(now); }
@@ -219,10 +226,18 @@ const UI = (() => {
     codeIn.blur();
     Play.join(code, keepName());
   });
-  nameIn.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nameIn.blur(); } });
+  nameIn.addEventListener('keydown', e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault(); nameIn.blur();
+    if (!atDesk()) return;
+    // There Enter goes on to the next thing.
+    if (!$('#codeForm').hidden) { if (codeIn.value) $('#codeForm').requestSubmit(); else codeIn.focus(); }
+    else if ($('#hostBtn').hidden) $('#joinBtn').click();
+    else $('#hostBtn').focus();
+  });
   // The keyboard takes the lower half: what is being typed moves up out of its way.
   for (const el of [nameIn, codeIn]) {
-    el.addEventListener('focus', () => document.body.classList.add('typing'));
+    el.addEventListener('focus', () => document.body.classList.toggle('typing', !atDesk()));
     el.addEventListener('blur', () => setTimeout(() => { if (![nameIn, codeIn].includes(document.activeElement)) { document.body.classList.remove('typing'); scrollTo(0, 0); } }, 60));
   }
 
@@ -237,7 +252,7 @@ const UI = (() => {
   let offer = null;
   function found(m, go) {
     Room.tv = !!m.tv;
-    if (m.tv) { offer = go; put('#askS', Room.code ? `Room <b>${esc(Room.code)}</b> is on a big screen` : 'This game is on a big screen'); return; }
+    if (m.tv && !Room.own) { offer = go; put('#askS', Room.code ? `Room <b>${esc(Room.code)}</b> is on a big screen` : 'This game is on a big screen'); return; }
     if (m.by) $('#waitT').innerHTML = `Joining ${own(m.by)} game`;
     Play.settled(); go();
   }
@@ -272,7 +287,7 @@ const UI = (() => {
     put('#inviteS', !Room.url ? 'Opening a room...' : Room.code ? `Scan it, or type the code at ${esc(location.host)}` : `Same Wi-Fi: ${esc(Room.url.replace(/^https?:\/\/|\?join$/g, ''))}`);
     show('#invite .row', !!Room.url);
     put('#count', `${rows.length} / ${CFG.maxPlayers}`);
-    put('#slots', rows.map(r => `<li class="${r.here ? '' : 'off '}${r.me ? 'me' : r.cpu ? 'cpu' : ''}" style="--c:${r.p.color}"><b>${esc(r.p.name)}</b>${r.me ? '<small>you</small>' : ''}${r.here ? '' : '<small>away</small>'}${r.boss ? icon('crown') : r.cpu ? icon('cpu') : r.me ? '' : icon('phone')}${host && !r.me ? `<button type="button" data-rm="${r.p.colorIdx}" aria-label="Remove ${esc(r.p.name)}">${icon('x')}</button>` : ''}</li>`).join('')
+    put('#slots', rows.map(r => `<li class="${r.here ? '' : 'off '}${r.me ? 'me' : r.cpu ? 'cpu' : ''}" style="--c:${r.p.color}"><b>${esc(r.p.name)}</b>${r.me ? '<small>you</small>' : ''}${r.here ? '' : '<small>away</small>'}${r.boss ? icon('crown') : r.cpu ? icon('cpu') : r.me ? '' : icon(r.p.desk ? 'screen' : 'phone')}${host && !r.me ? `<button type="button" data-rm="${r.p.colorIdx}" aria-label="Remove ${esc(r.p.name)}">${icon('x')}</button>` : ''}</li>`).join('')
       + (host && !full ? `<li class="add"><button type="button" data-cpu="1">${icon('plus')}CPU tank</button></li>` : ''));
     paintMatch(host ? choice() : View.nextUp());
     const go = $('#goBtn');
@@ -297,12 +312,13 @@ const UI = (() => {
     const p = players.find(q => q.colorIdx === +b.dataset.rm);
     if (!p) return;
     if (p.kind === 'cpu') { kick(p); return; }
-    note({ t: `Remove ${p.name}?`, s: 'Their phone goes back to its start page.', go: ['Remove', () => kick(p)], no: ['Keep', () => {}] });
+    note({ t: `Remove ${p.name}?`, s: 'They go back to the start page.', go: ['Remove', () => kick(p)], no: ['Keep', () => {}] });
   });
   $('#matchBtn').addEventListener('click', () => { if (Room.as === 'host') openSetup(); });
   $('#goBtn').addEventListener('click', () => { if (canStart()) { buzz(20); Play.goFull(); begin(); } });
   $('#warmBtn').addEventListener('click', () => { Room.warm = true; Play.goFull(); });
-  $('#warmOut').addEventListener('click', () => { Room.warm = false; });
+  const home = () => { Room.warm = false; };
+  $('#warmOut').addEventListener('click', home);
   $('#lobOut').addEventListener('click', () => {
     if (Room.as === 'host' && players.some(p => p.kind === 'pad')) note({ t: 'Close the game?', s: 'Everybody in it is sent home.', go: ['Close it', () => Play.quit()], no: ['Stay', () => {}] });
     else Play.quit();
@@ -310,7 +326,7 @@ const UI = (() => {
   $('#shareBtn').addEventListener('click', share); $('#meShare').addEventListener('click', share);
   $('#copyBtn').addEventListener('click', copy);
   async function share() {
-    if (!navigator.share) { copy(); return; }
+    if (!navigator.share || atDesk()) { copy(); return; }
     try { await navigator.share({ title: 'Tank Party', text: Room.code ? `Tank battle! Room code ${Room.code}` : 'Tank battle!', url: Room.url }); }
     catch (e) { if (e.name !== 'AbortError') copy(); }
   }
@@ -332,7 +348,7 @@ const UI = (() => {
   const lenOf = () => clamp(pick.len[MODE_KEYS.indexOf(pick.mode)] | 0, 0, MODES[pick.mode].lengths.length - 1);
   function settle() {
     if (!MODES[pick.mode]) pick.mode = 'lastman';
-    if (pick.map !== 'mix' && !mapsFor(pick.mode).some(m => m.key === pick.map)) pick.map = mapsFor(pick.mode)[0].key;
+    if (pick.map !== 'mix' && !mapByKey(pick.map)) pick.map = MAPS[0].key;
     if (!(pick.teams >= 2 && pick.teams <= MAX_TEAMS)) pick.teams = 2;
   }
   const teamsNow = () => clamp(pick.teams, 2, clamp(players.length, 2, MAX_TEAMS));
@@ -344,7 +360,7 @@ const UI = (() => {
     const mode = MODES[pick.mode], most = Math.min(MAX_TEAMS, players.length);
     put('#modeHint', MODE_LINE[pick.mode]);             // on a screen too low for a line in every card
     put('#modeCards', MODE_KEYS.map(k => `<button type="button" data-mode="${k}" aria-pressed="${pick.mode === k}"><b>${MODES[k].name}</b><span>${MODE_LINE[k]}</span></button>`).join(''));
-    put('#mapCards', [...mapsFor(pick.mode), MIX].map(m => `<button type="button" class="map" data-map="${m.key}" aria-pressed="${pick.map === m.key}"><span class="art" style="background-image:url(img/arena-${m.key}.webp)"></span><b>${m.name}</b>${m === MIX ? '<span>A new one every round</span>' : ''}</button>`).join(''));
+    put('#mapCards', [...MAPS, MIX].map(m => `<button type="button" class="map" data-map="${m.key}" aria-pressed="${pick.map === m.key}"><span class="art" style="background-image:url(img/arena-${m.key}.webp)"></span><b>${m.name}</b>${m === MIX ? '<span>A new one every round</span>' : ''}</button>`).join(''));
     put('#lenK', mode.rounds ? 'Rounds' : `First to (${mode.unit})`);
     put('#lenSeg', mode.lengths.map((l, i) => `<button type="button" data-len="${i}" aria-pressed="${lenOf() === i}">${mode.rounds ? l[1] : `${l[1]}<small>${mmss(l[2])}</small>`}</button>`).join(''));
     show('#teamRow', mode.teams);
@@ -369,9 +385,9 @@ const UI = (() => {
   // ---- before a round ----
   const pct = w => Math.round(w.dmg * w.pellets * 100) + '%';
   const range = w => { const r = gunReach(w); return r > 200 ? 'Any' : Math.round(r) + ' m'; };
-  const guns = now => WEAPON_KEYS.map(k => {
+  const guns = now => WEAPON_KEYS.map((k, i) => {
     const w = WEAPONS[k];
-    return `<button type="button" class="gun" data-gun="${k}" aria-pressed="${now === k}" style="--c:${w.tint}"><b>${w.name}</b><p>${GUN_LINE[k]}</p>
+    return `<button type="button" class="gun" data-gun="${k}" aria-pressed="${now === k}" style="--c:${w.tint}"><b><kbd>${i + 1}</kbd>${w.name}</b><p>${GUN_LINE[k]}</p>
       <dl><div><dt>Hit</dt><dd>${pct(w)}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload.toFixed(1)} s</dd></div></dl></button>`;
   }).join('');
   function paintReady() {
@@ -388,7 +404,7 @@ const UI = (() => {
     put('#rSides', !match.teams ? '' : TEAMS.slice(0, match.teamCount).map((t, n) => `<button type="button" data-side="${n}" aria-pressed="${me.team === n}" style="--c:${t.hex}">${t.name} <small>${sideCount(n)}</small></button>`).join(''));
     put('#rGuns', guns(me.weapon));
     const go = $('#rGo');
-    go.disabled = me.ready; put(go, me.ready ? icon('check') + 'Ready' : 'Start');
+    go.disabled = me.ready; put(go, me.ready ? icon('check') + 'Ready' : 'Start<kbd>Space</kbd>');
     show('#rForce', host && me.ready && left.length > 0 && !stuck);
     put('#rForce', `Go without ${left.length === 1 ? esc(left[0].p.name) : 'them'}`);
   }
@@ -413,6 +429,7 @@ const UI = (() => {
   $('#out').addEventListener('pointerdown', e => {             // on the way down: this one is always in a hurry
     const b = e.target.closest('button'); if (!b) return;
     e.preventDefault(); buzz(15);
+    if (atDesk() && performance.now() - since < 350) return;   // that click was still meant for the gun
     if (b.dataset.gun) Do.gun(b.dataset.gun); else Do.spawn();
     stale();
   });
@@ -459,22 +476,43 @@ const UI = (() => {
   $('#ovGo').addEventListener('click', () => { buzz(20); begin(); });
 
   // ---- the menu ----
+  // A thumb and a mouse each have a speed of their own.
   const sens = $('#sens');
-  const Opt = { sens: clamp(+memo.get('tp_sens') || 100, 50, 180), mute: memo.get('tp_mute') === '1' };
-  sens.value = Opt.sens;
+  const Opt = { sens: clamp(+memo.get('tp_sens') || 100, 50, 180), mouse: clamp(+memo.get('tp_mouse') || 100, 20, 300), mute: memo.get('tp_mute') === '1' };
+  const speed = () => (atDesk() ? Opt.mouse : Opt.sens);
   function paintMenu() {
     const host = Room.as === 'host', d = modeDef(), lobby = phase === 'lobby';
     put('#meT', lobby ? 'Menu' : d.rounds ? `Round ${round} of ${match.rounds}` : d.name);
-    $('#sensN').textContent = Opt.sens + '%';
+    paintSens(); show('#meVoice', canTalk());
     put('#muteBtn', Opt.mute ? icon('mute') + 'Off' : icon('sound') + 'On');
+    paintCard();
     show('#meCode', !!Room.url); put('#meCode span', Room.code ? `Room code <b>${esc(Room.code)}</b>` : 'Room for one more?');
     put('#meTable', lobby ? '' : `<tr><th>Player</th><th>Kills</th><th>Lost</th></tr>` + ranking().map(p => `<tr class="${p === mine() ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join(''));
     $('#menu').classList.toggle('bare', lobby);
     $('#meOut').textContent = lobby ? (host ? 'Close the game' : 'Leave the game') : host ? 'End the match' : 'Leave the game';
   }
-  $('#menuBtn').addEventListener('click', () => { sheet = 'menu'; $('#menu').hidden = false; $('#toast').hidden = true; paintMenu(); });
+  // The graphics card: what it is called, and whether it has let us down. On a phone only if it has.
+  function paintCard() {
+    const c = Picture.state(), n = c.stops, often = n > 2 ? `${n} times` : ['', 'once', 'twice'][n];
+    show('#meCard', atDesk() || !!n || c.off);
+    put('#meCard small', esc(c.off ? 'Off: a simpler picture, drawn without it' : n ? `Stopped ${often} today${c.rest ? '. It rests for half an hour' : c.on ? ', so it has less to do now' : ''}` : c.on ? c.name : 'This browser has none to offer'));
+    put('#cardBtn', c.on ? 'On' : 'Off');
+  }
+  $('#cardBtn').addEventListener('click', () => {
+    const on = !Picture.state().on;
+    if (!Picture.set(on)) toast('Not available', 'Load the page again and it may be', '#ffb04a', 3);
+    paintMenu();
+  });
+  function menu() { if (sheet || !ON['#hud'].includes(was)) return; sheet = 'menu'; $('#menu').hidden = false; $('#toast').hidden = true; paintMenu(); }
+  $('#menuBtn').addEventListener('click', menu);
   $('#meGo').addEventListener('click', close);
-  sens.addEventListener('input', () => { Opt.sens = +sens.value; memo.set('tp_sens', Opt.sens); $('#sensN').textContent = Opt.sens + '%'; });
+  function paintSens() {
+    const [low, high] = atDesk() ? [20, 300] : [50, 180];
+    if (+sens.min !== low) { sens.min = low; sens.max = high; }
+    if (+sens.value !== speed()) sens.value = speed();
+    $('#sensN').textContent = speed() + '%';
+  }
+  sens.addEventListener('input', () => { const v = +sens.value; if (atDesk()) memo.set('tp_mouse', Opt.mouse = v); else memo.set('tp_sens', Opt.sens = v); paintSens(); });
   $('#muteBtn').addEventListener('click', () => { Opt.mute = !Opt.mute; memo.set('tp_mute', Opt.mute ? '1' : '0'); hush(); paintMenu(); });
   function hush() { muted = Opt.mute; if (muted) players.forEach(stopTone); }
   $('#meOut').addEventListener('click', () => {
@@ -491,6 +529,9 @@ const UI = (() => {
   Voice.mount($('#lobby .tools'), { cls: 'tool flat', first: true });
   Voice.mount($('#crew'), { cls: 'tool tall' });
   Voice.mount($('#over .tools'), { cls: 'tool', first: true });
+  // With the pointer held for aiming, the one over the picture cannot be clicked.
+  const inMenu = Voice.mount($('#meVoice'), { cls: 'tool', label: true });
+  const canTalk = () => !inMenu.hidden;
 
   // ---- a word ----
   // One question or one piece of news, over everything else.
@@ -503,11 +544,12 @@ const UI = (() => {
     $('#note').hidden = false;
   }
   function answer(f) { noted = false; $('#note').hidden = true; if (f) f(); }
+  const reply = yes => { if (noted) $(yes || $('#nNo').hidden ? '#nGo' : '#nNo').click(); };
   $('#nGo').addEventListener('click', () => answer(onGo)); $('#nNo').addEventListener('click', () => answer(onNo));
   // Something happened to this phone in somebody else's game.
   let done = false;                             // out of that game: whatever else comes in is old news
   function news(what, v) {
-    if (what === 'nap') { if (!done) line(v ? `${Room.tv ? 'The big screen' : own(boss()) + ' phone'} is in the background. The match goes on when it is back.` : ''); return; }
+    if (what === 'nap') { if (!done) line(v ? `${Room.tv ? 'The big screen' : own(boss()) + ' game'} is in the background. The match goes on when it is back.` : ''); return; }
     if (what === 'nohost') { status(Room.local ? 'Nobody is hosting on this network yet. Still looking...' : 'The host is out of reach. Still trying...'); return; }
     done = true; line('');
     if (what === 'end') note({ t: 'Game closed', s: 'Whoever was hosting has ended the session.', go: ['OK', () => Play.quit()] });
@@ -522,7 +564,7 @@ const UI = (() => {
   let toastT = 0;
   function toast(title, text, color, secs, ic) {
     const el = $('#toast');
-    el.innerHTML = `${ic ? icon({ shield: 'shield', kill: 'kill', hole: 'hole', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
+    el.innerHTML = `${ic ? icon({ shield: 'shield', kill: 'kill', hole: 'hole', rapid: 'rapid', strike: 'jet', speed: 'speed' }[ic] || 'check') : ''}<b>${esc(title)}</b>${text ? `<span>${esc(text)}</span>` : ''}`;
     el.style.setProperty('--c', color || '#ffd34d');
     el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
     clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, (secs || 2) * 1000);
@@ -531,7 +573,8 @@ const UI = (() => {
   function stale() { due = 0; }
   return {
     at, update, stale, line, status, waiting, found, opened, startWith, startMsg, choice, fell, watched, news, note, toast, hush, close,
-    busy: () => !!sheet || noted, sheet: () => sheet, sens: () => Opt.sens / 100, killer: () => by, now: () => was,
+    menu, home, reply, nextEye, canTalk, noted: () => noted, age: () => performance.now() - since,      // for the keys
+    busy: () => !!sheet || noted, sheet: () => sheet, sens: () => speed() / 100, killer: () => by, now: () => was,
   };
 })();
 

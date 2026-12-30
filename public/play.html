@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>Tank Party</title>
 <script>
-// This page is played with thumbs. At a computer the same room is better watched and
-// played on the big-screen page, which has keys and a mouse. A laptop whose screen can
-// be touched as well is still a computer: what it is mostly worked with is a mouse.
+// This page is played with two thumbs, or at a computer with a mouse and keys
+// (play-keys.js). A laptop whose screen can be touched as well is still a computer: what
+// it is mostly worked with is a mouse. With ?here in the URL it is the thumbs, wherever.
 (function () {
   try {
     if (/[?&]here(=|&|$)/.test(location.search)) return;
     var phone = /iPhone|iPod|Android|Mobi/i.test(navigator.userAgent || '') || Math.min(screen.width, screen.height) < 600;
     var touch = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches;
-    if (!touch || (!phone && matchMedia('(hover: hover) and (pointer: fine)').matches)) location.replace('/' + location.search);
+    if (!touch || (!phone && matchMedia('(hover: hover) and (pointer: fine)').matches)) document.documentElement.classList.add('desk');
   } catch (e) {}
 })();
 </script>
@@ -53,11 +53,15 @@
   <symbol id="i-wheel" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 9.3a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zM12 14.7V21M9.5 11 3.6 9.2M14.5 11l5.9-1.8"/></symbol>
   <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 1.8 20.5 5v6.4c0 5.2-3.5 9-8.5 10.9-5-1.9-8.5-5.7-8.5-10.9V5z"/></symbol>
   <symbol id="i-hole" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" d="M11 12a1.5 1.5 0 0 1 3 0 3 3 0 0 1-6 0 4.5 4.5 0 0 1 9 0 6 6 0 0 1-12 0 7.8 7.8 0 0 1 15.6 0"/></symbol>
+  <symbol id="i-rapid" viewBox="0 0 24 24"><path d="M2.8 21.5v-10c0-3 .8-5.6 2-8 1.2 2.4 2 5 2 8v10zM10 21.5v-10c0-3 .8-5.6 2-8 1.2 2.4 2 5 2 8v10zM17.2 21.5v-10c0-3 .8-5.6 2-8 1.2 2.4 2 5 2 8v10z"/></symbol>
   <symbol id="i-speed" viewBox="0 0 24 24"><path d="M14.5 1.5 4.5 13.7h6L8.8 22.5 19.5 9.6h-6.4z"/></symbol>
   <symbol id="i-kill" viewBox="0 0 24 24"><path d="M12 2c-5.3 0-9 3.6-9 8.4 0 3 1.5 5.4 3.8 6.7V20a1.5 1.5 0 0 0 1.5 1.5h7.4a1.5 1.5 0 0 0 1.5-1.5v-2.9c2.3-1.3 3.8-3.7 3.8-6.7C21 5.6 17.3 2 12 2zM8.3 9.2a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zm7.4 0a2.2 2.2 0 1 1 0 4.4 2.2 2.2 0 0 1 0-4.4zM12 13.9l1.3 2.7h-2.6z"/></symbol>
   <symbol id="i-sound" viewBox="0 0 24 24"><path d="M3 8.7h4.2L13 4v16l-5.8-4.7H3z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.3 8.8a4.5 4.5 0 0 1 0 6.4M19 6a8.5 8.5 0 0 1 0 12"/></symbol>
   <symbol id="i-mute" viewBox="0 0 24 24"><path d="M3 8.7h4.2L13 4v16l-5.8-4.7H3z"/><path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M16.5 9.5l5 5M21.5 9.5l-5 5"/></symbol>
   <symbol id="i-turn" viewBox="0 0 24 24"><rect x="2.5" y="7" width="8" height="13.5" rx="1.8" fill="none" stroke="currentColor" stroke-width="2"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M13.5 20.5h6A1.5 1.5 0 0 0 21 19v-5a1.5 1.5 0 0 0-1.5-1.5h-6M13 4c3.3 0 5.3 1.5 5.7 4.5M16.5 6.8l2.3 2 2-2.3"/></symbol>
+  <symbol id="i-mouse" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M12 2.6a6.4 6.4 0 0 0-6.4 6.4v6a6.4 6.4 0 0 0 12.8 0V9A6.4 6.4 0 0 0 12 2.6zM12 6.4v4"/></symbol>
+  <symbol id="i-rmb" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.2" d="M12 2.6a6.4 6.4 0 0 0-6.4 6.4v6a6.4 6.4 0 0 0 12.8 0V9A6.4 6.4 0 0 0 12 2.6z"/><path d="M12.8 2.6c3.3.4 5.6 3 5.6 6.4v2.6h-5.6z"/></symbol>
+  <symbol id="i-full" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
   <symbol id="i-crown" viewBox="0 0 24 24"><path d="M2.5 7.5 7.3 11 12 4l4.7 7 4.8-3.5L19.7 18H4.3zM4.3 19.5h15.4v2H4.3z"/></symbol>
 </svg>
 
@@ -72,12 +76,13 @@
   <svg id="sight" viewBox="-40 -40 80 80" aria-hidden="true">
     <circle class="load" r="19" pathLength="100"/>
     <g class="cross"><path class="edge" d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><path d="M0-15v7M0 15V8M-15 0h7M15 0H8"/><circle class="edge" r="2.1"/><circle class="dot" r="1.5"/></g>
+    <g class="quick"><circle cx="-8" cy="28" r="2.6"/><circle cy="28" r="2.6"/><circle cx="8" cy="28" r="2.6"/></g>
     <path class="no" d="M-8-8 8 8M8-8-8 8"/>
     <path class="mark" d="M-15-15l7 7M15-15l-7 7M-15 15l7-7M15 15l-7-7"/>
   </svg>
   <canvas id="radar"></canvas>
   <div id="top"><div id="score"></div><div id="objs"></div></div>
-  <button id="menuBtn" type="button" aria-label="Menu"><svg><use href="#i-menu"/></svg></button>
+  <button id="menuBtn" type="button" aria-label="Menu"><kbd>Esc</kbd><svg><use href="#i-menu"/></svg></button>
   <div id="feed"></div>
   <div id="vital"><div id="chips"></div><div class="hp"><i></i><b></b></div><span id="hpNum"></span></div>
 </div>
@@ -93,6 +98,8 @@
     <path class="bold" d="M-190 0h-1M-190 0H-88M190 0H88M0 190V88"/>
     <path class="tick" d="M-60-4v8M-43-4v8M43-4v8M60-4v8M-4 43h8M-6 60h12M-4 77h8"/>
     <circle class="dot" r="2.2"/>
+    <circle class="load" r="34" pathLength="100"/>
+    <g class="quick"><circle cx="-15" cy="-54" r="4.6"/><circle cy="-54" r="4.6"/><circle cx="15" cy="-54" r="4.6"/></g>
     <path class="mark" d="M-24-24l12 12M24-24l-12 12M-24 24l12-12M24 24l-12-12"/>
   </svg>
   <div class="read"><b></b><span></span></div>
@@ -111,22 +118,25 @@
   <button id="fire" type="button" aria-label="Fire"><svg class="ring"><circle pathLength="100"/></svg><svg class="ic"><use href="#i-fire"/></svg></button>
   <div id="tip" hidden></div>
 </div>
+<!-- At a computer: the keys along the bottom, and what is ready. -->
+<div id="keys" hidden></div>
 
 <!-- ============ The strike map ============ -->
 <div id="plan" hidden>
   <canvas></canvas>
-  <div class="side"><h2><svg><use href="#i-jet"/></svg>Air strike</h2><p id="planTip"></p><button id="drop" class="btn main" type="button">Drop</button><button id="planBack" class="btn ghost" type="button">Not now</button></div>
+  <div class="side"><h2><svg><use href="#i-jet"/></svg>Air strike</h2><p id="planTip"></p><button id="drop" class="btn main" type="button">Drop<kbd>Click</kbd></button><button id="planBack" class="btn ghost" type="button">Not now<kbd data-key="KeyE">E</kbd></button></div>
 </div>
 
 <!-- ============ Start ============ -->
 <section id="start" class="page" hidden>
-  <div class="brand"><h1>Tank <em>Party</em></h1><p id="tagline">Everybody plays on their own phone. No big screen needed.</p></div>
+  <div class="brand"><h1>Tank <em>Party</em></h1><p id="tagline"><span class="onphone">Everybody plays on their own phone. No big screen needed.</span><span class="ondesk">From right behind your own tank. The mouse aims, the keys drive.</span></p></div>
   <div class="forms">
     <label class="field" for="name"><span>Your name</span><input id="name" type="text" maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" placeholder="Player"></label>
     <div class="row" id="pick"><button id="hostBtn" class="btn main big" type="button">Host a game</button><button id="joinBtn" class="btn big" type="button">Join a game</button></div>
     <form class="row" id="codeForm" hidden><button id="codeBack" class="btn ghost big sq" type="button" aria-label="Back"><svg><use href="#i-left"/></svg></button><input id="code" type="text" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" placeholder="CODE" aria-label="Room code"><button class="btn main big" type="submit">Join</button></form>
     <p id="startMsg" role="status"></p>
-    <p id="tvTip"><svg><use href="#i-screen"/></svg>Got a TV or laptop? Open this site on it, then join with its code</p>
+    <p id="tvTip" class="onphone"><svg><use href="#i-screen"/></svg>Got a TV or laptop? Open this site on it, then join with its code</p>
+    <p id="deskTip" class="ondesk">Your friends join on their phones, or at a computer like you.<a href="/"><svg><use href="#i-screen"/></svg>Everybody round this one screen instead</a></p>
     <p id="homeTip" hidden><svg><use href="#i-share"/></svg>For full screen, tap Share, then Add to Home Screen</p>
   </div>
 </section>
@@ -136,20 +146,20 @@
 <section id="ask" class="page" hidden>
   <div><h2>How do you want to play?</h2><p id="askS"></p></div>
   <div class="ways">
-    <button id="askPad" class="way" type="button"><svg><use href="#i-pad"/></svg><span><b>As the controller</b><i>Watch the big screen, steer from here</i></span></button>
-    <button id="askHere" class="way" type="button"><svg><use href="#i-phone"/></svg><span><b>On this phone</b><i>See the battle right here</i></span></button>
+    <button id="askPad" class="way" type="button"><span class="onphone"><svg><use href="#i-pad"/></svg><span><b>As the controller</b><i>Watch the big screen, steer from here</i></span></span><span class="ondesk"><svg><use href="#i-screen"/></svg><span><b>From above</b><i>The whole arena, as on the big screen</i></span></span></button>
+    <button id="askHere" class="way" type="button"><span class="onphone"><svg><use href="#i-phone"/></svg><span><b>On this phone</b><i>See the battle right here</i></span></span><span class="ondesk"><svg><use href="#i-mouse"/></svg><span><b>Behind your own tank</b><i>The mouse aims, the keys drive</i></span></span></button>
   </div>
   <button id="askNo" class="btn ghost small" type="button">Cancel</button>
 </section>
 
 <!-- ============ Lobby ============ -->
 <section id="lobby" class="page" hidden>
-  <header><h2 id="lobT"></h2><div class="tools"><button id="warmBtn" class="btn ghost small" type="button"><svg><use href="#i-wheel"/></svg><span>Drive<i> around</i></span></button><button id="lobOut" class="btn ghost small" type="button"></button></div></header>
+  <header><h2 id="lobT"></h2><div class="tools"><button class="btn ghost small full ondesk" type="button"><svg><use href="#i-full"/></svg><span>Full screen</span></button><button id="warmBtn" class="btn ghost small" type="button"><svg><use href="#i-wheel"/></svg><span>Drive<i> around</i></span></button><button id="lobOut" class="btn ghost small" type="button"></button></div></header>
   <div class="card" id="invite">
     <div id="qr"></div>
     <div class="how"><span class="k" id="codeK">Room code</span><b id="roomCode"></b><p id="inviteS"></p><div class="row"><button id="shareBtn" class="btn small" type="button"><svg><use href="#i-share"/></svg>Invite</button><button id="copyBtn" class="btn ghost small sq" type="button" aria-label="Copy the link"><svg><use href="#i-link"/></svg></button></div></div>
   </div>
-  <div class="card" id="crew"><h3>Players <span id="count"></span></h3><ul id="slots" class="scroll"></ul></div>
+  <div class="card" id="crew"><h3>Players <span id="count"></span></h3><ul id="slots" class="scroll"></ul><dl class="keylist ondesk"></dl></div>
   <div class="card" id="match">
     <button id="matchBtn" type="button"><span class="art"></span><span class="k" id="mMode"></span><b id="mMap"></b><span id="mLen"></span><em>Change</em></button>
     <button id="goBtn" class="btn main big" type="button">Start</button><p id="goHint"></p>
@@ -175,10 +185,10 @@
 
 <section id="out" hidden>
   <h2 id="oT"></h2>
-  <div class="foot"><div class="guns slim" id="oGuns"></div><button id="oGo" class="btn main big" type="button">Spawn <b></b></button></div>
+  <div class="foot"><div class="guns slim" id="oGuns"></div><button id="oGo" class="btn main big" type="button">Spawn <b></b><kbd>Space</kbd></button></div>
 </section>
 
-<section id="watch" hidden><p id="wS"></p><div class="who"><button id="wPrev" class="tb" type="button" aria-label="Previous"><svg><use href="#i-left"/></svg></button><b id="wN"></b><button id="wNext" class="tb" type="button" aria-label="Next"><svg><use href="#i-right"/></svg></button></div></section>
+<section id="watch" hidden><p id="wS"></p><div class="who"><button id="wPrev" class="tb" type="button" aria-label="Previous"><svg><use href="#i-left"/></svg><kbd>←</kbd></button><b id="wN"></b><button id="wNext" class="tb" type="button" aria-label="Next"><svg><use href="#i-right"/></svg><kbd>→</kbd></button></div></section>
 
 <section id="over" class="page" hidden>
   <header><div><span class="k" id="ovS"></span><h2 id="ovT"></h2></div><div class="tools"><button id="ovOut" class="btn ghost small" type="button"></button><button id="ovGo" class="btn main small" type="button"></button></div></header>
@@ -187,21 +197,24 @@
 </section>
 
 <section id="menu" class="sheet" hidden>
-  <header><h2 id="meT"></h2><button id="meGo" class="btn main small" type="button">Resume</button></header>
+  <header><h2 id="meT"></h2><button id="meGo" class="btn main small" type="button">Resume<kbd>Esc</kbd></button></header>
   <div class="scroll">
     <div>
     <label class="set"><span>Aim speed</span><input id="sens" type="range" min="50" max="180" step="5"><output id="sensN"></output></label>
     <div class="set"><span>Sound</span><button id="muteBtn" class="btn ghost small" type="button"></button></div>
+    <div class="set ondesk" id="meVoice"><span>Voice chat</span></div>
+    <div class="set ondesk"><span>Picture</span><button class="btn ghost small full" type="button"><svg><use href="#i-full"/></svg><span>Full screen</span></button></div>
+    <div class="set" id="meCard" hidden><span>Graphics card<small></small></span><button id="cardBtn" class="btn ghost small" type="button"></button></div>
     <div class="set" id="meCode"><span></span><button id="meShare" class="btn ghost small" type="button"><svg><use href="#i-share"/></svg>Invite</button></div>
     <button id="meOut" class="btn ghost small bad" type="button"></button>
     </div>
-    <table id="meTable"></table>
+    <div><table id="meTable"></table><dl class="keylist ondesk"></dl></div>
   </div>
 </section>
 
 <section id="note" class="page" hidden><h2 id="nT"></h2><p id="nS"></p><div class="row"><button id="nNo" class="btn ghost" type="button"></button><button id="nGo" class="btn main" type="button"></button></div></section>
 
-<button id="warmOut" class="btn small" type="button" hidden><svg><use href="#i-left"/></svg>Lobby</button>
+<button id="warmOut" class="btn small" type="button" hidden><svg><use href="#i-left"/></svg>Lobby<kbd>Esc</kbd></button>
 <p id="line" role="status" hidden></p>
 <p id="toast" role="status" hidden></p>
 <div id="turnMe" hidden><svg><use href="#i-turn"/></svg><span>Better on its side</span></div>
@@ -211,10 +224,24 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="js/core.js"></script>
 <script src="js/link.js"></script>
+<script src="js/soft.js"></script>
+<script src="js/picture.js"></script>
 <script src="js/world.js"></script>
+<script src="js/props.js"></script>
+<script src="js/floor.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/voice.js"></script>
 <script src="js/maps.js"></script>
+<script src="js/arenas/town.js"></script>
+<script src="js/arenas/quarry.js"></script>
+<script src="js/arenas/canyon.js"></script>
+<script src="js/arenas/yard.js"></script>
+<script src="js/arenas/atoll.js"></script>
+<script src="js/arenas/fair.js"></script>
+<script src="js/arenas/highland.js"></script>
+<script src="js/arenas/dunes.js"></script>
+<script src="js/arenas/works.js"></script>
+<script src="js/arenas/ember.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
 <script src="js/blackhole.js"></script>
@@ -232,6 +259,7 @@
 <script src="js/play-touch.js"></script>
 <script src="js/play-map.js"></script>
 <script src="js/play-hud.js"></script>
+<script src="js/play-keys.js"></script>
 <script src="js/play.js"></script>
 </body>
 </html>

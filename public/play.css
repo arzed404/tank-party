@@ -15,6 +15,8 @@ body{position:fixed;inset:0;margin:0;overflow:hidden;background:var(--ink);color
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;touch-action:none;overscroll-behavior:none}
 [hidden]{display:none!important}
 canvas#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+canvas#c.blank{opacity:0}
+canvas.pic{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
 h1,h2,h3,p,ul{margin:0;padding:0}
 ul{list-style:none}
 h1,h2,h3{font-weight:800;text-transform:uppercase;line-height:1}
@@ -158,6 +160,7 @@ body.guest #matchBtn em,body.guest #goBtn{display:none}
 .duo p{font-size:14px;color:var(--dim);line-height:1.15}
 .set{display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:46px;border-bottom:1px solid var(--line);font-size:18px}
 .set>span{white-space:nowrap}
+.set small{display:block;max-width:260px;padding-bottom:7px;overflow:hidden;text-overflow:ellipsis;font-size:14px;line-height:1.25;color:var(--dim);white-space:normal}
 .set b{font-weight:800;letter-spacing:.12em;margin-left:8px;color:var(--accent)}
 .set input[type=range]{flex:1;width:0;min-width:70px;max-width:260px;margin-left:auto;accent-color:var(--accent);height:30px;touch-action:pan-x}
 .set output{width:46px;text-align:right;font-weight:800}
@@ -254,6 +257,10 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 #sight .load{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:var(--p,100) 100;transform:rotate(-90deg);opacity:0}
 #sight.cool .load{opacity:.9}
 #sight.cool .cross{opacity:.5}
+.quick{fill:#ff86c4;stroke:rgba(0,0,0,.6);stroke-width:1.4;opacity:0}
+[data-quick="1"] .quick,[data-quick="2"] .quick,[data-quick="3"] .quick{opacity:1}
+#sight:is(.mate,.bare) .quick{opacity:0}
+[data-quick="1"] .quick :nth-child(n+2),[data-quick="2"] .quick :nth-child(3){fill:rgba(0,0,0,.35);stroke:rgba(255,134,196,.6)}
 .mark{stroke:#fff;stroke-width:3}
 .hit .mark{animation:mark .34s ease-out}
 .down .mark{stroke:#ff4b38;animation:mark .6s ease-out}
@@ -365,6 +372,8 @@ tr td:nth-child(2){font-weight:800;font-size:19px}
 #fix.need{animation:need 1s ease-in-out infinite}
 @keyframes need{50%{box-shadow:inset 0 0 0 1.5px rgba(140,255,190,.7),0 0 0 7px rgba(79,220,138,.28)}}
 #ads{right:calc(var(--sr) + 88px);bottom:calc(var(--sb) + 74px);color:var(--lens)}
+#ads.on{background:var(--lens);box-shadow:none;color:#0b1620}
+#ads.on>svg{filter:none}
 #jets{right:calc(var(--sr) + 22px);bottom:calc(var(--sb) + 108px);width:58px;height:58px}
 #nope{right:calc(var(--sr) + 2px);top:calc(var(--st) + 2px);width:58px;height:58px}
 #jets{color:#fff;background:rgba(134,62,196,.82);box-shadow:inset 0 0 0 1.5px rgba(230,200,255,.8);animation:jets 1.4s ease-in-out infinite}
@@ -398,7 +407,7 @@ body.scoped #sight,body.scoped #fix,body.scoped #ads,body.scoped #jets,body.scop
 body.scoped #vital{z-index:1;left:calc(var(--sl) + 8px);top:calc(var(--st) + 8px);bottom:auto;transform:none}
 body.scoped #vital .hp{width:clamp(80px,14vw,130px);background:rgba(255,255,255,.2)}
 body.scoped #chips{order:1}
-body.scoped #stick{opacity:.45}
+body.scoped #stick{opacity:.6}
 body.scoped #stick.on{opacity:.9}
 
 /* ---------- the strike map ---------- */
@@ -595,4 +604,95 @@ body[data-at=lobby] #toast,body[data-at=over] #toast,#menu:not([hidden])~#toast{
   #matchBtn{min-height:68px}
   #slots{grid-auto-rows:32px;gap:5px}
 }
-@media (prefers-reduced-motion:reduce){ #banner,#raid,#jets,#fix.need,.goal.con>div::before,#objs>div.con{animation:none} }
+/* ---------- at a computer (play-keys.js) ---------- */
+/* What only one of the two is told. Keys are drawn where there are some. */
+html.desk .onphone,html:not(.desk) :is(.ondesk,kbd){display:none!important}
+.way>.onphone,.way>.ondesk{display:flex;align-items:center;gap:14px}
+kbd{flex:none;display:inline-grid;grid-auto-flow:column;place-items:center;min-width:1.6em;height:1.6em;padding:0 .42em;border-radius:5px;background:#e8eef2;color:#10171c;font:inherit;font-weight:800;font-size:13px;line-height:1;letter-spacing:0;text-transform:none;text-shadow:none;vertical-align:middle;box-shadow:0 2px 0 rgba(0,0,0,.5)}
+kbd svg{width:17px;height:17px}
+kbd.m{padding:0 .2em}
+.btn kbd{background:rgba(12,17,21,.15);color:inherit;box-shadow:inset 0 0 0 1.5px rgba(12,17,21,.3)}
+:is(.btn.ghost,#warmOut,#drop) kbd{background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)}
+.keylist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:7px 18px;margin:0;font-size:15px;line-height:1.1}
+.keylist div{display:flex;align-items:center;gap:9px;min-width:0}
+.keylist dt{display:flex;gap:3px;flex:none}
+.keylist dd{margin:0;color:#cfd9df}
+
+html.desk{--sl:20px;--sr:20px;--st:16px;--sb:16px;--mx:max(calc(var(--sl) + 8px),calc(50vw - 590px));--my:max(var(--st),calc(50vh - 330px))}
+html.desk .page{padding:var(--my) var(--mx)}
+html.desk .sheet:not(#menu){padding:var(--my) var(--mx) 0}
+html.desk :is(#ready,#out) .foot{left:var(--mx);right:var(--mx)}
+html.desk #start{gap:clamp(18px,4.4vh,36px)}
+html.desk #start h1{font-size:clamp(80px,17vh,132px)}
+html.desk #tagline{margin-top:14px;font-size:20px}
+html.desk #start .forms{width:min(440px,100%);gap:12px}
+#deskTip{margin-top:6px;color:var(--dim);font-size:16px}
+#deskTip a{display:flex;align-items:center;gap:8px;width:max-content;margin-top:8px;color:var(--fg);text-underline-offset:3px}
+#deskTip svg{width:20px;height:20px;color:var(--accent)}
+html.desk :is(button,a):focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+html.desk .btn:not(:disabled):hover,html.desk :is(.way,.seg button:not([aria-pressed=true]):not(:disabled),#modeCards button:not([aria-pressed=true]),.map,.gun:not([aria-pressed=true]),#matchBtn,#slots button):hover{filter:brightness(1.22)}
+html.desk .scroll{scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.3) transparent}
+
+html.desk #lobby{grid-template-columns:minmax(230px,.72fr) minmax(0,1.5fr) minmax(250px,.86fr);gap:14px}
+html.desk .card{padding:16px}
+html.desk #qr{width:min(100%,clamp(150px,34vh,218px));padding:8px}
+html.desk #roomCode{font-size:40px}
+html.desk #inviteS{font-size:15.5px;max-width:230px}
+html.desk #crew .keylist{padding-top:12px;border-top:1px solid var(--line)}
+html.desk #goHint{font-size:15px}
+html.desk .map{height:clamp(92px,17vh,136px)}
+html.desk #menu{width:min(720px,100%);padding-right:calc(var(--sr) + 4px)}
+html.desk #menu .keylist{margin-top:16px;grid-template-columns:1fr 1fr}
+html.desk #menu.bare{width:min(420px,100%)}
+#meVoice .vc[data-now=off] .vcMic span{display:none}
+#meVoice .vc[data-now=off] .vcMic::after{content:"Turn on"}
+#meVoice .vcMic{font-size:15px;letter-spacing:.05em;text-transform:uppercase}
+html.desk #over :is(header,.scroll){max-width:1000px;width:100%;align-self:center}
+#hud .vc>kbd{order:3}
+
+/* In the fight: the thumbs' buttons are not needed, and there is room for a bit more. */
+html.desk #touch>:not(#tip),html.desk :is(#zoomBtn,#adsOut,#pinchTip){display:none!important}
+html.desk body.aim canvas#c{cursor:none}
+html.desk #radar{width:clamp(118px,23vh,176px);height:clamp(118px,23vh,176px)}
+html.desk #score{height:32px;line-height:32px;font-size:22px}
+html.desk #score .s{min-width:50px}
+html.desk #score .p{margin:10px 2px}
+html.desk #objs>div{min-width:32px;height:22px;line-height:22px;font-size:15px}
+html.desk #menuBtn{width:auto;display:flex;align-items:center;gap:7px;padding:0 4px}
+body[data-at=warm] #menuBtn kbd{display:none!important}
+html.desk #hud .vc{right:calc(var(--sr) + 78px)}
+html.desk #feed{font-size:16px;top:calc(var(--st) + 44px)}
+html.desk #vital .hp{width:clamp(190px,19vw,290px);height:12px}
+html.desk #hpNum{font-size:21px}
+html.desk #tip{font-size:17px;display:flex;align-items:center;gap:5px;padding:7px 14px;white-space:pre}
+html.desk #warmOut{left:calc(var(--sl) + clamp(118px,23vh,176px) + 14px)}
+html.desk .tag .tn{font-size:15px}
+html.desk .crate{font-size:14px}
+#keys{position:absolute;left:var(--sl);right:var(--sr);bottom:var(--sb);display:flex;justify-content:space-between;align-items:flex-end;pointer-events:none}
+#keys>div{display:flex;gap:6px}
+.tile{position:relative;overflow:hidden;display:flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 8px;background:var(--glass);color:#fff;font-weight:800;font-size:15.5px;line-height:1;letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;clip-path:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);transition:opacity .15s}
+.tile kbd{font-size:13.5px;box-shadow:none}
+.tile small{margin-left:6px;font-size:14px;font-weight:600;color:var(--c);letter-spacing:.02em}
+.tile i{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--c);transform-origin:0 50%;transform:scaleX(var(--f,0))}
+.tile.on{background:rgba(11,16,20,.86);box-shadow:inset 0 0 0 1.5px var(--c)}
+.tile.dim{opacity:.62}
+.tile.next{box-shadow:inset 0 0 0 1.5px var(--c)}
+.tile.lit kbd{background:var(--c)}
+.tile.need{animation:urge 1s ease-in-out infinite}
+.tile.jets{background:rgba(112,48,170,.88);animation:urge 1.4s ease-in-out infinite}
+.tile.jets kbd,.tile.sight kbd{background:var(--c)}
+@keyframes urge{50%{filter:brightness(1.55)}}
+#glass .load{stroke:var(--accent);stroke-width:2.6;stroke-dasharray:calc(var(--f,1) * 100) 100;transform:rotate(-90deg);opacity:0}
+html.desk #glass.cool .load{opacity:.95}
+html.desk body.scoped #tip:not([hidden]){display:flex!important;top:14%}
+html.desk body.planning #plan .side{width:206px}
+html.desk #watch .tb kbd{position:absolute;left:50%;top:-24px;transform:translateX(-50%)}
+html.desk #rSides::before,html.desk #rSides::after{align-self:center;content:var(--ka,"A");min-width:1.6em;height:1.6em;margin:0 4px;border-radius:5px;background:#e8eef2;color:#10171c;font-weight:800;font-size:13px;line-height:1.65;text-align:center}
+html.desk #rSides::after{content:var(--kd,"D")}
+html.desk .gun b{display:flex;align-items:center;gap:8px}
+html.desk .guns.slim .gun{height:52px}
+html.desk .gun kbd{font-size:13px;box-shadow:none}
+html.desk .gun[aria-pressed=true] kbd{background:rgba(12,17,21,.2);color:inherit}
+@media (max-width:1180px){ #keys .wpn:not(.on):not(.next) span{display:none} #keys .wpn:not(.on):not(.next){padding:0 8px} }
+@media (max-width:860px){ #keys .tile span{display:none} #keys .tile{padding:0 8px} }
+@media (prefers-reduced-motion:reduce){ #banner,#raid,#jets,#fix.need,#keys .tile,.goal.con>div::before,#objs>div.con{animation:none} }
