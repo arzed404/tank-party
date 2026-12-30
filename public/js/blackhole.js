@@ -67,7 +67,8 @@ function holeBang(h) {
     const got = hurt(t, h.owner, h.team, dmg, { x: h.x, z: h.z, by: HOLE.knock * (1 - 0.6 * d / HOLE.blast) }, 90 + 160 * dmg);
     if (got) struck.push([players.indexOf(t), Math.round(dmg * 100), got === 'down' ? 1 : 0]);
   }
-  if (struck.length) tellHits(h.owner, struck);
+  const moved = !!rule().blast && rule().blast({ x: h.x, y: h.y, z: h.z, by: 22, reach: HOLE.blast + 1, owner: h.owner });
+  if (struck.length || moved) tellHits(h.owner, struck);
 }
 
 // ---------------- What it looks like ----------------

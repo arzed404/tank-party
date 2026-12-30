@@ -97,6 +97,15 @@ const tankGeo = (() => {
         { g: tube(0.3, 0.3, 0.14), at: [0, 0, 1.2], shade: WHEEL }, { g: tube(0.26, 0.29, 0.34), at: [0, 0, 1.84], shade: SOOT },
         ...both(s => [{ g: tube(0.06, 0.06, 0.8), at: [s * 0.24, 0.13, 1.02], shade: WHEEL }]),
       ]),
+      // A zombie has a mouth where the gun was: two jaws full of teeth, wide open.
+      claws: weld([
+        ...both(s => [
+          { g: slab([[0.62, -0.16], [0.62, 0.16], [1.5, 0.12], [1.95, 0.02], [1.9, -0.06], [1.45, -0.1]], 1.08), at: [0, s * 0.27, 0], turn: [-s * 0.24, 0, 0], size: [1, s, 1], shade: 0x4d6b2c },
+          ...[0.95, 1.2, 1.45, 1.7].flatMap(z => both(x => [{ g: new THREE.ConeGeometry(0.075, 0.27, 5), at: [x * 0.45, s * (0.24 + (z - 0.6) * 0.21), z], turn: [s > 0 ? Math.PI : 0, 0, 0], shade: 0xf0ead0 }])),
+          ...[-0.24, 0, 0.24].map(x => ({ g: new THREE.ConeGeometry(0.085, 0.32, 5), at: [x, s * 0.42, 1.88], turn: [s > 0 ? Math.PI : 0, 0, 0], shade: 0xf0ead0 })),
+        ]),
+        { g: box3(0.86, 0.42, 0.5), at: [0, 0, 0.72], shade: 0x7a1f2a }, { g: slab([[0.8, -0.1], [1.35, -0.13], [1.5, -0.2], [0.8, -0.2]], 0.42), shade: 0xc8485a },
+      ]),
     },
   };
 })();
@@ -221,6 +230,7 @@ function makePlayer(kind, id, name, opts) {
     cd: { h: 0, s: 0, o: 0 }, shieldT: 0, shieldHold: false, next: null,
     boostT: 0, boostFx: 0, strike: false, scope: null, dragAim: false, queuedShot: null, laser: false,
     hold: false, fresh: false, outT: 0, mapT: 0, wish: null,
+    undead: false, bomb: false, slowT: 0, skid: 0, leapT: 0, thrown: null,
     lockOn: null, lockPrev: false, carrying: null, aligned: false,
     ai: kind === 'cpu' ? { target: null, retarget: 0, hurtBy: null, hurtT: 0, crateT: rand(2, 8), brawl: 0, stuck: 0, revT: 0, revWay: 0, react: 0.6, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0, eyeOn: null, track: 0, sway: 0, swayTo: 0, swayT: 0, far: 0, farOff: 0, farTo: 0, hide: null, hideT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
@@ -283,7 +293,7 @@ function attachAvatar(p) {
 
 function recolor(p, hex) {
   p.color = hex;
-  p.bodyMat.color.set(hex);
+  p.bodyMat.color.set(hex); p.skin = hex;
   p.chev.material.color.set(hex);
   p.aimRing.material.color.set(hex);
   p.aimDot.material.color.set(hex);
@@ -296,6 +306,7 @@ function recolor(p, hex) {
 
 function removePlayer(p) {
   const i = players.indexOf(p); if (i < 0) return;
+  if (rule().left && ROLE === 'host' && phase === 'play' && p.alive) rule().left(p);
   players.splice(i, 1);
   if (p.id) {
     byId.delete(p.id);
@@ -320,11 +331,12 @@ function resetTank(p) {
   p.shieldT = 0; p.shieldHold = false; p.next = null; p.rapid = p.held = 0; p.elev = 0; p.vfall = 0;
   p.boostT = 0; p.strike = false; p.scope = null; p.dragAim = false; p.queuedShot = null; p.input.shot = null;
   p.hold = false; p.fresh = false; p.laser = false;
+  p.undead = p.bomb = false; p.slowT = p.skid = p.leapT = p.spilt = 0; p.thrown = null;
   p.input.yaw = null; p.born = (p.born || 0) + 1;           // whoever is looking out of it starts by facing forward
   p.hp = 1; p.alive = true; p.charge = 0; p.charging = false; p.cool = 0.3; p.respawnT = 0;
   p.group.visible = true; p.y = groundHeight(p.x, p.z);
   p.group.position.set(p.x, p.y, p.z); p.group.rotation.set(0, p.h, 0);
-  p.bodyMat.color.set(p.color); p.bodyMat.emissive.setHex(0);
+  p.bodyMat.color.set(p.color); p.bodyMat.emissive.setHex(0); p.skin = p.color;
   if (p.ai) { p.ai.target = null; p.ai.stuck = 0; p.ai.revT = 0; p.ai.goal = null; p.ai.path = null; p.ai.hide = null; p.ai.hideT = 0; p.ai.track = 0; }
   stopTone(p);
 }
@@ -472,6 +484,7 @@ function predictShot(p, chargeOverride) {
   const dt = w.flat ? 0.35 / Math.max(1, v) : 1 / 60;
   guidePts.length = 0;
   let t = 0, hitTank = null, landed = false;
+  const { stops } = rule();                                  // a ball in the way
   const stopped = w.flat ? muzzleBlock(p, ang) : null;       // a lob clears whatever is at its feet
   if (stopped) { guidePts.push(stopped.x, stopped.y, stopped.z); return { ...stopped, hitTank, t, landed: true }; }
   for (let i = 0; i < 640; i++) {
@@ -498,7 +511,7 @@ function predictShot(p, chargeOverride) {
       guidePts[guidePts.length - 3] = x; guidePts[guidePts.length - 2] = y; guidePts[guidePts.length - 1] = z;
       landed = true; break;
     }
-    if (obstacleAt(x, y, z)) { landed = true; break; }
+    if (obstacleAt(x, y, z) || (stops && !w.leap && stops(x, y, z))) { landed = true; break; }
     if (w.flat && edgeDist(x, z) > 0) { landed = true; break; }     // the arena wall
     for (const q of liveTanks()) {
       if (q === p || !q.alive) continue;
@@ -542,8 +555,21 @@ function spawnShell(p, w, ang, pitch, v, kind) {
   return s;
 }
 
+// A zombie is its own shell: it goes where it is aimed, all four tracks off the ground.
+function leap(p, w) {
+  const ang = p.h + p.tr;
+  p.vx = Math.sin(ang) * w.leap.speed; p.vz = Math.cos(ang) * w.leap.speed;
+  p.leapT = w.leap.time;
+}
 function fire(p) {
   const w = weaponOf(p);
+  if (w.leap) {
+    leap(p, w);
+    p.cool = p.held = w.reload;
+    muzzleFx(p.x, p.y + 0.6, p.z, Math.sin(p.h + p.tr), Math.cos(p.h + p.tr), w.key, 1);
+    netEvent({ e: 'f', x: +p.x.toFixed(2), y: +(p.y + 0.6).toFixed(2), z: +p.z.toFixed(2), d: [+Math.sin(p.h + p.tr).toFixed(2), +Math.cos(p.h + p.tr).toFixed(2)], w: w.key, n: 1, i: players.indexOf(p) });
+    return;
+  }
   const charge = w.charge ? p.charge : 1;
   const ang = p.h + p.tr, pitch = shotPitch(p, ang, w);
   const v = muzzleSpeed(w, charge);
@@ -580,28 +606,28 @@ function hurt(t, owner, team, dmg, push, ms) {
   return got;
 }
 function harm(t, owner, team, dmg, push, ms) {
-  const friendly = match.teams && t.team === team && t !== owner;
-  const shielded = t.shieldT > 0 || t.shieldHold;
-  const dx = t.x - push.x, dz = t.z - push.z, by = push.by * (shielded ? 0.35 : 1) / (Math.hypot(dx, dz) || 1);
-  t.vx += dx * by; t.vz += dz * by;
+  // In the Infection the living only ever hurt the dead.
+  const friendly = match.teams ? t.team === team && t !== owner : match.mode === 'zombie' && (!t.undead || owner.undead);
+  const shielded = t.shieldT > 0 || t.shieldHold, { skid, hit } = modeDef();
+  const dx = t.x - push.x, dz = t.z - push.z, by = push.by * (shielded ? 0.35 : rule().heft ? rule().heft(t, push) : 1) / (Math.hypot(dx, dz) || 1);
+  shove(t, dx * by, dz * by, skid && !shielded ? skid * c01(push.by / 8) : 0);
   if (t.ai && t !== owner && !friendly) { t.ai.hurtBy = owner; t.ai.hurtT = 4; t.ai.retarget = 0; }       // that one wants it
   if (shielded) {
     // A picked-up shield holds for as long as it takes: no clock on it. The
     // first thing that lands breaks it, a direct hit and a blast at the rim
     // alike. Breaking it leaves a moment's grace, so one shotgun volley takes
     // the shield rather than the shield and the tank behind it.
-    const breaks = t.shieldHold && phase === 'play' && !friendly;
-    if (breaks) {
-      t.shieldHold = false;
-      t.shieldT = Math.max(t.shieldT, SHIELD_BREAK);
-      sendTo(t, { t: 'buzz', ms: 150, by: push.seen && t !== owner ? [r1(owner.x), r1(owner.z)] : 0, sh: 1 });
-      sfxTone(0.3, 700, 180, 0.16, 'sawtooth');
-    }
-    emit(t.x, t.y + 1.4, t.z, { count: breaks ? 22 : 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: breaks ? 0.5 : 0.35, speed: breaks ? 9 : 6, up: 2 });
-    sfxTone(0.15, 900, 1400, 0.12, 'triangle');
+    shieldTakes(t, t.shieldHold && phase === 'play' && !friendly, push.seen && t !== owner ? [r1(owner.x), r1(owner.z)] : 0);
     return '';
   }
   if (phase !== 'play' || friendly) return '';      // lobby practice and teammates: knockback only
+  if (hit) {
+    // Nobody dies of a shot here. What it does instead is up to the game.
+    if (rule().hit) rule().hit(t, owner, dmg);
+    sendTo(t, { t: 'buzz', ms: Math.round(ms), by: push.seen && t !== owner ? [r1(owner.x), r1(owner.z)] : 0 });
+    return t === owner ? '' : 'hit';
+  }
+  if (rule().tough) dmg *= rule().tough(t);
   t.hp -= dmg;
   // Where it came from, for somebody who only sees what is in front of them.
   sendTo(t, { t: 'buzz', ms: Math.round(ms), by: push.seen && t !== owner ? [r1(owner.x), r1(owner.z)] : 0 });
@@ -631,7 +657,7 @@ function explode(s, x, y, z) {
   const from = { x: s.px, y: Math.max(s.py, y) + 0.05, z: s.pz };
   for (const t of liveTanks()) {
     if (!t.alive || t === owner) continue;                    // your own shells are no danger to you
-    const dx = t.x - x, dz = t.z - z, dy = Math.max(0, y - (t.y + 1));
+    const dx = t.x - x, dz = t.z - z, dy = Math.max(0, y - (t.y + 1), terrain.loose ? t.y - y - 1 : 0);
     const d = Math.hypot(dx, dz, dy);
     if (d > reach) continue;
     if (d > CFG.tankR + 0.35 && lineBlocked(from.x, from.y, from.z, t.x, t.y + 1.2, t.z)) continue;
@@ -642,14 +668,16 @@ function explode(s, x, y, z) {
     // A Kill Shot that strikes an enemy's hull is the end of them, however healthy.
     // Close by is not good enough: that is an ordinary blast.
     const dmg = kill && direct ? 1 : clamp(s.dmg * (direct ? 1 : rim + (1 - rim) * f), 0, 1) * fall;
-    const got = hurt(t, owner, s.team, dmg, { x, z, by: s.knock * f, seen: true }, 40 + 120 * f);
-    if (got) struck.push([players.indexOf(t), Math.round(dmg * 100), got === 'down' ? 1 : 0]);
+    const got = hurt(t, owner, s.team, dmg, { x, z, by: s.knock * f, seen: true, kill: kill && direct }, 40 + 120 * f);
+    if (got) struck.push([players.indexOf(t), modeDef().hit ? 0 : Math.round(dmg * 100), got === 'down' ? 1 : 0]);
   }
-  if (struck.length) {
+  // And a ball, if there is one: that counts as a hit as well.
+  const moved = !!rule().blast && rule().blast({ x, y, z, by: s.w.kick || 0, reach, dir: s, owner, share: fall });
+  if (struck.length || moved) {
     if (s.volley && !s.volley.hit) { s.volley.hit = true; owner.hits++; }
     tellHits(owner, struck);
   }
-  const size = kill ? 1.5 : s.w.splash / 4 + 0.45, how = kill ? 1 : s.w.pellets > 1 ? 2 : 0;
+  const size = kill ? 1.5 : WEAPONS[s.w.key].splash / 4 + 0.45, how = kill ? 1 : s.w.pellets > 1 ? 2 : 0;
   blastFx(x, y, z, size, how);
   netEvent({ e: 'x', x: +x.toFixed(2), y: +y.toFixed(2), z: +z.toFixed(2), s: +size.toFixed(2), b: how });
 }
@@ -659,6 +687,7 @@ function shellTrail(x, y, z, kind) {
   else emit(x, y, z, { count: 1, color: [0xe8eaec, 0xcfd3d6], size: 0.16, grow: 2.2, life: 0.45, speed: 0.2, opacity: 0.55, floor: y - 0.5 });
 }
 function updateShells(dt) {
+  const { stops } = rule();
   for (let i = shells.length - 1; i >= 0; i--) {
     const s = shells[i];
     // March in sub-steps of at most 0.8 m. A fast shell crosses several metres in
@@ -681,7 +710,7 @@ function updateShells(dt) {
         s.trailT = s.w.trail;
         shellTrail(s.x, s.y, s.z, s.kind);
       }
-      hit = s.y <= groundHeight(s.x, s.z) || !!obstacleAt(s.x, s.y, s.z) || (s.y < -0.3 && !!MAP.water);
+      hit = s.y <= groundHeight(s.x, s.z) || !!obstacleAt(s.x, s.y, s.z) || (s.y < terrain.sea && !!MAP.water) || (!!stops && stops(s.x, s.y, s.z));
       if (!hit) for (const t of liveTanks()) {
         if (!t.alive || (t === s.owner && s.age < 0.12)) continue;
         if (s.y - t.y < 2.1 && s.y - t.y > -0.5 && Math.hypot(s.x - t.x, s.z - t.z) < CFG.tankR + 0.15) { hit = true; break; }
@@ -714,10 +743,12 @@ function updateShells(dt) {
 }
 
 // ---------------- Power-ups ----------------
+// Is there anything a repair could do for them? Not where nobody gets hurt, and not for the undead.
+const mendable = p => modeDef().heal !== false && !p.undead;
 // The only power-up on a cooldown now. Shields and attack pickups come out of
 // supply crates instead, so the controller stays down to one button.
 function useAbility(p, k) {
-  if (k !== 'h' || !AB[k] || !p.alive || (phase !== 'play' && phase !== 'lobby') || p.cd[k] > 0) return false;
+  if (k !== 'h' || !AB[k] || !p.alive || (phase !== 'play' && phase !== 'lobby') || p.cd[k] > 0 || !mendable(p)) return false;
   if (p.hp >= 0.999) { sendTo(p, { t: 'buzz', ms: 15 }); return false; }
   p.hp = Math.min(1, p.hp + HEAL_AMOUNT);
   emit(p.x, p.y + 0.6, p.z, { count: 18, color: [0x6dff9a, 0xc8ffd6, 0x3ddc84], size: 0.22, grow: 1.4, life: 0.9, speed: 2.5, up: 4 });
@@ -745,6 +776,17 @@ function callouts(k, victim, ended) {
   if (ended >= 3) feedText(`${k.name} ended ${victim.name}'s run of ${ended}`, k.color);
 }
 
+// Something meant for a tank ends at its shield. `by` is where it came from.
+function shieldTakes(t, breaks, by) {
+  if (breaks) {
+    t.shieldHold = false;
+    t.shieldT = Math.max(t.shieldT, SHIELD_BREAK);
+    sendTo(t, { t: 'buzz', ms: 150, by, sh: 1 });
+    sfxTone(0.3, 700, 180, 0.16, 'sawtooth');
+  }
+  emit(t.x, t.y + 1.4, t.z, { count: breaks ? 22 : 8, color: [0x8eeaff, 0xffffff], size: 0.25, grow: 1.5, life: breaks ? 0.5 : 0.35, speed: breaks ? 9 : 6, up: 2 });
+  sfxTone(0.15, 900, 1400, 0.12, 'triangle');
+}
 function killTank(t, killer) {
   const ended = t.streak || 0;
   t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
@@ -764,7 +806,7 @@ function killTank(t, killer) {
     callouts(killer, t, ended);
   }
   else if (friendly) killer.kills = Math.max(0, killer.kills - 1);
-  t.bodyMat.color.setHex(0x2c2a28);
+  t.bodyMat.color.setHex(SOOTY); t.skin = 'soot';
   feed(self ? null : killer, t, friendly);
   sendTo(t, { t: 'buzz', ms: 500 });
   wreckFx(t.x, t.y, t.z, t.bodyMat.color.getHex());
@@ -774,12 +816,14 @@ function killTank(t, killer) {
   t.outT = 0; t.hold = false;
   if (match.respawn) t.respawnT = CFG.respawn;
   if (t.wish) pickGun(t, t.wish, true);
+  if (rule().died) rule().died(t, self ? null : killer);
+  t.bomb = false; t.slowT = t.leapT = 0;
   syncPads(true);
 }
 
 // ---------------- Aim control ----------------
 function liveTanks() { return tanksInRound.length ? tanksInRound : players; }
-function isEnemy(a, b) { return a !== b && (!match.teams || a.team !== b.team); }
+function isEnemy(a, b) { return a !== b && (match.teams ? a.team !== b.team : match.mode !== 'zombie' || !!a.undead !== !!b.undead); }
 function angleTo(p, q) { return Math.atan2(q.x - p.x, q.z - p.z); }
 
 // Lead the shot: where the target will be once the shell gets there.
@@ -794,6 +838,9 @@ function leadAngle(p, q, w) {
 // snap onto them. Enough to stop the turret sliding straight past a target.
 function assistAngle(p, want) {
   let best = null, bestErr = CFG.aimAssist;
+  // Nobody who is aiming at the ball wants to be pulled off it.
+  const { aims } = rule();
+  if (aims) for (const q of aims()) if (Math.abs(wrap(angleTo(p, q) - want)) < CFG.aimAssist * 0.6 + Math.atan2(q.r, Math.hypot(q.x - p.x, q.z - p.z))) return want;
   for (const q of liveTanks()) {
     if (!q.alive || !isEnemy(p, q)) continue;
     const d = Math.hypot(q.x - p.x, q.z - p.z);
@@ -839,6 +886,7 @@ function updateTank(p, dt, ctl, enabled) {
   if (enabled && p.alive) {
     for (const k in AB) if (p.cd[k] > 0) { p.cd[k] = Math.max(0, p.cd[k] - dt); if (p.cd[k] === 0) syncPads(true); }
     if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
+    wearOff(p, dt);
     if (p.boostT > 0) { p.boostT = Math.max(0, p.boostT - dt); if (!p.boostT) syncPads(true); }
     if (ctl.use) useAbility(p, ctl.use);
     if (ctl.call) callAirStrike(p, ctl.call.x, ctl.call.z);
@@ -917,11 +965,11 @@ function swing(p, turn, dt) {
 // want to go, or else the way the hull points.
 function roll(p, move, dt, way = p.h) {
   const fx = Math.sin(way), fz = Math.cos(way);
-  const k = 1 - Math.exp(-CFG.accelK * dt);
+  const k = 1 - Math.exp(-gripOf(p) * dt);
   const slope = slopeAlong(p.x, p.z, way) * Math.sign(move || 1);
   const grip = clamp(1 - slope * CFG.climbDrag, 0.35, 1.2);
   const load = p.carrying != null ? CFG.flagDrag : 1;     // a flag on your back is heavy
-  const top = CFG.maxSpeed * (weaponOf(p).pace || 1) * grip * load * (p.boostT > 0 ? BOOST.mul : 1);
+  const top = CFG.maxSpeed * (weaponOf(p).pace || 1) * grip * load * (p.boostT > 0 ? BOOST.mul : 1) * paceBy(p);
   const drag = holeDrag(p.x, p.z, p.y);                   // a black hole close by has its own idea of where to go
   p.vx += (fx * move * top + drag.x - p.vx) * k;
   p.vz += (fz * move * top + drag.z - p.vz) * k;
@@ -943,11 +991,16 @@ function fumes(p, dt) {
 }
 // What a kick a gun has, pushing the tank back the way it came.
 function recoil(p, w, fx, fz) {
-  const kick = w.key === 'sniper' ? 3.2 : w.key === 'shotgun' ? 2.8 : 2.2;
+  const kick = (w.key === 'sniper' ? 3.2 : w.key === 'shotgun' ? 2.8 : 2.2) * (MAP.grip ? 0.45 : 1);        // on ice there is nothing to stop it
   p.vx -= fx * kick; p.vz -= fz * kick;
 }
 // The flash and the smoke at the muzzle, and the report.
 function muzzleFx(x, y, z, fx, fz, key, n) {
+  if (key === 'claws') {
+    emit(x - fx, y - 0.4, z - fz, { count: 12, color: [0x9be35a, 0x5f8f3a, 0xc9cdc8], size: 0.34, grow: 2, life: 0.5, speed: 4, up: 1.5, dir: [-fx, 0.3, -fz], spread: 0.8, opacity: 0.8 });
+    soundAt(x, z); sfxTone(0.42, 150, 62, 0.34, 'sawtooth'); sfxTone(0.3, 95, 190, 0.2, 'square', 0.04); sfxNoise(0.35, 900, 200, 0.22); soundAt();
+    return;
+  }
   // Right in front of the camera - down a scope - there would be nothing but smoke, and
   // beside the barrel there is a flash of it, and then the view is clear for the next one.
   const away = Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z);
@@ -982,6 +1035,7 @@ function boostTrail(p, dt) {
 // Move in short hops. Water, ravines and sheer faces stop the tank (it slides
 // along them); going down is always allowed, so driving off a ledge drops you.
 function stepPosition(p, dt) {
+  overEdge = flung(p);
   const n = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vz) * dt / 0.18)), h = dt / n;
   for (let i = 0; i < n; i++) {
     const nx = p.x + p.vx * h, nz = p.z + p.vz * h;
@@ -992,6 +1046,7 @@ function stepPosition(p, dt) {
     keepClear(p, h);
     settle(p, h);
   }
+  overEdge = false;
 }
 // Hold the hull off walls and water, and take out the part of the velocity that
 // was driving into them.
@@ -1051,11 +1106,12 @@ function offWalls(p) {
 }
 
 function collide() {
-  const R = CFG.tankR, list = liveTanks();
+  const R = CFG.tankR, list = liveTanks(), { touch } = rule();
   for (const p of list) offWalls(p);
   for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
     const a = list[i], b = list[j];
     const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), min = R * 2;
+    if (touch && phase === 'play' && d < min + 0.12 && a.alive && b.alive && Math.abs(a.y - b.y) < 2) touch(a, b);
     if (d < min && d > 0.0001 && Math.abs(a.y - b.y) < 2) {
       const nx = dx / d, nz = dz / d, push = (min - d) / 2;
       // A shove never puts a tank up a wall or out over water.
@@ -1069,13 +1125,41 @@ function collide() {
 
 // ---------------- Per-frame presentation ----------------
 const _q1 = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _nv = new THREE.Vector3();
+// What it is painted in at the moment: its owner's colour, soot, rot or frost.
+const ROT = new THREE.Color(0x6f9a3a), FROST = new THREE.Color(0xd4f1ff), SOOTY = 0x2c2a28;
+const eyeMat = new THREE.SpriteMaterial({ map: glowMap, color: 0xc8ff3a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+function paintBody(p) {
+  const skin = !p.alive ? 'soot' : p.undead ? 'rot' : p.slowT > 0 ? 'frost' : p.color;
+  if (p.skin === skin) return;
+  p.skin = skin;
+  if (skin === 'soot') p.bodyMat.color.setHex(SOOTY);
+  else {
+    p.bodyMat.color.set(p.color);
+    if (skin === 'rot') p.bodyMat.color.lerp(ROT, 0.86); else if (skin === 'frost') p.bodyMat.color.lerp(FROST, 0.62);
+  }
+  // Two eyes over the jaws, which give a zombie away in the dark.
+  if (skin === 'rot' && !p.eyes) p.turret.add(p.eyes = eyePair());
+  if (p.eyes) p.eyes.visible = skin === 'rot';
+}
+function eyePair() {
+  const g = new THREE.Group();
+  for (const s of [-1, 1]) {
+    const m = new THREE.Mesh(emberGeo, new THREE.MeshBasicMaterial({ color: 0xf3ffb0 })), glow = new THREE.Sprite(eyeMat);
+    m.scale.setScalar(0.13); m.position.set(s * 0.33, 1.66, 0.74); glow.scale.setScalar(8.5); glow.renderOrder = 4;
+    m.add(glow); g.add(m);
+  }
+  return g;
+}
 function poseTank(p) {
-  p.group.position.set(p.x, p.y, p.z);
+  const hop = p.leapT > 0 ? Math.sin(Math.PI * c01(p.leapT / WEAPONS.claws.leap.time)) * 1.15 : 0;
+  p.group.position.set(p.x, p.y + hop, p.z);
+  paintBody(p);
   const n = groundNormal(p.x, p.z);
   _nv.set(n.x, n.y, n.z);
   _q1.setFromUnitVectors(UP3, _nv);
   _q2.setFromAxisAngle(UP3, p.h);
   p.group.quaternion.copy(_q1).multiply(_q2);
+  if (openEdge) tipOver(p);
   p.turret.rotation.y = p.tr;
   const secret = inGlass(p);
   p.chev.visible = !NEAR && !secret;                         // nothing on the ground gives a sniper away

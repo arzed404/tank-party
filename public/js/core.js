@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 12;
+const BUILD = 13;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -232,8 +232,34 @@ const WEAPONS = {
 };
 const WEAPON_KEYS = Object.keys(WEAPONS);
 for (const w of Object.values(WEAPONS)) if (w.aimed) w.aimed = { ...w, ...w.aimed };
+// What a zombie has instead. Nobody picks it: it leaps the way it is aimed, and whoever it
+// touches is one of them. `leap` is how fast it goes and for how long it cannot steer.
+WEAPONS.claws = {
+  key: 'claws', name: 'Claws', badge: 'CLAWS', tint: '#9be35a',
+  blurb: 'Leap at them. One touch is enough.', hint: 'Push out to leap at somebody.',
+  flat: true, charge: 0, v: 22, pitch: 0, grav: 0, tilt: 0, pellets: 1, spread: 0,
+  dmg: 0, splash: 1, knock: 0, reload: 2.2, turret: 3.4, shellR: 1, trail: 1,
+  life: 0.3, leap: { speed: 20, time: 0.32 },
+};
+// Some games change what the guns are worth. Where nobody can be hurt that is how hard a
+// shot shoves: `knock` is the speed it gives a tank, and `kick` what it gives the ball, in
+// metres a second. Everything else stays as it is.
+const gunsWith = change => Object.fromEntries(WEAPON_KEYS.map(k => {
+  const w = { ...WEAPONS[k], ...change[k] };
+  if (w.aimed) w.aimed = { ...WEAPONS[k].aimed, ...change[k] };
+  return [k, w];
+}));
+// The guns of a mode, and the ones in use right now (match.js says which game is on).
+const gunsOf = mode => (MODES[mode] && MODES[mode].guns) || WEAPONS;
+let gunsNow = WEAPONS;
+// On a controller, which knows only what it has been told.
+const gunNow = s => (s.un ? WEAPONS.claws : gunsOf(s.mode)[s.wp] || WEAPONS.cannon);
 // Somebody's gun as it is this moment.
-function weaponOf(p) { const w = WEAPONS[p && p.weapon] || WEAPONS.cannon; return p && p.scope && w.aimed || w; }
+function weaponOf(p) {
+  if (p && p.undead) return WEAPONS.claws;
+  const w = gunsNow[p && p.weapon] || gunsNow.cannon;
+  return p && p.scope && w.aimed || w;
+}
 // A shell with `hang` runs dead level while it is carrying speed, then starts
 // to sink: no weight at all for the first `hang` of its life, full weight after.
 // The path has no kink at the handover - the shell is still falling at nothing
@@ -293,35 +319,144 @@ const STRIKE_KNOCK = { speed: 14, reach: 5 };  // and how hard, and how far out,
 
 // ---------------- Game modes ----------------
 // teams   : two, three or four sides instead of a free-for-all
+// sides   : the most of them there can be, where that is not four
 // respawn : destroyed tanks come back instead of sitting out the round
-// needs   : what it is played round: bases, capture points or flags
+// rounds  : it goes in rounds. Without that it runs until the target or the end of its time
+// needs   : what it is played round: bases, capture points, flags, a ball, coins, a bomb
+// arena   : it has an arena of its own, and is played nowhere else
+// hit     : what a shot does if it does no harm: 'push' or 'slow'
+// skid    : how many seconds a tank slides after a good hit
+// heal    : false where nobody gets hurt, so there is nothing to repair
+// bag     : what is in the crates, and `drop` how they come down, where that is different
+// count   : what stands next to a name while it is on, and `rank` who comes before whom
+// cols    : the table after it, the most telling first. A phone has room for three
 const MODES = {
   lastman: {
     key: 'lastman', name: 'Last Tank Standing', short: 'Last Standing',
+    line: 'One life a round. Be the last tank left.',
     blurb: 'Free-for-all rounds. One life each, last tank alive wins the round.',
-    teams: false, respawn: false, rounds: true, unit: 'rounds',
+    teams: false, respawn: false, rounds: true, unit: 'rounds', count: 'kills',
+    cols: [['Kills', 'kills'], ['Deaths', 'deaths'], ['Rounds won', 'wins'], ['Streak', 'best'], ['Accuracy', 'acc']],
     lengths: [['3 rounds', 3], ['5 rounds', 5], ['7 rounds', 7], ['10 rounds', 10]],
   },
   tdm: {
     key: 'tdm', name: 'Team Deathmatch', short: 'Team DM',
+    line: 'Endless respawns. Most kills wins.',
     blurb: 'Endless respawns. First team to the kill target takes it.',
-    teams: true, respawn: true, unit: 'kills', needs: 'bases',
+    teams: true, respawn: true, unit: 'kills', needs: 'bases', count: 'kills',
+    cols: [['Kills', 'kills'], ['Deaths', 'deaths'], ['Streak', 'best'], ['Accuracy', 'acc']],
     lengths: [['Short · 15', 15, 300], ['Normal · 25', 25, 480], ['Long · 40', 40, 720]],
   },
   dom: {
     key: 'dom', name: 'Domination', short: 'Domination',
+    line: 'Take points and hold on to them.',
     blurb: 'Capture points spread around the map. The one near your base falls fast, theirs takes real work - and pays double.',
-    teams: true, respawn: true, unit: 'points', needs: 'zones',
+    teams: true, respawn: true, unit: 'points', needs: 'zones', count: 'kills',
+    cols: [['Kills', 'kills'], ['Deaths', 'deaths'], ['Zones', 'caps'], ['Streak', 'best'], ['Accuracy', 'acc']],
     lengths: [['Short · 150', 150, 360], ['Normal · 250', 250, 540], ['Long · 400', 400, 780]],
   },
   ctf: {
     key: 'ctf', name: 'Capture the Flag', short: 'Capture Flag',
+    line: 'Bring their flag home to yours.',
     blurb: 'Drive an enemy flag back to your stand. Yours has to be home for it to count.',
-    teams: true, respawn: true, unit: 'captures', needs: 'flags',
+    teams: true, respawn: true, unit: 'captures', needs: 'flags', count: 'kills',
+    cols: [['Kills', 'kills'], ['Deaths', 'deaths'], ['Caps', 'caps'], ['Streak', 'best'], ['Accuracy', 'acc']],
     lengths: [['Short · 3', 3, 420], ['Normal · 5', 5, 600], ['Long · 7', 7, 900]],
+  },
+  ball: {
+    key: 'ball', name: 'Tank Football', short: 'Football',
+    line: 'Shove a giant ball over the ice, into their goal.',
+    blurb: 'A giant ball on slippery ice. Push it or shoot it into their goal. Nobody is destroyed, you only go flying.',
+    teams: true, sides: 2, respawn: true, unit: 'goals', needs: 'ball', arena: 'rink', hit: 'push', skid: 0.35, heal: false,
+    bag: ['speed', 'speed', 'rapid', 'rapid', 'strike', 'hole'], drop: { first: 9, every: 9, count: 1, max: 3 },
+    count: 'caps', rank: ['caps', 'hits'], cols: [['Goals', 'caps'], ['Shots', 'shots'], ['Accuracy', 'acc']],
+    lengths: [['Short · 3', 3, 180], ['Normal · 5', 5, 300], ['Long · 7', 7, 420]],
+    guns: gunsWith({
+      cannon: { reload: 0.9, knock: 7, kick: 11, blurb: 'A quick, firm kick. Aim along the barrel and it reaches further.' },
+      shotgun: { reload: 0.9, knock: 1.6, kick: 2.8, blurb: 'The hardest kick there is, from right behind the ball. Fastest tank.' },
+      sniper: { reload: 2.4, knock: 14, kick: 23, blurb: 'A free kick from anywhere on the ice. Slow to reload.' },
+      artillery: { reload: 1.5, knock: 13, kick: 18, blurb: 'Lob it behind the ball and it flies. Throws whole crowds about.' },
+    }),
+  },
+  gold: {
+    key: 'gold', name: 'Gold Rush', short: 'Gold Rush',
+    line: 'Grab coins. Whoever is destroyed drops theirs.',
+    blurb: 'Coins all over the arena, and whoever is destroyed drops theirs. Most coins when the time is up wins.',
+    teams: false, respawn: true, timed: true, unit: 'coins', needs: 'coins',
+    count: 'caps', rank: ['caps', 'kills', '-deaths'], cols: [['Coins', 'caps'], ['Kills', 'kills'], ['Deaths', 'deaths'], ['Streak', 'best'], ['Accuracy', 'acc']],
+    lengths: [['2 minutes', 0, 120], ['3 minutes', 0, 180], ['5 minutes', 0, 300]],
+  },
+  bomb: {
+    key: 'bomb', name: 'Ticking Bomb', short: 'Ticking Bomb',
+    line: 'Ram somebody to pass the bomb on in time.',
+    blurb: 'Somebody has a bomb. Touch another tank to pass it on before it blows. Shots only slow you down.',
+    teams: false, respawn: false, rounds: true, unit: 'rounds', needs: 'bomb', hit: 'slow', heal: false,
+    bag: ['shield', 'shield', 'speed', 'speed', 'speed', 'rapid', 'hole'],
+    guns: gunsWith({
+      cannon: { blurb: 'Slows them for a moment, again and again.' },
+      shotgun: { blurb: 'Point blank it all but stops them. Fastest tank.' },
+      sniper: { blurb: 'Slows them from any range, slow to reload. Has a scope.' },
+      artillery: { blurb: 'Slows a whole crowd, over walls.' },
+    }),
+    count: 'wins', rank: ['wins', 'caps', '-deaths'], cols: [['Rounds won', 'wins'], ['Passed on', 'caps'], ['Blown up', 'deaths'], ['Accuracy', 'acc']],
+    lengths: [['3 rounds', 3], ['5 rounds', 5], ['7 rounds', 7], ['10 rounds', 10]],
+  },
+  zombie: {
+    key: 'zombie', name: 'Infection', short: 'Infection',
+    line: 'Whoever the zombie touches joins it.',
+    blurb: 'One of you turns into a zombie, and whoever it touches joins it. The last one left wins the round.',
+    teams: false, respawn: false, rounds: true, unit: 'rounds', needs: 'zombie',
+    count: 'wins', rank: ['wins', 'kills', '-deaths'], cols: [['Rounds won', 'wins'], ['Kills', 'kills'], ['Deaths', 'deaths'], ['Accuracy', 'acc']],
+    lengths: [['3 rounds', 3], ['5 rounds', 5], ['7 rounds', 7], ['10 rounds', 10]],
+  },
+  edge: {
+    key: 'edge', name: 'Knock-Off', short: 'Knock-Off',
+    line: 'Shove the others off, into the lava.',
+    blurb: 'A crumbling platform over lava. Shots only shove, harder the more you have taken. Fall in and you are out.',
+    teams: false, respawn: false, rounds: true, unit: 'rounds', needs: 'edge', arena: 'brink', hit: 'push', skid: 0.6,
+    bag: ['shield', 'shield', 'speed', 'rapid', 'rapid', 'strike', 'hole', 'kill'], drop: { first: 6, every: 8, count: 1, max: 3 },
+    count: 'wins', rank: ['wins', 'kills', '-deaths'], cols: [['Rounds won', 'wins'], ['Knocked off', 'kills'], ['Fell', 'deaths'], ['Accuracy', 'acc']],
+    lengths: [['3 rounds', 3], ['5 rounds', 5], ['7 rounds', 7], ['10 rounds', 10]],
+    guns: gunsWith({
+      cannon: { reload: 0.9, knock: 8, blurb: 'Shove after shove, from up to 31 m.' },
+      shotgun: { reload: 0.8, knock: 2.1, blurb: 'Point blank it throws them halfway across. Fastest tank.' },
+      sniper: { reload: 2.4, knock: 21, blurb: 'One huge shove from any range, slow to reload. Has a scope.' },
+      artillery: { reload: 1.5, knock: 15, blurb: 'Lands next to them and throws them the way you want.' },
+    }),
   },
 };
 const MODE_KEYS = Object.keys(MODES);
+// The columns of a results table where there is little room, and what the one number of
+// their own is called that somebody with a controller sees.
+const COL_SHORT = { Deaths: 'Lost', Accuracy: 'Aim', 'Rounds won': 'Rounds', Zones: 'Points', Caps: 'Flags', 'Knocked off': 'Pushed', 'Passed on': 'Passed' };
+const countName = m => ({ kills: 'kills', caps: m.unit, wins: 'won' })[m.count];
+// Whether there are air strikes to be found in it.
+const strikesIn = mode => !MODES[mode].bag || MODES[mode].bag.includes('strike');
+// What becomes of somebody in each of them: by whom, and by nobody.
+const FATES = { edge: ['Knocked off by', 'You fell in'], bomb: ['', 'You went up with the bomb'], zombie: ['Caught by', 'Caught'] };
+const fateIn = mode => FATES[mode] || ['Destroyed by', 'Destroyed'];
+// A picture for each of them, on a 24 by 24 grid.
+const MODE_ICON = {
+  lastman: '<path d="M8.2 5.2h6.2l1.4 2.4H23v2.2h-7.2v2.6H5.6V8.6z"/><path fill-rule="evenodd" d="M4.4 13.8h13.2a4 4 0 0 1 0 8H4.4a4 4 0 0 1 0-8zm.7 2.4a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm5.9 0a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2zm5.9 0a1.6 1.6 0 1 0 0 3.2 1.6 1.6 0 0 0 0-3.2z"/>',
+  tdm: '<path d="M2 2h4l9.2 9.2-3 3L3 5zM8.7 12.6l2.8 2.8-2 2 1.6 1.6-1.7 1.7-2-2-3.2 3.3-2.6-2.6 3.3-3.2-2-2 1.7-1.7 1.6 1.6z"/><path d="M22 2h-4l-4.4 4.4 3 3L21 5zM15.4 15.3l2.6-2.6 1.4 1.4 1.7-1.7 1.7 1.7-2 2 3.3 3.2-2.6 2.6-3.2-3.3-2 2-1.7-1.7z"/>',
+  dom: '<path fill-rule="evenodd" d="M12 1.8a10.2 10.2 0 1 1 0 20.4 10.2 10.2 0 0 1 0-20.4zm0 2.8a7.4 7.4 0 1 0 0 14.8 7.4 7.4 0 0 0 0-14.8z"/><path d="M8.6 6.8h1.8v.7c2.5-.9 4 1 6.6 0v6c-2.9 1-4.200-1-6.600-.1v4.400H8.600z"/>',
+  ctf: '<path d="M4.5 2h2.200v1.200c4.300-1.700 7 1.900 12.800.2v10.400c-5.800 1.700-8.500-1.900-12.800-.2V22H4.500z"/>',
+  ball: '<path fill-rule="evenodd" d="M12 1.700a10.300 10.300 0 1 1 0 20.600 10.300 10.300 0 0 1 0-20.600zm0 2.200-2.500 1.300v2.200L12 9.200l2.500-1.800V5.200zM5.400 7.100 4 9.900l1.700 1.900 2.700-1 .9-2.800-1.700-1.500zm13.200 0-2.200-.6-1.700 1.500.9 2.800 2.700 1L20 9.900zM9.400 11.700l-1 3 2.100 2h3l2.100-2-1-3L12 9.900zM4.200 13.500l.5 3 1.900 1.700 1.300-1.500-1-2.900zm15.600 0-2.700.3-1 2.900 1.300 1.500 1.900-1.700zM9.900 18.300l-1.200 1.200 1.500.8h3.600l1.500-.8-1.200-1.200z"/>',
+  gold: '<path fill-rule="evenodd" d="M12 1.700a10.300 10.300 0 1 1 0 20.600 10.300 10.300 0 0 1 0-20.600zm0 2.300a8 8 0 1 0 0 16 8 8 0 0 0 0-16z"/><path d="m12 5.800 1.850 3.900 4.250.55-3.100 2.950.8 4.200L12 15.350 8.200 17.400l.8-4.200-3.100-2.950 4.250-.55z"/>',
+  bomb: '<path fill-rule="evenodd" d="M9.700 7.600a7.300 7.300 0 1 1 0 14.600 7.300 7.300 0 0 1 0-14.600zM5.200 14.300a4.800 4.800 0 0 1 3.500-4.100l.5 1.700a3 3 0 0 0-2.200 2.600z"/><path d="m12.700 5.400 4.500 4.500-1.900 1.900-4.500-4.500z"/><path fill="none" stroke="currentColor" stroke-width="1.700" stroke-linecap="round" d="M15.600 7.300c.6-2.500 2.700-3.300 4.200-1.900M20.500 1.500v1.300M22.900 3.900h-.9M22.300 7.200l-.8-.7M17.900 2.200l.7.8"/>',
+  zombie: '<path fill-rule="evenodd" d="M6 2h12l1.600 2.600V9l1.900.8v3.400l-1.900.5-1 5.100L15.400 22H8.600l-3.200-3.200-1-5.100-1.900-.5V9.800L4.400 9V4.600zm2.300 6a2.500 2.500 0 1 0 0 5 2.500 2.500 0 0 0 0-5zm7.500 1a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM7.800 15.500v2.700h1.700v-1h1.600v1h1.800v-1h1.600v1h1.700v-2.700z"/>',
+  edge: '<path d="M1.500 11h11v3.400h-2V22h-9z"/><path fill="none" stroke="currentColor" stroke-width="2.400" stroke-linecap="round" stroke-linejoin="round" d="M4.500 6.600c6.500-3.600 13.200-.6 13.700 8.600"/><path d="M13.700 14.200h9L18.200 21z"/>',
+};
+const modeIcon = k => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${MODE_ICON[k] || ''}</svg>`;
+// Who it is for, in a word or two: how many sides there can be.
+const sidesIn = m => (m.teams ? (m.sides === 2 ? '2 teams' : `2 to ${m.sides || MAX_TEAMS} teams`) : 'Everyone for themselves');
+// One column of the table for one player.
+const colOf = (p, k) => (k === 'acc' ? (p.shots ? Math.round(p.hits / p.shots * 100) + '%' : '-') : p[k] || 0);
+// What a match of this length is played for, as it is said before it starts: `len` is one of `lengths`.
+function aimOf(mode, target, time) {
+  const m = MODES[mode] || MODES.lastman;
+  return m.timed ? `most ${m.unit} in ${mmss(time)}` : `first to ${target} ${m.unit}`;
+}
 
 // ---------------- Domination: distance decides difficulty ----------------
 // Each zone is ranked by how far it sits from your own base, so the nearest one

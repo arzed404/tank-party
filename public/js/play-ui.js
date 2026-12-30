@@ -111,9 +111,9 @@ function feedText(text, color) {
 function feed(killer, victim, friendly) {
   if (!Room.as) return;
   const name = p => `<b style="color:${p.color}">${esc(p.name)}</b>`;
-  feedLine(killer && killer !== victim ? name(killer) + (friendly ? ' <span>own side</span>' : '') + icon('kill') + name(victim) : icon('kill') + name(victim));
+  if (killer && killer !== victim) feedLine(name(killer) + (friendly ? ' <span>own side</span>' : '') + icon('kill') + name(victim)); else if (deedOf()[1]) feedLine(icon('kill') + name(victim));
   if (victim === mine()) UI.fell(killer && killer !== victim ? killer : null);
-  else if (killer && killer === mine() && !friendly && !UI.sheet()) UI.toast('Destroyed', victim.name, victim.color, 1.6);
+  else if (killer && killer === mine() && !friendly && !UI.sheet()) UI.toast(match.mode === 'edge' ? 'Knocked off' : killer.undead ? 'Caught' : 'Destroyed', victim.name, victim.color, 1.6);
   Hud.stale();
 }
 function feedLine(html) {
@@ -132,6 +132,12 @@ function popup(p, def) {
 // ---------------- Pages ----------------
 const UI = (() => {
   const GUN_LINE = { cannon: 'Quick, with an aim', shotgun: 'Deadly up close', sniper: 'Has a scope', artillery: 'Fires over walls' };
+  // And in the games where they do something else.
+  const GUN_SAYS = {
+    ball: { cannon: 'Quick, firm kicks', shotgun: 'Hardest from right behind it', sniper: 'A free kick from anywhere', artillery: 'Lobs it over everybody' },
+    bomb: { cannon: 'Slows them, again and again', shotgun: 'Stops them up close', sniper: 'Slows them from anywhere', artillery: 'Slows a whole crowd' },
+    edge: { cannon: 'Shove after shove', shotgun: 'Throws them far, up close', sniper: 'One huge shove', artillery: 'Throws them your way' },
+  };
   const ON = {                               // what is up when
     '#start': ['start'], '#wait': ['wait'], '#ask': ['ask'], '#lobby': ['lobby'], '#ready': ['ready'], '#out': ['out'], '#watch': ['watch'], '#over': ['over'],
     '#hud': ['warm', 'play', 'dead', 'out', 'watch'], '#touch': ['warm', 'play'], '#warmOut': ['warm'],
@@ -149,7 +155,8 @@ const UI = (() => {
     if (phase === 'ready') return 'ready';
     if (p.alive) return 'play';
     if (p.fresh && match.respawn) return 'out';
-    if (outFor < 1.2) return 'dead';         // long enough to see it happen
+    // Long enough to see it happen, or until they get up again where that comes by itself.
+    if (outFor < 1.2 || (rule().back && phase === 'play' && rule().back(p) != null)) return 'dead';
     return match.respawn ? (phase === 'play' ? 'out' : 'dead') : 'watch';
   }
 
@@ -303,7 +310,7 @@ const UI = (() => {
     put('#mLen', `${mode.teams ? `${m[3]} teams · ` : ''}${lengthName(mode, m[2])}`);
     art($('#matchBtn .art'), map.key);
   }
-  const lengthName = (mode, i) => { const l = mode.lengths[i] || mode.lengths[1]; return mode.rounds ? l[0] : `first to ${l[1]} ${mode.unit}`; };
+  const lengthName = (mode, i) => { const l = mode.lengths[i] || mode.lengths[1]; return mode.rounds || mode.timed ? l[0] : `first to ${l[1]} ${mode.unit}`; };
   const art = (el, key) => { const v = `url(img/arena-${key}.webp)`; if (el._art !== v) { el._art = v; el.style.backgroundImage = v; } };
   $('#slots').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -345,30 +352,34 @@ const UI = (() => {
   // Whatever was played last is still there, so a rematch is one press.
   const pick = { mode: 'lastman', map: MAPS[0].key, len: [1, 1, 1, 1], teams: 2 };
   try { const m = JSON.parse(memo.get('tp_match') || '{}'); for (const k in pick) if (typeof m[k] === typeof pick[k]) pick[k] = m[k]; } catch (e) {}
-  const lenOf = () => clamp(pick.len[MODE_KEYS.indexOf(pick.mode)] | 0, 0, MODES[pick.mode].lengths.length - 1);
+  const lenOf = () => { const n = pick.len[MODE_KEYS.indexOf(pick.mode)]; return clamp(n == null ? 1 : n | 0, 0, MODES[pick.mode].lengths.length - 1); };
   function settle() {
     if (!MODES[pick.mode]) pick.mode = 'lastman';
-    if (pick.map !== 'mix' && !mapByKey(pick.map)) pick.map = MAPS[0].key;
+    if (pick.map !== 'mix' && !MAPS.some(m => m.key === pick.map)) pick.map = MAPS[0].key;
     if (!(pick.teams >= 2 && pick.teams <= MAX_TEAMS)) pick.teams = 2;
   }
-  const teamsNow = () => clamp(pick.teams, 2, clamp(players.length, 2, MAX_TEAMS));
-  const choice = () => { settle(); return [pick.mode, pick.map, lenOf(), teamsNow()]; };
-  function openSetup() {
-    settle(); sheet = 'setup'; setupOpen = true; $('#setup').hidden = false; paintSetup();
-    $('#mapCards [aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest' });     // in a long row it may be far along
-  }
+  const teamsNow = () => clamp(pick.teams, 2, clamp(players.length, 2, sidesOf(pick.mode)));
+  // Some games have an arena of their own. The one that was picked is kept for the others.
+  const arenaNow = () => MODES[pick.mode].arena || pick.map;
+  const choice = () => { settle(); return [pick.mode, arenaNow(), lenOf(), teamsNow()]; };
+  function openSetup() { settle(); sheet = 'setup'; setupOpen = true; $('#setup').hidden = false; paintSetup(); showMap(); }
+  // In a long row it may be far along.
+  function showMap() { $('#mapCards [aria-pressed=true]').scrollIntoView({ inline: 'center', block: 'nearest' }); }
   function close() { sheet = ''; setupOpen = false; $('#setup').hidden = $('#menu').hidden = true; }
-  const MODE_LINE = { lastman: 'Everyone for themselves. One life a round.', tdm: 'Endless respawns. Most kills wins.', dom: 'Take points and hold on to them.', ctf: 'Bring their flag home to yours.' };
   function paintSetup() {
-    const mode = MODES[pick.mode], most = Math.min(MAX_TEAMS, players.length);
-    put('#modeHint', MODE_LINE[pick.mode]);             // on a screen too low for a line in every card
-    put('#modeCards', MODE_KEYS.map(k => `<button type="button" data-mode="${k}" aria-pressed="${pick.mode === k}"><b>${MODES[k].name}</b><span>${MODE_LINE[k]}</span></button>`).join(''));
-    const maps = $('#mapCards');                      // put up once, so that the pictures do not blink with every touch
+    const mode = MODES[pick.mode], own = mode.arena ? mapByKey(mode.arena) : null, most = Math.min(MAX_TEAMS, players.length);
+    // Both are put up once, so that nothing blinks with every touch.
+    const modes = $('#modeCards'), maps = $('#mapCards');
+    put('#modeHint', `<b>${sidesIn(mode)}</b>${MODES[pick.mode].line}`);
+    if (!modes.firstChild) modes.innerHTML = MODE_KEYS.map(k => `<button type="button" data-mode="${k}">${modeIcon(k)}<b>${MODES[k].name}</b></button>`).join('');
+    for (const b of modes.children) b.setAttribute('aria-pressed', pick.mode === b.dataset.mode);
+    show(maps, !own); show('#mapOwn', !!own);
+    if (own) put('#mapOwn', `<i style="background-image:url(img/arena-${own.key}.webp)"></i><p><b>${own.name}</b><span>${own.blurb}.</span></p>`);
     if (!maps.firstChild) maps.innerHTML = [...MAPS, MIX].map(m => `<button type="button" class="map" data-map="${m.key}"><span class="art" style="background-image:url(img/arena-${m.key}.webp)"></span><b>${m.name}</b>${m === MIX ? '<span>A new one every round</span>' : ''}</button>`).join('');
     for (const b of maps.children) b.setAttribute('aria-pressed', pick.map === b.dataset.map);
-    put('#lenK', mode.rounds ? 'Rounds' : `First to (${mode.unit})`);
-    put('#lenSeg', mode.lengths.map((l, i) => `<button type="button" data-len="${i}" aria-pressed="${lenOf() === i}">${mode.rounds ? l[1] : `${l[1]}<small>${mmss(l[2])}</small>`}</button>`).join(''));
-    show('#teamRow', mode.teams);
+    put('#lenK', mode.rounds ? 'Rounds' : mode.timed ? 'Time' : `First to (${mode.unit})`);
+    put('#lenSeg', mode.lengths.map((l, i) => `<button type="button" data-len="${i}" aria-pressed="${lenOf() === i}">${mode.rounds ? l[1] : mode.timed ? `${l[2] / 60}<small>min</small>` : `${l[1]}<small>${mmss(l[2])}</small>`}</button>`).join(''));
+    show('#teamRow', mode.teams && sidesOf(pick.mode) > 2);
     put('#teamSeg', [2, 3, 4].map(n => `<button type="button" data-teams="${n}" aria-pressed="${teamsNow() === n}" ${n > Math.max(2, most) ? 'disabled' : ''}>${TEAMS.slice(0, n).map(t => `<i style="background:${t.hex}"></i>`).join('')}</button>`).join(''));
     put('#teamHint', most < MAX_TEAMS ? `Add ${most < 3 ? 'tanks for 3 or 4 teams' : 'a tank for 4 teams'}` : 'Everybody picks a side before it starts');
   }
@@ -378,7 +389,8 @@ const UI = (() => {
     if (d.mode) pick.mode = d.mode; else if (d.map) pick.map = d.map; else if (d.len) pick.len[MODE_KEYS.indexOf(pick.mode)] = +d.len; else pick.teams = +d.teams;
     settle(); memo.set('tp_match', JSON.stringify(pick));
     buzz(8); paintSetup(); netWorld();
-    if (d.map && was === 'lobby') Play.preview(pick.map);
+    if (d.mode) showMap();
+    if ((d.mode || d.map) && was === 'lobby') Play.preview(arenaNow());
   });
   $('#setupDone').addEventListener('click', close);
   function begin() {
@@ -390,20 +402,30 @@ const UI = (() => {
   // ---- before a round ----
   const pct = w => Math.round(w.dmg * w.pellets * 100) + '%';
   const range = w => { const r = gunReach(w); return r > 200 ? 'Any' : Math.round(r) + ' m'; };
+  // What a shot is worth in the game that is on: what it takes off somebody, for how long it
+  // slows them down, or how hard it kicks and shoves next to the other three.
+  const pips = v => `<span class="pips">${[1, 2, 3, 4, 5].map(n => `<i${n <= Math.max(1, Math.round(v * 5)) ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  function worth(w) {
+    const { hit, needs } = modeDef(), k = needs === 'ball' ? 'kick' : 'knock', all = q => q[k] * q.pellets;
+    if (hit === 'slow') return ['Slows', Math.min(SLOW.most, w.dmg * w.pellets * BOMB.slow).toFixed(1) + ' s'];
+    if (hit === 'push') return [k === 'kick' ? 'Kick' : 'Shove', pips(all(w) / Math.max(...WEAPON_KEYS.map(q => all(gunsNow[q]))))];
+    return ['Hit', pct(w)];
+  }
   const guns = now => WEAPON_KEYS.map((k, i) => {
-    const w = WEAPONS[k];
-    return `<button type="button" class="gun" data-gun="${k}" aria-pressed="${now === k}" style="--c:${w.tint}"><b><kbd>${i + 1}</kbd>${w.name}</b><p>${GUN_LINE[k]}</p>
-      <dl><div><dt>Hit</dt><dd>${pct(w)}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload.toFixed(1)} s</dd></div></dl></button>`;
+    const w = gunsNow[k], [what, much] = worth(w);
+    return `<button type="button" class="gun" data-gun="${k}" aria-pressed="${now === k}" style="--c:${w.tint}"><b><kbd>${i + 1}</kbd>${w.name}</b><p>${(GUN_SAYS[match.mode] || GUN_LINE)[k]}</p>
+      <dl><div><dt>${what}</dt><dd>${much}</dd></div><div><dt>Range</dt><dd>${range(w)}</dd></div><div><dt>Reload</dt><dd>${w.reload.toFixed(1)} s</dd></div></dl></button>`;
   }).join('');
   function paintReady() {
     const me = mine(), rows = crew(), d = modeDef(), host = Room.as === 'host';
     const stuck = host ? oneSided() : View.oneSided(), left = rows.filter(r => r.needs && !r.ready), last = host ? (round > 1 ? outroMsg : '') : View.lastResult();
-    put('#rLast', esc(last));
+    const other = match.mode !== 'lastman' && d.rounds;       // which of the games it is, before the first round
+    put('#rLast', last ? esc(last) : other ? modeIcon(match.mode) + d.name : '');
     put('#rT', d.rounds ? `Round ${round} of ${match.rounds}` : d.name);
     $('#rS').className = stuck ? 'warn' : '';
     put('#rS', stuck ? `Everybody is on ${TEAMS[me.team].name}. Somebody has to switch.`
       : me.ready ? (left.length ? `Waiting for ${left.length === 1 ? esc(left[0].p.name) : left.length + ' players'}` : 'Here we go')
-        : `${MAP.name}. ${match.teams ? 'Pick a side and a gun' : 'Pick your gun'}, then Start.`);
+        : `${round < 2 && MODE_KEYS.indexOf(match.mode) > 3 ? MODES[match.mode].line : MAP.name + '.'} ${match.teams ? 'Pick a side and a gun' : 'Pick your gun'}, then Start.`);
     const list = rows.slice().sort((a, b) => (a.p.team || 0) - (b.p.team || 0));
     put('#rWho', list.map(r => `<li style="--c:${r.p.color}">${r.cpu || r.ready ? icon('check') : '<span class="dots">···</span>'}<b>${esc(r.p.name)}</b><span>${WEAPONS[r.p.weapon].name}</span></li>`).join(''));
     put('#rSides', !match.teams ? '' : TEAMS.slice(0, match.teamCount).map((t, n) => `<button type="button" data-side="${n}" aria-pressed="${me.team === n}" style="--c:${t.hex}">${t.name} <small>${sideCount(n)}</small></button>`).join(''));
@@ -425,9 +447,14 @@ const UI = (() => {
 
   // ---- out of it ----
   function fell(killer) { by = killer; }
+  // What has become of them, with a name to it if somebody did it.
+  function fate() {
+    const [did, alone] = fateIn(match.mode);
+    return by ? `${did} <span style="color:${by.color}">${esc(by.name)}</span>` : alone;
+  }
   function paintOut() {
     const me = mine();
-    put('#oT', me.fresh ? 'Pick a gun and drop in' : by ? `Destroyed by <span style="color:${by.color}">${esc(by.name)}</span>` : 'Destroyed');
+    put('#oT', me.fresh ? 'Pick a gun and drop in' : fate());
     put('#oGuns', guns(me.weapon));
     put('#oGo b', me.hold ? '' : String(Math.max(1, Math.ceil(me.respawnT))));
   }
@@ -457,22 +484,25 @@ const UI = (() => {
     const q = watched();
     show('#watch .who', !!q);
     if (q) { put('#wN', esc(q.name)); $('#wN').style.color = q.color; }
-    put('#wS', mine().waiting ? 'You are in from the next round' : by ? `Destroyed by ${esc(by.name)}. Back next round.` : 'Back next round');
+    put('#wS', mine().waiting ? 'You are in from the next round' : `${fate()}. Back next round.`);
   }
 
   // ---- after it ----
+  const heads = cols => cols.map(c => `<th>${COL_SHORT[c[0]] || c[0]}</th>`).join(''), cells = (p, cols) => cols.map(c => `<td>${colOf(p, c[1])}</td>`).join('');
   function paintOver() {
-    const host = Room.as === 'host', ranked = ranking(), top = ranked[0], me = mine(), d = modeDef();
+    const host = Room.as === 'host', ranked = ranking(), [top, next] = ranked, me = mine(), d = modeDef();
     let title, color = '';
     if (match.teams) { const { win } = standing(); title = win < 0 ? 'Dead heat' : `${TEAMS[win].name} wins`; color = win < 0 ? '' : TEAMS[win].hex; put('#ovS', `${d.name} · ${scoreLine()}`); }
     else {
-      title = !top || !top.kills ? 'Nobody got one' : top === me ? 'You win' : `${top.name} wins`; color = !top || !top.kills ? '' : top === me ? 'var(--accent)' : top.color;
-      put('#ovS', `${d.name} · ${round} round${round === 1 ? '' : 's'}`);
+      // What they are sorted by first is what it was about.
+      const k = (d.rank || RANK)[0], best = (top && top[k]) || 0, shared = !!d.timed && !!next && next[k] === best;
+      title = !best ? (d.timed ? 'Nobody got any' : match.mode === 'lastman' ? 'Nobody got one' : 'Nobody wins') : shared ? 'Dead heat' : top === me ? 'You win' : `${top.name} wins`;
+      color = !best || shared ? '' : top === me ? 'var(--accent)' : top.color;
+      put('#ovS', d.timed ? `${d.name} · ${best} ${d.unit}` : `${d.name} · ${round} round${round === 1 ? '' : 's'}`);
     }
     put('#ovT', esc(title)); $('#ovT').style.color = color;
-    const obj = match.mode === 'ctf' ? ['Flags', p => p.caps] : match.mode === 'dom' ? ['Points', p => p.caps] : match.teams ? null : ['Rounds', p => p.wins];
-    put('#ovH', `<tr><th>Player</th><th>Kills</th><th>Lost</th>${obj ? `<th>${obj[0]}</th>` : ''}<th>Streak</th><th>Aim</th></tr>`);
-    put('#ovB', ranked.map(p => `<tr class="${p === me ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td><td>${p.kills}</td><td>${p.deaths}</td>${obj ? `<td>${obj[1](p)}</td>` : ''}<td>${p.best || 0}</td><td>${p.shots ? Math.round(p.hits / p.shots * 100) + '%' : '-'}</td></tr>`).join(''));
+    put('#ovH', `<tr><th>Player</th>${heads(d.cols)}</tr>`);
+    put('#ovB', ranked.map(p => `<tr class="${p === me ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td>${cells(p, d.cols)}</tr>`).join(''));
     $('#ovOut').textContent = host ? 'Lobby' : 'Leave';
     show('#ovGo', host); $('#ovGo').textContent = 'Play again'; $('#ovGo').disabled = !canStart();
     put('#ovW', host ? '' : Room.tv ? 'The next match is started on the big screen' : `Waiting for ${esc(boss())}`);
@@ -492,7 +522,8 @@ const UI = (() => {
     put('#muteBtn', Opt.mute ? icon('mute') + 'Off' : icon('sound') + 'On');
     paintCard();
     show('#meCode', !!Room.url); put('#meCode span', Room.code ? `Room code <b>${esc(Room.code)}</b>` : 'Room for one more?');
-    put('#meTable', lobby ? '' : `<tr><th>Player</th><th>Kills</th><th>Lost</th></tr>` + ranking().map(p => `<tr class="${p === mine() ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td><td>${p.kills}</td><td>${p.deaths}</td></tr>`).join(''));
+    const two = d.cols.slice(0, 2);
+    put('#meTable', lobby ? '' : `<tr><th>Player</th>${heads(two)}</tr>` + ranking().map(p => `<tr class="${p === mine() ? 'me' : ''}" style="--c:${p.color}"><td>${esc(p.name)}</td>${cells(p, two)}</tr>`).join(''));
     $('#menu').classList.toggle('bare', lobby);
     $('#meOut').textContent = lobby ? (host ? 'Close the game' : 'Leave the game') : host ? 'End the match' : 'Leave the game';
   }
@@ -600,6 +631,7 @@ function heard(m) {
   const p = mine();
   if (m.t === 'buzz') { buzz(m.ms); if (m.by !== undefined) Hud.struck(m.by, !!m.sh); }
   else if (m.t === 'hit') Hud.landed(m.r, !!m.k);
+  else if (m.t === 'shove') Own.shoved(m);
   else if (m.t === 's' && p && Room.as === 'guest') {
     p.next = m.act.nx || null; p.shieldHold = !!m.act.sh; p.boostLeft = m.act.sp; p.fresh = !!m.fresh; p.hold = !!m.hold;
     if (m.ab) p.cd.h = m.ab.h[0];

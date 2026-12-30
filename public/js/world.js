@@ -73,7 +73,10 @@ function artMap(w, h, paint) {
 const mapGroup = new THREE.Group(); scene.add(mapGroup);
 scene.userData.still = mapGroup;         // soft.js: nothing in here ever moves
 const obstacles = [];
-const terrain = { decks: [], ramps: [], pits: [], islands: [], bridges: [], rim: null, shore: null };
+// `loose` is ground that need not be there tomorrow: how high it lies at a spot, or null. `sea`
+// is how deep a shell goes before it is lost in the water.
+const SEA = -0.3;
+const terrain = { decks: [], ramps: [], pits: [], islands: [], bridges: [], rim: null, shore: null, loose: null, sea: SEA };
 // Every arena is the same size: half its width, and half its depth.
 const ARENA = CFG.arena, DEEP = CFG.deep;
 let MAP = null;
@@ -91,7 +94,7 @@ const tCells = new Map(), OPEN_LAND = bare();
 const landAt = (x, z) => tCells.get(cellKey(Math.floor(x / TGRID), Math.floor(z / TGRID))) || OPEN_LAND;
 function clearTerrain() {
   for (const k of PIECES) terrain[k].length = 0;
-  terrain.rim = terrain.shore = null; tCells.clear();
+  terrain.rim = terrain.shore = terrain.loose = null; terrain.sea = SEA; tCells.clear();
 }
 function indexTerrain() {
   tCells.clear();
@@ -185,6 +188,7 @@ function groundHeight(x, z) {
   if (!MAP) return 0;
   const here = landAt(x, z);
   for (const b of here.bridges) if (inRect(b, x, z)) return b.h;
+  if (terrain.loose) { const h = terrain.loose(x, z); if (h !== null) return h; }
   const deep = pitDepth(x, z, here);
   if (deep) return -deep;
   const d = edgeDist(x, z);
@@ -215,13 +219,16 @@ function slopeAlong(x, z, ang) { return riseAlong(x, z, Math.sin(ang), Math.cos(
 
 // ---------------- Where a tank may go ----------------
 const isVoid = (x, z) => groundHeight(x, z) < CFG.floor;
+// In the game that is about falling in (`openEdge`) a tank may go over a drop, but only if
+// something has thrown it: `overEdge` is on while such a one is on the move (stepPosition).
+let openEdge = false, overEdge = false;
 
 // May a tank at height y0 move from one spot to the other? Down is always fine
 // (you can drop off a ledge); up only as steeply as a ramp, or over a kerb such
 // as the low end of a ramp's side; never into water.
 function canStep(x0, z0, x1, z1, y0) {
   const h = groundHeight(x1, z1);
-  if (h < CFG.floor) return false;
+  if (h < CFG.floor) return overEdge;
   return h - y0 <= Math.max(CFG.kerb, Math.hypot(x1 - x0, z1 - z0) * CFG.maxClimb + 0.03);
 }
 
@@ -252,7 +259,8 @@ function wallPush(x, z, y) {
 // The same for water and ravines. Their edges can be any shape (bridges and
 // islands cut into them), so this one feels its way round with probes.
 function voidPush(x, z) {
-  const R = CFG.wallR;
+  if (overEdge) return null;
+  const R = openEdge ? CFG.wallR * 0.4 : CFG.wallR;                // there they may well hang out over it
   if (isVoid(x, z)) {                           // already over it: back to the nearest ground
     for (let r = 0.3; r < 9; r += 0.3) for (let i = 0; i < 16; i++) {
       const a = i / 16 * TAU, sx = Math.sin(a), sz = Math.cos(a);

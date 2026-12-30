@@ -22,7 +22,7 @@ const Thumbs = (() => {
   const GLASS = { drag: 0.15 * DEG, ease: 0.85, sticky: 0.7, closest: 6 };
   const SHOULDER = 0.62;                                 // and of that, with the camera at the gun's shoulder
   const TWITCH = 14;                                     // how far a finger strays before it means it
-  const el = { stick: $('#stick'), knob: $('#stick i'), fire: $('#fire'), fix: $('#fix'), ads: $('#ads'), jets: $('#jets'), nope: $('#nope'), tip: $('#tip'), glass: $('#glass'), zoom: $('#zoomBtn') };
+  const el = { stick: $('#stick'), knob: $('#stick i'), fire: $('#fire'), fix: $('#fix'), ads: $('#ads'), jets: $('#jets'), nope: $('#nope'), tip: $('#tip'), banner: $('#banner'), glass: $('#glass'), zoom: $('#zoomBtn') };
 
   const held = new Map();                                // every finger on the picture or on FIRE
   const st = { f: null, x: 0, y: 0, sx: 0, sy: 0, m: 0 };
@@ -153,6 +153,7 @@ const Thumbs = (() => {
     el.fire.classList.add('held'); buzz(8);
     const p = mine();
     if (weaponOf(p).charge) startLob(p); else tapped = true;
+    if (p.undead) learnt(atDesk() ? 'kLeap' : 'leap');
     say(true);
   }
   function release(meant) {
@@ -170,6 +171,8 @@ const Thumbs = (() => {
       const e = Math.abs(wrap(angleTo(p, q) - Eye.yaw));
       if (e < err) { err = e; Eye.dist = clamp(Math.hypot(q.x - p.x, q.z - p.z), near, far); }
     }
+    // Or just behind the ball, so that it goes the way they are looking.
+    if (rule().aims) for (const q of rule().aims()) if (Math.abs(wrap(angleTo(p, q) - Eye.yaw)) < 16 * DEG) Eye.dist = clamp(Math.hypot(q.x - p.x, q.z - p.z) - q.r - 0.4, near, far);
     lob = true;
     document.body.classList.add('lobbing'); show(el.nope, true); el.nope.classList.remove('over');
   }
@@ -292,17 +295,21 @@ const Thumbs = (() => {
     const w = weaponOf(p), cd = p.cd.h, total = AB.h.total;
     gauge(el.fire, c01(1 - p.cool / w.reload)); el.fire.classList.toggle('cool', p.cool > 0.02);
     show(el.ads, !!w.sight); el.ads.classList.toggle('on', aims); show(el.jets, p.strike && phase === 'play');
+    show(el.fix, mendable(p));
+    const ic = p.undead ? '#i-leap' : '#i-fire';
+    if (el.fire._ic !== ic) { el.fire._ic = ic; el.fire.querySelector('.ic use').setAttribute('href', ic); }
     gauge(el.fix, c01(1 - cd / total));
     const c = el.fix.classList;
     c.toggle('wait', cd > 0); c.toggle('full', cd <= 0 && p.hp >= 0.999); c.toggle('go', cd <= 0 && p.hp < 0.999); c.toggle('need', cd <= 0 && p.hp < 0.45);
     put(el.fix.lastElementChild, cd > 0 ? String(Math.ceil(cd)) : '');
     if (scoped) put(el.zoom, Eye.zoom.toFixed(1).replace('.0', '') + '×');
-    put(el.tip, advice(p, w)); show(el.tip, el.tip._was !== '');
+    put(el.tip, advice(p, w)); show(el.tip, el.tip._was !== '' && el.banner.hidden);
   }
   function gauge(b, v) { const s = (v * 100).toFixed(1); if (b._p !== s) { b._p = s; b.style.setProperty('--p', s); } }
   function advice(p, w) {
     if (!live() || phase === 'intro' || !$('#toast').hidden) return '';
     if (atDesk()) return Desk.advice(p, w);
+    if (p.undead) return known.has('leap') ? '' : 'Tap the claws to leap at somebody.';
     if (lob) return known.has('lob') ? '' : 'Drag the ring. Let go to fire.';
     if (!known.has('drive') || !known.has('look')) return 'Left thumb drives. Drag on the right to aim.';
     if (w.charge && !known.has('lob')) return 'Hold Fire, drag the ring, let go.';

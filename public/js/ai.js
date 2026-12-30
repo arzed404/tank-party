@@ -51,10 +51,33 @@ function aiTarget(p, live, dt) {
     if (ai.hurtT > 0 && t === ai.hurtBy) d -= 12;
     if (ours && ours.carrier === t) d -= 30;
     if (t === old) d -= 4;                                   // no dithering between two of them
+    if (rule().prey) d -= rule().prey(t);
     for (const q of live) if (q !== p && q.ai && q.alive && q.ai.target === t) d += 7;
     if (d < least) { least = d; best = t; }
   }
   return (ai.target = best);
+}
+
+// Which way to run from these: to where they are furthest, with a way on from there. They
+// make up their mind a few times a second, and stick with it as long as it is any good.
+function fleeWay(p, foes, dt) {
+  const ai = p.ai;
+  ai.fleeT = (ai.fleeT || 0) - dt;
+  if (ai.fleeT > 0 && navClear(p.x, p.z, p.y, p.x + Math.sin(ai.flee) * 4, p.z + Math.cos(ai.flee) * 4)) return ai.flee;
+  ai.fleeT = rand(0.25, 0.45);
+  const near = (x, z) => Math.min(...foes.map(f => Math.hypot(f.x + f.vx * 0.4 - x, f.z + f.vz * 0.4 - z)));
+  const far = (x, z, y, h, most) => { let d = 0; while (d < most && navClear(x, z, y, x + Math.sin(h) * (d + 3), z + Math.cos(h) * (d + 3))) d += 3; return d; };
+  let best = ai.flee == null ? p.h : ai.flee, top = -1e9;
+  for (let i = 0; i < 16; i++) {
+    const h = i * TAU / 16, d = far(p.x, p.z, p.y, h, 12);
+    if (!d) continue;
+    const x = p.x + Math.sin(h) * d, z = p.z + Math.cos(h) * d, y = groundHeight(x, z);
+    // How much room there is once it is there: no running into a corner.
+    let on = 0; for (let j = 0; j < 8; j++) { const a = j * TAU / 8, e = far(x, z, y, a, 9); if (e) on = Math.max(on, near(x + Math.sin(a) * e, z + Math.cos(a) * e)); }
+    const v = near(x, z) * 1.1 + Math.min(40, on) + d * 0.35 + Math.cos(h - best) * 2.5 + near(p.x + Math.sin(h) * 3, p.z + Math.cos(h) * 3) * 1.4;
+    if (v > top) { top = v; ai.flee = h; }
+  }
+  return ai.flee == null ? p.h : ai.flee;
 }
 
 // ---------------- What to do ----------------
@@ -89,6 +112,7 @@ function aiGoal(p, live, tg, fight, dt) {
   // Somebody was quicker, or somebody is there to fight: never mind the crate, and it
   // does not look for the next one straight away either.
   if (g && g.crate && (!crates.includes(g.crate) || (fight && Math.hypot(g.x - p.x, g.z - p.z) > 7))) { ai.goal = null; ai.goalT = 0; ai.crateT = rand(7, 12); }
+  if (g && g.over && g.over()) ai.goal = null, ai.goalT = 0;
   if (ai.goalT > 0) return ai.goal;
   const job = aiJob(p, ai.goal), c = p.carrying == null && aiCrate(p, live, job || tg, fight);
   ai.goal = c ? { x: c.x, z: c.z, y: c.y, crate: c } : job;
@@ -97,6 +121,7 @@ function aiGoal(p, live, tg, fight, dt) {
 }
 // What the mode asks of it: a flag, a point to hold, or nothing but the fight.
 function aiJob(p, last) {
+  if (rule().job) return rule().job(p, last);
   if (flagState.length) {
     const ours = flagState[p.team], side = liveTanks().filter(t => t.alive && t.team === p.team);
     if (p.carrying != null) {
@@ -209,9 +234,74 @@ function aiCover(p, tg, reach, dt) {
 // How long it has to have had somebody in its sights before it dares to shoot,
 // and from how close it is worth the shell: a shotgun is saved for close up. After that
 // it is the gun that sets the pace, except where it is a quicker one than a finger's.
-const AIM_TIME = { cannon: 0.25, shotgun: 0.15, sniper: 0.8, artillery: 0.3 };
-const AIM_NEAR = { shotgun: 9.5 };
+const AIM_TIME = { cannon: 0.25, shotgun: 0.15, sniper: 0.8, artillery: 0.3, claws: 0.1 };
+const AIM_NEAR = { shotgun: 9.5, claws: 6.4 };
 const AIM_REST = { shotgun: [0.2, 0.6], sniper: [0.25, 0.65], artillery: [0.2, 0.8] };
+
+// The gun on somebody, or on something that moves about like them.
+function aiLook(p, tg, w, out, dt) {
+  const dist = Math.max(0.5, Math.hypot(tg.x - p.x, tg.z - p.z)), seen = !w.flat || !lineBlocked(p.x, p.y + CFG.muzzleY, p.z, tg.x, tg.y + 1, tg.z);
+  out.aim = aiAim(p, tg, w, dist, seen, dt);
+  return { dist, seen };
+}
+// Shooting. Flat guns need a clear line; artillery is happy to lob over things. `near` is
+// from how close it is worth a shell.
+function aiShoot(p, tg, w, dist, clear, out, dt, near) {
+  if (phase !== 'play') return;
+  const ai = p.ai, reach = gunReach(w), aimErr = Math.abs(wrap(out.aim - p.h - p.tr));
+  // The sniper has to be tilted onto a target that is higher or lower.
+  if (w.elev) out.elev = Math.atan2(tg.y - p.y, Math.max(1, dist - CFG.muzzleFwd));
+  if (w.charge > 0) {
+    // Laid the way a person lays it: the ring goes down where it is wanted and
+    // the shell follows, without a gauge to fill up first.
+    out.lob = null;
+    if (p.cool <= 0 && aimErr < 0.06 && ai.track >= AIM_TIME[w.key] && ai.far < reach * 0.98 && ai.far > lobReach()[0]) {
+      ai.react -= dt;
+      if (ai.react <= 0) { out.shot = { ang: p.h + p.tr, dist: ai.far }; ai.react = rand(...AIM_REST.artillery); }
+    }
+  } else if (p.cool <= 0 && aimErr < 0.05 && clear && ai.track >= AIM_TIME[w.key] && dist < (near || AIM_NEAR[w.key] || reach * 0.92)) {
+    // Once they are at it they keep the trigger down. A sniper aims every shot.
+    ai.react -= dt;
+    if (ai.react <= 0) { out.fire = true; const rest = AIM_REST[w.key]; if (rest) ai.react = rand(...rest); }
+  } else if (!clear) ai.react = rand(0.15, 0.4);
+}
+function aiGun(p, tg, w, out, dt, near) { const { dist, seen } = aiLook(p, tg, w, out, dt); aiShoot(p, tg, w, dist, seen, out, dt, near); }
+
+// Off that way. `through`: right into whoever is there.
+function aiMove(p, out, goalH, mag, live, dt, through) {
+  const ai = p.ai;
+  // Somebody in the way, friend, foe or wreck: pass them on one side. Head-on,
+  // both pick the same hand, so they get by instead of locking horns.
+  if (mag > 0 && !through) for (const q of live) {
+    if (q === p || Math.abs(q.y - p.y) > 1.5) continue;
+    const dx = q.x - p.x, dz = q.z - p.z;
+    if (dx * dx + dz * dz > 20) continue;
+    const off = wrap(Math.atan2(dx, dz) - goalH);
+    if (Math.abs(off) < 0.75) { goalH = wrap(goalH + (off > 0.25 ? -0.9 : 0.9)); break; }
+  }
+  // They drive as people do: off at once in the direction they want, hull or no hull.
+  const drive = (h, mag) => Object.assign(out, steer(p, h, mag));
+  drive(goalH, mag);
+  // Stuck is judged by ground covered, not by the speed it thinks it has: a tank
+  // wedged against something can read as moving while it goes nowhere.
+  if (mag > 0.44) ai.stuck += dt;
+  ai.checkT += dt;
+  if (ai.checkT >= 0.9) {
+    if (ai.stuck > 0.6 && Math.hypot(p.x - ai.cx, p.z - ai.cz) < 0.8) {
+      ai.revT = rand(0.5, 0.9); ai.revWay = wrap(goalH + Math.PI + rand(-1.1, 1.1)); ai.goalT = 0; ai.path = null;
+    }
+    ai.stuck = 0; ai.checkT = 0; ai.cx = p.x; ai.cz = p.z;
+  }
+  if (ai.revT > 0) { ai.revT -= dt; drive(ai.revWay, 1); }
+  if (phase !== 'play') return;
+  // Get out from under an air strike, once there is a shell in the air to see.
+  const danger = strikes.find(k => strikeSeen(k) && Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 2 && k.owner !== p && !(match.teams && k.team === p.team));
+  if (danger) drive(Math.atan2(p.x - danger.x, p.z - danger.z), 1);
+  // And away from a black hole, straight out, for as long as it is open.
+  const hole = holes.find(h => h.t < HOLE.life && Math.hypot(h.x - p.x, h.z - p.z) < HOLE.reach + 1);
+  if (hole) drive(Math.atan2(p.x - hole.x, p.z - hole.z), 1);
+  if (p.cd.h <= 0 && p.hp < 0.5) out.use = 'h';
+}
 
 function aiControl(p, dt) {
   const ai = p.ai, out = { move: 0, turn: 0, fire: false };
@@ -225,9 +315,7 @@ function aiControl(p, dt) {
   let goalH, moveWant = 0;
   ai.ease = 1;
 
-  const dist = tg ? Math.max(0.5, Math.hypot(tg.x - p.x, tg.z - p.z)) : 0;
-  const seen = !!tg && (!w.flat || !lineBlocked(p.x, p.y + CFG.muzzleY, p.z, tg.x, tg.y + 1, tg.z));
-  if (tg) out.aim = aiAim(p, tg, w, dist, seen, dt);
+  const { dist, seen } = tg ? aiLook(p, tg, w, out, dt) : { dist: 0, seen: false };
 
   // Somebody in front of the gun comes before the errand. Only a tank with a flag on its
   // back drives on, or one that is as good as there - and after a few seconds of it they
@@ -259,51 +347,8 @@ function aiControl(p, dt) {
   // is lying across has about a second to get out of the way.
   p.laser = w.key === 'sniper' && !!tg && seen && p.cool < 0.6 && phase === 'play';
 
-  // Shooting. Flat guns need a clear line; artillery is happy to lob over things.
-  if (tg && phase === 'play') {
-    const aimDist = dist, clear = seen;
-    const aimErr = Math.abs(wrap(out.aim - p.h - p.tr));
-    // The sniper has to be tilted onto a target that is higher or lower.
-    if (w.elev) out.elev = Math.atan2(tg.y - p.y, Math.max(1, aimDist - CFG.muzzleFwd));
-    if (w.charge > 0) {
-      // Laid the way a person lays it: the ring goes down where it is wanted and
-      // the shell follows, without a gauge to fill up first.
-      out.lob = null;
-      if (p.cool <= 0 && aimErr < 0.06 && ai.track >= AIM_TIME[w.key] && ai.far < reach * 0.98 && ai.far > lobReach()[0]) {
-        ai.react -= dt;
-        if (ai.react <= 0) { out.shot = { ang: p.h + p.tr, dist: ai.far }; ai.react = rand(...AIM_REST.artillery); }
-      }
-    } else if (p.cool <= 0 && aimErr < 0.05 && clear && ai.track >= AIM_TIME[w.key] && aimDist < (AIM_NEAR[w.key] || reach * 0.92)) {
-      // Once they are at it they keep the trigger down. A sniper aims every shot.
-      ai.react -= dt;
-      if (ai.react <= 0) { out.fire = true; const rest = AIM_REST[w.key]; if (rest) ai.react = rand(...rest); }
-    } else if (!clear) ai.react = rand(0.15, 0.4);
-  }
-
-  // Somebody in the way, friend, foe or wreck: pass them on one side. Head-on,
-  // both pick the same hand, so they get by instead of locking horns.
-  if (moveWant > 0) for (const q of live) {
-    if (q === p || Math.abs(q.y - p.y) > 1.5) continue;
-    const dx = q.x - p.x, dz = q.z - p.z;
-    if (dx * dx + dz * dz > 20) continue;
-    const off = wrap(Math.atan2(dx, dz) - goalH);
-    if (Math.abs(off) < 0.75) { goalH = wrap(goalH + (off > 0.25 ? -0.9 : 0.9)); break; }
-  }
-  // They drive as people do: off at once in the direction they want, hull or no hull.
-  const drive = (h, mag) => Object.assign(out, steer(p, h, mag));
-  drive(goalH, moveWant * ai.ease);
-  // Stuck is judged by ground covered, not by the speed it thinks it has: a tank
-  // wedged against something can read as moving while it goes nowhere.
-  if (moveWant > 0.5) ai.stuck += dt;
-  ai.checkT += dt;
-  if (ai.checkT >= 0.9) {
-    if (ai.stuck > 0.6 && Math.hypot(p.x - ai.cx, p.z - ai.cz) < 0.8) {
-      ai.revT = rand(0.5, 0.9); ai.revWay = wrap(goalH + Math.PI + rand(-1.1, 1.1)); ai.goalT = 0; ai.path = null;
-    }
-    ai.stuck = 0; ai.checkT = 0; ai.cx = p.x; ai.cz = p.z;
-  }
-  if (ai.revT > 0) { ai.revT -= dt; drive(ai.revWay, 1); }
-
+  if (tg) aiShoot(p, tg, w, dist, seen, out, dt);
+  aiMove(p, out, goalH, moveWant * ai.ease, live, dt);
   if (phase === 'play') {
     // A strike in hand goes on whoever they are fighting, roughly where that
     // tank will be by the time the shells land.
@@ -311,13 +356,6 @@ function aiControl(p, dt) {
       ai.strikeT -= dt;
       if (ai.strikeT <= 0) out.call = { x: tg.x + tg.vx * 1.2 + rand(-2.5, 2.5), z: tg.z + tg.vz * 1.2 + rand(-2.5, 2.5) };
     }
-    // Get out from under an air strike, once there is a shell in the air to see.
-    const danger = strikes.find(k => strikeSeen(k) && Math.hypot(k.x - p.x, k.z - p.z) < STRIKE_RADIUS + 2 && k.owner !== p && !(match.teams && k.team === p.team));
-    if (danger) drive(Math.atan2(p.x - danger.x, p.z - danger.z), 1);
-    // And away from a black hole, straight out, for as long as it is open.
-    const hole = holes.find(h => h.t < HOLE.life && Math.hypot(h.x - p.x, h.z - p.z) < HOLE.reach + 1);
-    if (hole) drive(Math.atan2(p.x - hole.x, p.z - hole.z), 1);
-    if (p.cd.h <= 0 && p.hp < 0.5) out.use = 'h';
   }
   return out;
 }

@@ -8,7 +8,7 @@ const StrikeMap = (() => {
   const box = $('#mapZone'), cv = $('#mapCv'), g = cv.getContext('2d');
   const dropBtn = $('#mapDrop'), hint = $('#mapHint');
   let on = false, plan = null, ground = null, mark = null, finger = null;
-  let zones = [], flags = [];
+  let zones = [], flags = [], floor = null, things = [];
   const tanks = new Map();                      // everyone still in it, gliding between updates
   let dpr = 1, k = 1, ox = 0, oy = 0;           // pixels to a metre, and where the middle of the arena is
   const X = x => ox + x * k, Y = z => oy + z * k;
@@ -32,7 +32,7 @@ const StrikeMap = (() => {
 
   function feed(m) {
     if (m.t === 'plan') { plan = m; ground = null; return; }
-    zones = m.z || []; flags = m.g || [];
+    zones = m.z || []; flags = m.g || []; floor = m.f; things = m.b || [];
     const here = new Set();
     for (const [x, z, h, rel, color, name] of m.r) {
       const id = name + color, t = tanks.get(id);
@@ -100,19 +100,22 @@ const StrikeMap = (() => {
   function tick(dt) {
     if (!on || !fit()) return;
     dropBtn.disabled = !mark;
-    const say = !plan ? 'Getting the map...' : !mark ? 'Tap where the jets should drop' : 'Drag to move it. Anyone fully inside loses half their health.';
+    const say = !plan ? 'Getting the map...' : !mark ? 'Tap where the jets should drop' : MODES[state.mode].hit === 'push' ? 'Drag to move it. Whoever is inside goes flying.' : 'Drag to move it. Anyone fully inside loses half their health.';
     if (hint.textContent !== say) hint.textContent = say;
     g.fillStyle = '#0d1216'; g.fillRect(0, 0, cv.width, cv.height);
     if (!plan) return;
     if (!ground) paintGround();
     g.drawImage(ground, 0, 0);
+    const now = performance.now();
+    if (floor) { g.setTransform(k, 0, 0, k, ox, oy); planFloor(g, floor, now); g.setTransform(1, 0, 0, 1, 0, 0); }
+    for (const q of things) planBlip(g, X(q.x), Y(q.z), q, Math.max(0.8 * k, 4 * dpr), now, [1, 0, k], false);
     for (const [x, z, r, owner] of zones) planZone(g, X(x), Y(z), r * k, owner < 0 ? '#cfd6db' : TEAMS[owner].hex, dpr);
     for (const [x, z, team] of flags) planFlag(g, X(x), Y(z), Math.max(1.6 * k, 6 * dpr), TEAMS[team].hex, dpr);
     const a = 1 - Math.exp(-14 * dt);
     const list = [...tanks.values()].sort((m, n) => (m.rel || 3) - (n.rel || 3));      // mates, then enemies, then me on top
     for (const t of list) { t.x += (t.tx - t.x) * a; t.z += (t.tz - t.z) * a; t.h += wrap(t.th - t.h) * a; }
     for (const t of list.filter(t => t.rel === 1)) drawTank(t);
-    if (mark) planMark(g, X(mark.x), Y(mark.z), STRIKE_RADIUS * k, performance.now(), dpr);
+    if (mark) planMark(g, X(mark.x), Y(mark.z), STRIKE_RADIUS * k, now, dpr);
     for (const t of list.filter(t => t.rel !== 1)) drawTank(t);
   }
 

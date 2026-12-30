@@ -71,6 +71,32 @@ function planZone(g, x, y, r, color, dpr = 1) {
   g.globalAlpha = 0.22; g.fillStyle = color; g.fill();
   g.globalAlpha = 0.9; g.lineWidth = 2 * dpr; g.strokeStyle = color; g.stroke(); g.globalAlpha = 1;
 }
+// What is left of a floor that falls apart, painted in metres: whoever calls this has set
+// the canvas up for it. The slabs that are about to go glow.
+function planFloor(g, rows, now) {
+  const glow = 0.5 + 0.5 * Math.sin(now / 90);
+  for (const [x, z, n, hot] of rows) { g.fillStyle = hot ? `rgb(${215 + 40 * glow | 0},${90 + 60 * glow | 0},52)` : '#8d8178'; g.fillRect(x + 0.14, z + 0.14, n - 0.28, n - 0.28); }
+}
+// Something the game is played with, or somebody it is about. `u` is about half the size of
+// a tank; `along` is where east lies on the canvas and how many pixels a metre is, and
+// `far` says that it is out of the map and only its direction is shown.
+function planBlip(g, x, y, q, u, now, along, far) {
+  const disc = (r, fill, line) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = fill; g.fill(); if (line) { g.lineWidth = u * 0.32; g.strokeStyle = line; g.stroke(); } };
+  if (q.kind === 'coin') disc(u * 0.55, q.c, '#4a3508');
+  else if (q.kind === 'big') disc(u * 0.95, q.c, '#fff6d0');
+  else if (q.kind === 'ball') { disc(u * 1.25, q.c, '#fff'); disc(u * 0.42, '#5b2a0a'); }
+  else if (q.kind === 'crown') {
+    g.beginPath(); for (const [i, [a, b]] of [[-1.1, -0.6], [-0.5, 0.05], [0, -1], [0.5, 0.05], [1.1, -0.6], [0.8, 0.8], [-0.8, 0.8]].entries()) g[i ? 'lineTo' : 'moveTo'](x + a * u, y + b * u - u * 1.7);
+    g.closePath(); g.fillStyle = q.c; g.fill(); g.lineWidth = u * 0.25; g.strokeStyle = '#3a2a05'; g.stroke();
+  } else if (q.kind === 'bomb') { const r = u * (1.5 + 0.5 * Math.sin(now / 110)); g.beginPath(); g.arc(x, y, r, 0, TAU); g.lineWidth = u * 0.5; g.strokeStyle = q.c; g.stroke(); disc(u * 0.8, q.c, '#fff'); }
+  else if (q.kind === 'goal') {
+    if (far) { disc(u * 0.9, q.c, '#fff'); return; }
+    // As wide as it is, across the end of the rink.
+    const [c, s, k] = along, h = q.w * k;
+    g.beginPath(); g.moveTo(x - s * h, y + c * h); g.lineTo(x + s * h, y - c * h);
+    g.lineCap = 'round'; g.lineWidth = u * 1.5; g.strokeStyle = '#fff'; g.stroke(); g.lineWidth = u * 0.95; g.strokeStyle = q.c; g.stroke(); g.lineCap = 'butt';
+  } else disc(u * 0.95, q.c, '#0b1014');
+}
 // Where the jets are to drop: the circle they cover, breathing, with a cross.
 function planMark(g, x, y, r, now, dpr = 1) {
   const throb = 0.5 + 0.5 * Math.sin(now / 160);

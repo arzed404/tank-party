@@ -8,8 +8,9 @@
 // stands the team modes need, for two, three and four sides.
 //
 // They are all 140 by 100 metres, and every mode can be played in every one of them.
-const MAPS = [];
-const arena = def => { MAPS.push(def); };
+// Those with `only` belong to one game: nobody picks them, they come with it.
+const MAPS = [], OWN_MAPS = [];
+const arena = def => { (def.only ? OWN_MAPS : MAPS).push(def); };
 
 // ---------------- Land ----------------
 const land = {
@@ -103,7 +104,7 @@ function sidesAt({ at, posts, flags, points, order }) {
 const spot = (name, x, z, r = 5) => ({ name, x, z, r });
 
 const MIX = { key: 'mix', name: 'Mix', blurb: 'A different arena every round' };
-const mapByKey = k => MAPS.find(m => m.key === k);
+const mapByKey = k => MAPS.find(m => m.key === k) || OWN_MAPS.find(m => m.key === k);
 
 // ---------------- Putting one up ----------------
 function applyTheme(m) {

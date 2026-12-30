@@ -34,8 +34,19 @@ const Own = (() => {
   }
   // From where the game says it is.
   function start() {
-    g = { x: said[0], y: said[1], z: said[2], h: said[3], tr: said[4], vx: 0, vz: 0, vfall: 0, rev: false, alive: true };
-    trail.length = 0;
+    g = { x: said[0], y: said[1], z: said[2], h: said[3], tr: said[4], vx: 0, vz: 0, vfall: 0, rev: false, alive: true, skid: 0, slowT: 0, leapT: 0 };
+    trail.length = 0; owed.x = owed.z = 0;
+  }
+  // Something has thrown us. Over there that was a moment ago, so we have come some way since
+  // then: that is made up for within a few frames, and from here on we fly like it does.
+  const owed = { x: 0, z: 0 };
+  function shoved({ v: [vx, vz], k: skid }) {
+    if (!g) return;
+    const late = lag(), from = now() - late, k = gripOf({ ...g, skid }), far = t => (1 - Math.exp(-k * Math.max(0, t))) / k;
+    for (const q of trail) { const s = far(q.t - from); q.x += vx * s; q.z += vz * s; }
+    owed.x += vx * far(late); owed.z += vz * far(late);
+    g.vx += vx * Math.exp(-k * late); g.vz += vz * Math.exp(-k * late);
+    g.skid = Math.max(g.skid, skid - late);
   }
 
   // Once a frame, after everybody has been put where they were last seen.
@@ -48,12 +59,17 @@ const Own = (() => {
     p.scope = aims ? p : null;
     const w = weaponOf(p);
     g.weapon = p.weapon; g.boostT = p.boostT; g.carrying = p.carrying; g.scope = p.scope;
+    g.undead = p.undead; g.bomb = p.bomb; g.slowT = p.slowT;
+    wearOff(g, dt);
     const c = go ? Thumbs.drive(g) : { move: 0, turn: 0 };
-    swing(g, c.turn, dt); roll(g, c.move, dt, c.way); offWalls(g); jostle(p);
-    trail.push({ t: now(), x: g.x, y: g.y, z: g.z, h: g.h });
+    swing(g, c.turn, dt); roll(g, c.move, dt, c.way);
+    if (owed.x || owed.z) { const k = 1 - Math.exp(-14 * dt); g.x += owed.x * k; g.z += owed.z * k; owed.x *= 1 - k; owed.z *= 1 - k; }
+    offWalls(g); jostle(p);
+    trail.push({ t: now(), x: g.x + owed.x, y: g.y, z: g.z + owed.z, h: g.h, vx: g.vx, vz: g.vz });
+    if (rule().nudge) rule().nudge(g, trail, lag(), dt);
     while (trail.length > 2 && trail[1].t < now() - 1.2) trail.shift();
 
-    Object.assign(p, { x: g.x, y: g.y, z: g.z, h: g.h, vx: g.vx, vz: g.vz });
+    Object.assign(p, { x: g.x, y: g.y, z: g.z, h: g.h, vx: g.vx, vz: g.vz, leapT: g.leapT });
     p.cool = Math.max(0, loadedAt - now()); p.rapid = rapid;
     const by = aims && heldGun(p, Eye.yaw, Eye.pitch);
     p.elev = by ? by.pitch : 0;
@@ -95,6 +111,12 @@ const Own = (() => {
   const flying = [];
   transientClears.push(() => { for (const s of flying) scene.remove(s.mesh); flying.length = 0; });
   function shoot(p, w) {
+    if (w.leap) {
+      g.tr = p.tr; leap(g, w);
+      muzzleFx(p.x, p.y + 0.6, p.z, Math.sin(p.h + p.tr), Math.cos(p.h + p.tr), w.key, 1);
+      p.cool = w.reload; shotAt = now(); loadedAt = shotAt + p.cool;
+      return;
+    }
     const hit = predictShot(p), path = Float32Array.from(guidePts), kind = p.next, late = lag();
     const add = (off, tilt, speed) => {
       const mesh = new THREE.Mesh(shellGeo, shellMat); dressShell(mesh, shellSize(w, kind), kind); mesh.visible = false; scene.add(mesh);
@@ -125,5 +147,5 @@ const Own = (() => {
   }
   // The same shot, as the game tells everybody: we have had it already.
   const ours = i => i >= 0 && i === idx && now() - shotAt < 4;
-  return { hear, step, fired: ev => ours(ev.i) && now() - shotAt < lag() + 0.9, shows: ours, forget() { g = said = null; trail.length = 0; } };
+  return { hear, step, shoved, fired: ev => ours(ev.i) && now() - shotAt < lag() + 0.9, shows: ours, forget() { g = said = null; trail.length = 0; } };
 })();

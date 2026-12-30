@@ -416,8 +416,8 @@ function syncPads(force) {
   syncT = 0.08;
   const ranked = phase === 'over' ? ranking() : null;
   // When the session is over the phones get the whole table, not just their own line.
-  const board = ranked ? ranked.map(q => [q.name, q.color, q.kills, q.deaths, q.caps, q.team == null ? -1 : q.team]) : null;
-  const d = modeDef();
+  const d = modeDef(), { note, back } = rule(), on = phase === 'play';
+  const board = ranked ? ranked.map(q => [q.name, q.color, ...d.cols.map(c => colOf(q, c[1]))]) : null;
   const left = phase === 'ready' ? readyLeft() : 0;
   // The sides to pick from and how many are on each, while there is a choice.
   const sides = match.teams && phase === 'ready' ? TEAMS.slice(0, match.teamCount).map((_, i) => sideCount(i)) : null;
@@ -427,13 +427,15 @@ function syncPads(force) {
     const ph = p.waiting ? 'waiting' : phase;
     const s = {
       t: 's', v: BUILD, phase: ph, name: p.name, color: p.color, hp: +Math.max(0, p.hp).toFixed(2), alive: p.alive,
-      kills: p.kills, deaths: p.deaths, round, rounds: match.rounds, count: players.length,
+      n: p[d.count], deaths: p.deaths, round, rounds: match.rounds, count: players.length,
       msg: phase === 'outro' ? outroMsg : '',
       rank: ranked ? ranked.indexOf(p) + 1 : 0, total: players.length, board,
-      objcol: match.mode === 'ctf' ? 'caps' : match.mode === 'dom' ? 'zones' : '',
       mode: match.mode, teams: match.teams ? 1 : 0, team: p.team, sides, one: sides && oneSided() ? 1 : 0,
       sc: match.teams ? standing().s : null, target: match.target,
-      wp: p.weapon, ct: w.charge, hint: w.hint,
+      wp: p.weapon, hint: w.hint, un: p.undead ? 1 : 0, bm: p.bomb ? 1 : 0, sl: p.slowT > 0 ? 1 : 0,
+      // How things stand for them, in a line; whether a repair is any use; whether they get
+      // up again by themselves; and what they had on them when they were destroyed.
+      nt: on && note ? note(p) : null, fx: mendable(p) ? 1 : 0, bk: on && back && back(p) != null ? 1 : 0, ls: !p.alive && p.spilt || 0,
       setup: setupOpen ? 1 : 0,
       ticking: (phase === 'play' || phase === 'lobby') && p.alive,
       act: { sh: p.shieldT > 0 || p.shieldHold, nx: p.next, rp: p.rapid, fl: p.carrying != null ? 1 : 0, sk: p.strike ? 1 : 0, sp: Math.ceil(p.boostT) },
@@ -505,8 +507,9 @@ function syncMaps(dt) {
     p.mapT -= dt;
     if (p.mapT > 0) continue;
     p.mapT = 0.1;
+    const { floor, blips } = rule(), at = q => ({ ...q, x: r1(q.x), z: r1(q.z), y: undefined });
     const rows = tanksInRound.filter(q => q.alive).map(q => [r1(q.x), r1(q.z), +q.h.toFixed(2), q === p ? 0 : isEnemy(p, q) ? 2 : 1, q.color, q.name]);
-    sendTo(p, { t: 'mp', r: rows.sort((a, b) => a[3] - b[3]), z: zones.map(z => [z.x, z.z, z.r, z.owner]), g: flagState.filter(f => f.state !== 'off').map(f => [r1(f.x), r1(f.z), f.team]) });
+    sendTo(p, { t: 'mp', r: rows.sort((a, b) => a[3] - b[3]), z: zones.map(z => [z.x, z.z, z.r, z.owner]), g: flagState.filter(f => f.state !== 'off').map(f => [r1(f.x), r1(f.z), f.team]), f: floor ? floor() : undefined, b: blips ? blips(p).map(at) : undefined });
   }
 }
 
@@ -554,7 +557,7 @@ function netWorld(onlyId) {
     target: match.target, time: match.time, rounds: match.rounds, round, phase, one: oneSided() ? 1 : 0,
     pl: players.map(p => [p.name, p.color, p.team == null ? -1 : p.team, p.kind, p.screen || '', p.weapon, p.ready ? 1 : 0, p.waiting || !needsReady(p) ? 0 : 1, p.screen && p.screen === p.id ? 1 : 0, p.desk ? 1 : 0]),
     last: phase === 'ready' && round > 1 ? outroMsg : '', nx: phase === 'lobby' || phase === 'over' ? nextUp() : 0,
-    fin: phase === 'over' ? players.map(p => [p.best || 0, p.shots, p.hits]) : 0,
+    fin: phase === 'over' ? players.map(p => [p.best || 0, p.shots, p.hits]) : 0, seed: match.seed,
   };
   for (const id of ids) {
     base.own = players.map((p, i) => (p.screen === id || p.id === id ? i : -1)).filter(i => i >= 0);
@@ -580,9 +583,11 @@ function netFrame(dt) {
   const f = {
     t: 'f', v: worldVer, ph: phase, cl: r2(clock), rd: round,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 13,
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 13
+      | (p.undead ? 32768 : 0) | (p.slowT > 0 ? 65536 : 0) | (p.bomb ? 131072 : 0) | (p.leapT > 0 ? 262144 : 0),
       r2(p.charge), r2(p.elev), r2(p.cool), p.alive || !match.respawn ? 0 : p.hold ? -1 : r2(Math.max(0.01, p.respawnT))]),
     s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), shellSize(s.w, s.kind), players.indexOf(s.owner), ...(s.kind ? [SPECIAL.indexOf(s.kind) + 1] : [])]),
+    b: rule().live ? rule().live() : undefined,
   };
   const now = {
     sc: match.teams ? score.slice(0, match.teamCount).map(r2) : 0,
@@ -590,6 +595,7 @@ function netFrame(dt) {
     st: players.map(p => [p.kills, p.deaths, p.caps, p.wins]),
     c: [Math.round(cam.x), Math.round(cam.z), Math.round(cam.d)],
     z: zones.length ? zones.map(z => [z.owner, r2(z.cap), z.capTeam, z.contest ? 1 : 0]) : 0,
+    o: rule().pack ? rule().pack() : 0,
     g: flagState.length ? flagState.map(fl => [r2(fl.x), r2(fl.y), r2(fl.z), fl.state, fl.carrier ? players.indexOf(fl.carrier) : -1]) : 0,
     d: crates.length ? crates.map(c => [r2(c.x), r2(c.h), r2(c.z), c.landed ? 1 : 0, PICKUP_KEYS.indexOf(c.kind), ...(c.left < DROP.fade ? [r2(c.left)] : [])]) : 0,
   };

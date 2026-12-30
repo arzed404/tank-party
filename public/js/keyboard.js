@@ -108,7 +108,7 @@ const Keys = (() => {
   function ready(p) { if (phase === 'ready' && !p.ready) { if (away()) send({ t: 'ready' }); else setReady(p); } }
   function spawn(p) { if (!p.alive) { if (away()) send({ t: 'spawn' }); else spawnNow(p); } }
   function repair(p) {
-    if (!p.alive || (phase !== 'play' && phase !== 'lobby')) return;
+    if (!p.alive || (phase !== 'play' && phase !== 'lobby') || !mendable(p)) return;
     if (p.cd.h > 0) say(p, `Repair is ready in ${Math.ceil(p.cd.h)} s`);
     else if (p.hp >= 0.999) say(p, 'Nothing to repair');
     else if (away()) send({ t: 'use', k: 'h' }); else useAbility(p, 'h');
@@ -118,7 +118,7 @@ const Keys = (() => {
   const spot = p => (layout(p).mouse ? mouseGround() : sightedSpot(p));
   function strike(p) {
     const code = layout(p).call;
-    if (struck.has(code) && p.alive && phase === 'play') { if (p.strike) p.calls = true; else say(p, 'No air strike. Drive over one first'); }
+    if (struck.has(code) && p.alive && phase === 'play' && strikesIn(match.mode)) { if (p.strike) p.calls = true; else say(p, 'No air strike. Drive over one first'); }
     if (!p.calls) return null;
     if (!p.strike || !p.alive || phase !== 'play' || struck.has('Escape')) { p.calls = false; return null; }
     if (keys[code]) return null;
@@ -162,9 +162,9 @@ const Keys = (() => {
     const s = layout(p), el = document.createElement('div'), codes = gunKeys(p);
     el.className = 'seat'; el.style.setProperty('--me', p.color);
     el.innerHTML = `<p class="word" hidden></p><p class="how">${how(p)}</p>
-      <div class="tiles">${many ? `<b class="who">${esc(p.name)}</b>` : ''}${WEAPON_KEYS.map((w, i) => tile('gun', cap(codes[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}<u></u>${tile('fix', cap(s.ab.h), 'Repair', '#6ee08c')}${tile('strike', cap(s.call), 'Air strike', pickupOf('strike').css)}${tile('lock', cap(s.lock), 'Lock', '#ffd34d')}${tile('tilt', cap(s.raise) + cap(s.lower), 'Tilt', '#7fe3ff')}${tile('shot', '', '', '#fff')}${tile('shield', '', 'Shield', pickupOf('shield').css)}${tile('speed', '', 'Speed', pickupOf('speed').css)}${tile('mic', cap('KeyV'), '', '#6ee08c')}</div>`;
+      <div class="tiles">${many ? `<b class="who">${esc(p.name)}</b>` : ''}${WEAPON_KEYS.map((w, i) => tile('gun', cap(codes[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}${tile('leap', s.mouse ? '<kbd>Click</kbd>' : cap(s.fire[0]), 'Leap', WEAPONS.claws.tint)}<u></u>${tile('fix', cap(s.ab.h), 'Repair', '#6ee08c')}${tile('strike', cap(s.call), 'Air strike', pickupOf('strike').css)}${tile('lock', cap(s.lock), 'Lock', '#ffd34d')}${tile('tilt', cap(s.raise) + cap(s.lower), 'Tilt', '#7fe3ff')}${tile('shot', '', '', '#fff')}${tile('shield', '', 'Shield', pickupOf('shield').css)}${tile('speed', '', 'Speed', pickupOf('speed').css)}${tile('mic', cap('KeyV'), '', '#6ee08c')}</div>`;
     const q = c => el.querySelector('.' + c);
-    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: KeyName.map(), word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], fix: q('fix'), strike: q('strike'), lock: q('lock'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed'), mic: q('mic') };
+    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: KeyName.map(), word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], leap: q('leap'), fix: q('fix'), strike: q('strike'), lock: q('lock'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed'), mic: q('mic') };
   }
   // Only what has changed is touched.
   const text = (el, t) => { const s = el.querySelector('span'); if (s._was !== t) { s._was = t; s.textContent = t; } };
@@ -173,20 +173,24 @@ const Keys = (() => {
   const show = (el, yes) => { if (el.hidden === yes) el.hidden = !yes; };
 
   function paint(r, p, calm) {
-    const w = weaponOf(p), next = p.wish, out = !p.alive, word = words.get(p);
+    const w = weaponOf(p), next = p.wish, out = !p.alive, word = words.get(p), hint = phase === 'play' && rule().note ? rule().note(p) : null;
     const said = word && word.until > performance.now() ? word.text
       : p.calls ? `${layout(p).mouse ? 'Point at' : 'Turn the gun towards'} the target, then let go of ${name(layout(p).call)}. Esc calls it off`
-        : out && !match.respawn && phase === 'play' ? 'Out until the next round. Pick your gun for it here' : '';
+        : hint ? hint.t + (hint.n === undefined ? '' : ` ${hint.n}`)
+          : out && !match.respawn && phase === 'play' ? 'Out until the next round. Pick your gun for it here' : '';
     show(r.word, !!said);
     if (said && r.word.textContent !== said) r.word.textContent = said;
     show(r.how, calm);
+    // (The undead have no guns, only claws.)
+    show(r.leap, p.undead && !out); state(r.leap, 'on'); fill(r.leap, 1 - p.cool / w.reload);
     r.guns.forEach((el, i) => {
+      show(el, !p.undead);
       const k = WEAPON_KEYS[i], mine = k === p.weapon;
       text(el, k === next ? `${WEAPONS[k].name} next` : WEAPONS[k].name);
       state(el, k === next ? 'next' : mine && !(out && next) ? 'on' : fixed(p) ? 'dim' : '');
       fill(el, mine && !out && w.reload ? 1 - p.cool / w.reload : 0);
     });
-    for (const el of [r.fix, r.strike]) show(el, !out);
+    show(r.fix, !out && mendable(p)); show(r.strike, !out && strikesIn(match.mode));
     if (!out) {
       const cd = p.cd.h, hurt = p.hp < 0.999;
       text(r.fix, cd > 0 ? `Repair ${Math.ceil(cd)}` : 'Repair');

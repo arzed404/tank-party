@@ -9,7 +9,7 @@ A multiplayer tank battle for up to **8 players**, in the same room or far apart
   **A laptop or PC can play the same way**, with a mouse to aim and the keys to drive, alone against CPU tanks or together with people on phones. [How that works](#on-a-computer-with-mouse-and-keys)
 - **On a big screen.** Open it on a laptop or TV and scan the QR code: the phones become the controllers and the whole arena is on the screen. (Anyone who would rather have the battle on their own phone picks that instead.) Friends who are not in the room can open the same game on **their own screen**.
 
-Four modes, two to four teams, four guns, [ten big arenas](#arenas) full of roofless houses, bridges and sniper nooks, and [voice chat](#voice-chat) for whoever wants it. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
+[Nine games](#modes), from the last tank standing to football on ice, two to four teams, four guns, [ten big arenas](#arenas) full of roofless houses, bridges and sniper nooks, and [voice chat](#voice-chat) for whoever wants it. No build step, no install, no accounts — plain HTML, CSS and JavaScript with Three.js.
 
 | On a phone of its own | On a big screen, with phones as controllers |
 |---|---|
@@ -190,6 +190,58 @@ It needs a page opened over `https`, so it works on the website but not in local
 | **Team Deathmatch** | Two to four teams, endless respawns, first team to the kill target. | 15 / 25 / 40 kills |
 | **Domination** | Two to four teams and four to six capture points, depending on the arena. Stand in one to take it, then points tick up while you hold it. | 150 / 250 / 400 points |
 | **Capture the Flag** | Two to four teams, a flag each. Drive an enemy flag back to your stand. Yours has to be home for it to count. | 3 / 5 / 7 captures |
+| [**Tank Football**](#tank-football) | Two teams, a rink of ice and one giant ball. Push it or shoot it into their goal. Nobody is destroyed. | 3 / 5 / 7 goals |
+| [**Gold Rush**](#gold-rush) | Everyone for themselves. Coins lie all over the arena, and whoever is destroyed drops theirs. Most coins when the time is up wins. | 2 / 3 / 5 minutes |
+| [**Ticking Bomb**](#ticking-bomb) | Somebody has a bomb and has to ram somebody else to get rid of it. Shots only slow you down. Last one left takes the round. | 3 / 5 / 7 / 10 rounds |
+| [**Infection**](#infection) | One of you turns into a zombie, and whoever it touches joins it. Last one left takes the round. | 3 / 5 / 7 / 10 rounds |
+| [**Knock-Off**](#knock-off) | A crumbling platform over lava. Shots only shove. Fall in and you are out. | 3 / 5 / 7 / 10 rounds |
+
+All nine work on every kind of screen, with controllers, and with CPU tanks to fill up. In the last five, two players and a few CPU tanks are plenty.
+
+### Tank Football
+
+![Tank Football: a giant orange ball bouncing in front of the blue goal on the ice, three blue tanks and a red one below it, full stands behind](docs/screenshots/mode-ball.jpg)
+
+The rink is slippery, so a tank glides on long after you let go, and turning round takes a moment. **Drive into the ball to push it, or shoot it.** Shots throw other tanks out of the way and hurt nobody.
+
+- The **shotgun** kicks hardest, from right behind the ball. The **cannon** is quick, and good for passing. The **sniper** takes free kicks from the other end. The **artillery** drops one behind the ball and lifts it over everybody.
+- The ball comes back off the boards, so a pass round the corner works.
+- First side to the number of goals wins, or whoever leads when the time is up. If it is level then, the next goal wins.
+- It is always two sides, and it has an arena of its own, the Ice Stadium. There is no Repair button here, because there is nothing to repair.
+
+### Gold Rush
+
+![Gold Rush on the market square of the Old Town: big gold coins lying about, a crown over the tank that has the most](docs/screenshots/mode-gold.jpg)
+
+Drive over a coin to pick it up. Every now and then a **big one worth five** comes down, and everybody is told where. **Whoever is destroyed spills every coin they had**, and anybody can pick them up, so hunting pays as well as collecting.
+
+Whoever has the most wears a crown, and everybody can see where they are. Being ahead early is dangerous. You are back three seconds after being destroyed, with nothing in your pockets. If two of you have the same when the time is up, the next coin decides.
+
+### Ticking Bomb
+
+![Ticking Bomb: a red tank with the bomb on its roof and 19 seconds left above it, two others keeping away between the market stalls](docs/screenshots/mode-bomb.jpg)
+
+A few seconds into the round somebody gets a bomb with **16 to 20 seconds** on it, shown above their tank for everybody to see. **Ram somebody to pass it on.** They cannot give it straight back. Whoever has it when it goes off is out, and the next bomb is dealt, until one tank is left. With six or more tanks there are two bombs.
+
+- Whoever carries it is faster than everybody else, so running in a straight line does not save you. Corners do.
+- **Shots do no harm. They slow the other one down for a moment**, and the more of a hit it was the longer. Shoot whoever is chasing you, or whoever you are chasing.
+- A shield refuses the bomb, once.
+
+### Infection
+
+![Infection at Frost Quarry: three green zombie tanks with open jaws closing in on a blue one beside a campfire](docs/screenshots/mode-zombie.jpg)
+
+A few seconds in, one tank turns green (two with seven or more). A zombie has no gun, but it is faster, and its fire button is a **leap**. **One touch and you are one of them** a moment later. The last one left wins the round, and so does everybody who holds out until the time is up.
+
+Guns work against them: a zombie that is destroyed is gone for three seconds and comes back further away. A shield throws one off, once.
+
+### Knock-Off
+
+![Knock-Off: tanks on a floor of carved slabs over a lake of lava, one of them already flying off the edge](docs/screenshots/mode-edge.jpg)
+
+You cannot drive over the edge by yourself. Somebody has to **shove you: with a shot, or by ramming you**. Every hit costs you some footing, and the less you have left the further you fly, so Repair is worth waiting for.
+
+The floor does not last. From the outside in, slabs start to shake and glow, and three seconds later they are gone. After about a minute and a half there is nothing left to stand on. The countdown at the top says when the next ones go. It has an arena of its own, the Brink.
 
 ### Teams, and picking your side
 
@@ -203,15 +255,15 @@ Once it has started, the sides are settled: being destroyed offers you another g
 
 Before each round, each phone shows the four guns and a **Start** button, and the round begins once every player has pressed it. That goes for the winner, the runner-up and whoever went out first alike. CPU tanks need no press, a keyboard player presses fire, a guest screen has its own Start button, and the main screen has **Start now** for when somebody has wandered off. The team modes, where you respawn, ask once at the start of the match.
 
-**Every mode runs in every arena.** Each has its own camps, flags and capture points for two, three and four teams, [laid out so that where you go matters](#camps-flags-and-points).
+**Every arena can be played in every mode**, except that Tank Football and Knock-Off have an arena of their own. Each has its own camps, flags and capture points for two, three and four teams, [laid out so that where you go matters](#camps-flags-and-points).
 
 ### Destroyed? Change your gun and go again
 
-In the team modes a destroyed tank goes back in by itself after **3 seconds**, counting down on the phone's **Spawn** button. Press Spawn to go sooner. Pick a different gun and the clock stops, so you can take your time: you go back in when you press Spawn. Somebody who joins in the middle of a match gets the same screen, with 12 seconds to pick a gun.
+In the team modes and in Gold Rush a destroyed tank goes back in by itself after **3 seconds**, counting down on the phone's **Spawn** button. Press Spawn to go sooner. Pick a different gun and the clock stops, so you can take your time: you go back in when you press Spawn. Somebody who joins in the middle of a match gets the same screen, with 12 seconds to pick a gun.
 
 You come back at your side's camp or at another of its places nearby, whichever is quietest: away from the enemy, and out of their sight if there is a choice.
 
-In Last Tank Standing you are out until the next round, and can change your gun while you wait.
+In the games with rounds you are out until the next one, and can change your gun while you wait. In Infection you are not out at all: you get up again by yourself, on the other side.
 
 **The mode, the number of teams, the arena and the length are chosen where the game is hosted**: on the main screen, with **Start session**, or on the phone that pressed **Host a game**. Everybody else picks a gun and, before a team match, a side.
 
@@ -321,6 +373,8 @@ There are ten, all of them the same size: **140 × 100 m**, which is about 25 se
 
 **Mix** plays a different one every round.
 
+Two more belong to one game each. The **Ice Stadium**, for [Tank Football](#tank-football), is a rink in the snow with boards, two huge goals and a full house. The **Brink**, for [Knock-Off](#knock-off), is a floor of loose slabs over a lake of lava.
+
 **In a free-for-all you start somewhere else every round.** The places are drawn afresh each time, far apart, behind cover and out of sight of each other.
 
 ### Camps, flags and points
@@ -403,6 +457,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 - **Repair:** the self-heal, when it has filled up.
 - **Call:** under Repair. Lights up while you are holding an air strike, and opens its map.
 - **Lock:** assist lock on and off. Not shown for artillery.
+- **In the other games** the buttons that are of no use are not there. A line at the top says what matters right now: how long the bomb has left, that a zombie is close, that the slab under you is going. As a zombie, push the right dial out to leap.
 - Nothing else: the session's mode, number of teams, arena and length are chosen where the game is hosted.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
 
@@ -432,7 +487,7 @@ That is for the two shells together, half of it each. A shield stops the first o
 
 ## When a session ends
 
-The screen shows the full table: rank, kills, deaths, captures or zones, best streak and accuracy (how many of your shots hit somebody). **Every phone shows its own result too** — your rank, your kills and deaths, the team score and the whole board — with a button back to the room-code screen, ready for the next game. Guest screens show the same table as the main one.
+The screen shows the full table: rank, kills, deaths, best streak and accuracy (how many of your shots hit somebody), and whatever counts in that game, such as captures, goals, coins or rounds won. **Every phone shows its own result too** — your rank, your numbers, the team score and the whole board — with a button back to the room-code screen, ready for the next game. Guest screens show the same table as the main one.
 
 <img src="docs/screenshots/phone-results.jpg" alt="The phone's own end-of-session card" width="300">
 
@@ -458,7 +513,7 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/floor.js` | The ground: the brushes that paint it, water, ice and lava, decks, ramps and bridges |
 | `public/js/props.js` | Everything that stands on it: walls and houses, trees, cars, trains, boats, furniture, signs |
 | `public/js/maps.js` | What an arena is made of, and loading one |
-| `public/js/arenas/` | The ten arenas, a file each: terrain, painting, buildings, camps, flags and points |
+| `public/js/arenas/` | The ten arenas and the two that belong to one game, a file each: terrain, painting, buildings, camps, flags and points |
 | `public/js/nav.js` | Where a tank can drive: bot routes, where everybody starts and comes back in, and the places crates may land |
 | `public/js/fx.js` | Particles, scorch marks, screen shake and all the sound |
 | `public/js/tanks.js` | Tank models, driving over terrain, ballistics, aim guide, damage |
@@ -466,6 +521,8 @@ The screen shows the full table: rank, kills, deaths, captures or zones, best st
 | `public/js/blackhole.js` | The black hole: what it pulls on, how it bends shells, its bang and its looks |
 | `public/js/ai.js` | CPU tanks |
 | `public/js/match.js` | Rounds, teams, respawns, capture points, flags, supply drops |
+| `public/js/modes.js` | What the five other games have in common: what a game can change, being thrown about, slippery ground |
+| `public/js/modes/` | Those games, a file each: Tank Football, Gold Rush, Ticking Bomb, Infection and Knock-Off, with their rules, their looks and how CPU tanks play them |
 | `public/js/step.js` | One step of the match, the same wherever it is hosted |
 | `public/js/plan.js` | An arena drawn as a map, for every page that shows one |
 | `public/js/ui.js` | The big screen's HUD, lobby, setup dialog and results |
@@ -492,9 +549,10 @@ Everything is plain `<script>` tags in load order. There is no bundler and nothi
 
 ## Tweaking
 
-- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `reload` is the time between two shots and `pace` how fast the tank drives with that gun. `sight` says what there is to look down, `'glass'` for the scope and `'shoulder'` for the view beside the barrel (`SHOULDER` in `public/js/tanks.js` is where that camera stands), and `aimed` lists whatever is different about the gun for as long as somebody does. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit, and `rim` how much of the damage is left at its edge. Modes are in `MODES`, crate contents in `PICKUPS` and how often each one turns up in `DROP_BAG`, the speed boost in `BOOST`, Rapid Shot in `RAPID`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
+- Gameplay numbers (speed, how steep a tank can climb, the kerb it bumps over, how far it stays off walls, how far the sniper tilts, through the scope and on a keyboard, aim assist, the respawn clock) are in `CFG` in `public/js/core.js`. Guns are in `WEAPONS` beside it — a direct gun is `flat: true` and `tilt: 0`, its reach is `v` x `life`, and `dmg` is what a direct hit takes off. `reload` is the time between two shots and `pace` how fast the tank drives with that gun. `sight` says what there is to look down, `'glass'` for the scope and `'shoulder'` for the view beside the barrel (`SHOULDER` in `public/js/tanks.js` is where that camera stands), and `aimed` lists whatever is different about the gun for as long as somebody does. `hang` and `drop` are the flat-then-fall shape: it carries no weight for the first `hang` of its life, then enough to have sunk `drop` metres as its range runs out. `splash` is the blast radius, though anything within 1.95 m counts as a direct hit, and `rim` how much of the damage is left at its edge. Modes are in `MODES`, along with the guns of those games where guns do something else (`knock` is how hard a shot throws a tank and `kick` how hard it kicks the ball), crate contents in `PICKUPS` and how often each one turns up in `DROP_BAG`, the speed boost in `BOOST`, Rapid Shot in `RAPID`, the air strike's damage in `STRIKE_HARM` and its circle in `STRIKE_RADIUS` (its jets and timing at the top of `airstrike.js`), how often and how many crates drop and how long they wait in `DROP`, and the Domination difficulty curve in `ZONE_EFFORT` / `ZONE_WORTH`.
 - Each arena is one call of `arena({ … })` in a file of its own in `public/js/arenas/`, and the order of the `<script>` tags in `index.html` and `play.html` is their order in the menu. It has its colours, a `land()` that lays out decks, ramps, water, ravines and bridges, a `paint()` for the bare ground and an `art()` for what is painted on it, a `build()` that places walls, houses and props, and `zones` for the team modes: camps (`at`), flags and capture points for each number of teams, and optionally the other places a side comes back to (`posts`), which are looked for if there are none. Where people start in a free-for-all is worked out from the ground itself. The same lists drive the picture and the driving rules, so what you see is what stops you. All arenas have the size in `CFG.arena` and `CFG.deep`, half of each side in metres.
 - **When a change means old pages would no longer work with new ones** (a new button, a new message between phone and screen), raise `BUILD` in `public/js/core.js` and `PAGE_BUILD` in `public/pad.html` to the same new number. That is what turns outdated phones and screens away instead of letting them join half-working.
+- The numbers of each of the five other games are at the top of its file in `public/js/modes/`: how heavy the ball is, how many coins lie about, how long a bomb burns, how fast the floor goes. The top of `public/js/modes.js` lists everything a game can decide for itself, for whoever wants to add one.
 - Tank looks are all in `buildTank()` in `public/js/tanks.js`.
 - Behind your own tank, how far back the camera sits is in `Cam` in `public/js/play-cam.js`. How much the turret turns for every bit you drag is at the top of `public/js/play-touch.js`, and for the mouse and the arrow keys at the top of `public/js/play-keys.js`.
 - Local mode: set the port with `PORT=9000 node server.js`, or `HOST_IP=192.168.x.x` if the QR code picks the wrong network adapter.

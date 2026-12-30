@@ -92,6 +92,10 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .sc{display:flex;align-items:center;gap:8px;padding:7px 12px 7px 8px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:800;font-size:15px}
 .sc .sw{width:16px;height:16px;border-radius:4px}
 .sc .k{font-variant-numeric:tabular-nums;color:var(--accent);min-width:1.2em;text-align:right}
+.sc .mi{width:20px;height:20px;margin:-2px -2px -2px 0}
+.sc .mi svg{display:block;width:100%;height:100%}
+.sc .mi.z{color:#9be35a}
+.sc .mi.b{color:#ff6a4a;animation:clkpulse .6s ease-in-out infinite}
 .sc.out{opacity:.45}
 .tsc{display:flex;align-items:baseline;gap:8px;padding:8px 16px;border-radius:12px;background:var(--panel);border:1px solid var(--line);border-bottom:3px solid var(--tc)}
 .tsc .tn{font-weight:800;font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--tc)}
@@ -108,10 +112,15 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .zc span{color:var(--dim);font-weight:600;font-size:12px}
 .zc i{position:absolute;left:0;bottom:0;height:3px;transition:width .12s linear}
     .zc u{margin-left:auto;font:800 11px/1 var(--display);color:#0d1013;background:var(--zc);padding:3px 5px;border-radius:5px;text-decoration:none}
+.zc.ln{padding:7px 14px;font-size:15px;gap:10px}
+.zc.ln span{color:var(--fg);font-size:15px;font-weight:700}
+.zc.ln b{font:900 20px/1 var(--display);font-variant-numeric:tabular-nums}
 .zc.con{animation:conpulse .7s ease-in-out infinite}
 @keyframes conpulse{50%{background:rgba(255,255,255,.14)}}
 #roundTag{position:absolute;top:18px;left:20px;display:flex;flex-direction:column;gap:4px}
 #roundTag .mt{font-weight:800;font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--fg);text-shadow:0 1px 3px #000}
+#roundTag .rd{font-weight:800;font-size:13px;letter-spacing:.06em;color:var(--accent);text-shadow:0 1px 3px #000}
+#roundTag .clk.said{font-size:21px;white-space:nowrap}
 #roundTag .clk{font:900 26px/1 var(--display);font-variant-numeric:tabular-nums;color:var(--accent);text-shadow:0 2px 4px #000}
     #roundTag .clk.hot{color:#ff5f4d;animation:clkpulse .6s ease-in-out infinite}
     @keyframes clkpulse{0%,100%{transform:scale(1)}50%{transform:scale(1.14)}}
@@ -144,6 +153,7 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .tag .tc{height:5px;opacity:0;transition:opacity .1s}
 .tag .th b,.tag .tc b{display:block;height:100%;width:100%}
 .tag .tc b{background:#fff}
+.tag.whole .th{display:none}
 .tag.off .tn::after{content:" (offline)";font-weight:600;opacity:.8}
 
 /* Crate names and pickup pop-ups */
@@ -159,6 +169,8 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #readyPanel h2{font-size:26px}
 #readyPanel h2 small{font:700 14px var(--body);color:var(--dim);margin-left:8px}
 #readyPanel p{margin:0}
+#readyPanel .about{display:flex;align-items:center;gap:10px;max-width:640px;font-size:14px;font-weight:700;line-height:1.35;text-align:left}
+#readyPanel .about svg{width:26px;height:26px;flex:0 0 auto;color:var(--accent)}
 #readyPanel ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #readyPanel li{display:flex;align-items:center;gap:8px;padding:7px 11px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-size:14px}
 #readyPanel li.ok{border-color:#5fd37a;background:rgba(95,211,122,.14)}
@@ -264,8 +276,6 @@ tr.first td{background:rgba(255,211,77,.08)}
 @media (max-height:800px){
   #setup .panel{gap:7px}
   #setup h1{font-size:22px}
-  #setup .card{padding-bottom:7px}
-  #setup .card.mode b{padding-top:9px}
   #setup .chip{padding:3px 4px 3px 9px}
   #setup .chip button{width:24px;height:24px}
   #setup .chip.add{padding:0}
@@ -280,22 +290,34 @@ tr.first td{background:rgba(255,211,77,.08)}
 @media (max-width:900px){#setup .line.top>div:last-child{align-items:flex-start}#setup .line.top .chips{justify-content:flex-start}}
 #setup .foot{position:sticky;bottom:calc(var(--pad)*-1);justify-content:space-between;margin:0 calc(var(--pad)*-1) calc(var(--pad)*-1);padding:10px var(--pad) var(--pad);background:#14181c}
 #results .panel>*{flex:0 0 auto}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:8px}
-.card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:0 0 10px;border-radius:12px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);overflow:hidden}
-.card b{font-size:14.5px;padding:12px 11px 0}
-.card span{font-size:11.5px;color:var(--dim);padding:0 11px;line-height:1.3}
-.card em{font-style:normal;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);padding:0 11px;font-weight:800}
-.card[aria-pressed="true"]{border-color:var(--accent);background:rgba(255,211,77,.1)}
+/* The games are a picture and a name each. What one is about is said on the line above. */
+.modes{display:grid;grid-template-columns:repeat(9,1fr);gap:8px}
+.mode{display:flex;flex-direction:column;align-items:center;gap:7px;padding:clamp(7px,1.3vh,13px) 4px;border-radius:12px;border:2px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);text-align:center}
+.mode svg{width:clamp(26px,4.4vh,40px);height:clamp(26px,4.4vh,40px);color:var(--dim);flex:0 0 auto}
+.mode b{font-size:13.5px;line-height:1.15;flex:1;display:flex;align-items:center}
+.mode:hover{background:rgba(255,255,255,.08)}
+.mode[aria-pressed="true"]{border-color:var(--accent);background:rgba(255,211,77,.1)}
+.mode[aria-pressed="true"] svg{color:var(--accent)}
+@media (max-width:1000px){.modes{grid-template-columns:repeat(5,1fr)}}
+@media (max-width:620px){.modes{grid-template-columns:repeat(3,1fr)}}
+#modeSays{min-height:1.45em;flex:1}
+#modeSays b{color:var(--accent);font-weight:800;margin-right:.7em}
 /* The arenas are pictures. What there is in one is said on the line above them. */
 .maps{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .map{position:relative;height:clamp(58px,11.6vh,122px);padding:0;border-radius:12px;border:2px solid var(--line);background:#20262b center/cover no-repeat border-box;color:#fff;text-align:left;overflow:hidden}
 .map b{position:absolute;inset:auto 0 0;padding:20px 10px 6px;font-size:14px;line-height:1.15;background:linear-gradient(transparent,rgba(8,10,12,.85) 70%)}
 .map:last-child{grid-column:span 2}
+/* An arena that comes with a game takes the room of all the others. */
+#mapOwn{--h:calc(clamp(58px,11.6vh,122px)*2 + 8px);height:var(--h);display:flex;align-items:center;gap:20px;border-radius:12px;border:2px solid var(--accent);background:rgba(255,211,77,.07);overflow:hidden}
+#mapOwn i{flex:0 0 auto;width:calc(var(--h)*1.9);height:100%;background:#20262b center/cover no-repeat}
+#mapOwn div{display:flex;flex-direction:column;gap:6px;padding-right:18px}
+#mapOwn b{font-size:19px;color:var(--accent)}
+#mapOwn span{font-size:14px;color:var(--dim);line-height:1.4}
 .map[aria-pressed="true"]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 .map[aria-pressed="true"] b{color:var(--accent)}
 .map:disabled{opacity:.4}
 .map:hover:enabled{filter:brightness(1.12)}
-@media (max-height:660px){.map{height:50px}#setup .line.top .eyebrow{display:none}}
+@media (max-height:660px){.map{height:50px}#mapOwn{--h:108px}#setup .line.top .eyebrow{display:none}}
 @media (max-width:760px){.maps{grid-template-columns:repeat(3,1fr)}}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.04);font-weight:700;font-size:14px}
@@ -418,11 +440,12 @@ body.scope>:not(#c,.pic){display:none!important}
       <div><div class="eyebrow">New session</div><h1 id="setupTitle">Choose the battle</h1></div>
       <div><div class="eyebrow">Players</div><div id="setupPlayers" class="chips"></div></div>
     </div>
-    <div class="eyebrow">Mode</div>
-    <div id="modeCards" class="cards"></div>
+    <div class="line"><div class="eyebrow">Mode</div><span class="note" id="modeSays" aria-live="polite"></span></div>
+    <div id="modeCards" class="modes"></div>
     <div id="teamRow" hidden><div class="seg" id="teamSeg" role="group" aria-label="How many teams"></div><span class="note" id="teamHint"></span></div>
     <div class="line"><div class="eyebrow">Arena</div><span class="note" id="mapSays" aria-live="polite"></span></div>
     <div id="mapCards" class="maps"></div>
+    <div id="mapOwn" hidden></div>
     <div class="line"><div class="eyebrow" id="lenLabel">Length</div><div class="seg" id="lenSeg" role="group" aria-label="Match length"></div></div>
     <div class="row foot">
       <span class="note" id="setupHint">Choose a mode.</span>
@@ -498,9 +521,17 @@ body.scope>:not(#c,.pic){display:none!important}
 <script src="js/arenas/dunes.js"></script>
 <script src="js/arenas/works.js"></script>
 <script src="js/arenas/ember.js"></script>
+<script src="js/arenas/rink.js"></script>
+<script src="js/arenas/brink.js"></script>
 <script src="js/nav.js"></script>
 <script src="js/match.js"></script>
 <script src="js/blackhole.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/modes/ball.js"></script>
+<script src="js/modes/gold.js"></script>
+<script src="js/modes/bomb.js"></script>
+<script src="js/modes/zombie.js"></script>
+<script src="js/modes/edge.js"></script>
 <script src="js/tanks.js"></script>
 <script src="js/airstrike.js"></script>
 <script src="js/ai.js"></script>
