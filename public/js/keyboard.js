@@ -162,9 +162,9 @@ const Keys = (() => {
     const s = layout(p), el = document.createElement('div'), codes = gunKeys(p);
     el.className = 'seat'; el.style.setProperty('--me', p.color);
     el.innerHTML = `<p class="word" hidden></p><p class="how">${how(p)}</p>
-      <div class="tiles">${many ? `<b class="who">${esc(p.name)}</b>` : ''}${WEAPON_KEYS.map((w, i) => tile('gun', cap(codes[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}${tile('leap', s.mouse ? '<kbd>Click</kbd>' : cap(s.fire[0]), 'Leap', WEAPONS.claws.tint)}<u></u>${tile('fix', cap(s.ab.h), 'Repair', '#6ee08c')}${tile('strike', cap(s.call), 'Air strike', pickupOf('strike').css)}${tile('lock', cap(s.lock), 'Lock', '#ffd34d')}${tile('tilt', cap(s.raise) + cap(s.lower), 'Tilt', '#7fe3ff')}${tile('shot', '', '', '#fff')}${tile('shield', '', 'Shield', pickupOf('shield').css)}${tile('speed', '', 'Speed', pickupOf('speed').css)}${tile('mic', cap('KeyV'), '', '#6ee08c')}</div>`;
+      <div class="tiles">${many ? `<b class="who">${esc(p.name)}</b>` : ''}${WEAPON_KEYS.map((w, i) => tile('gun', cap(codes[i]), WEAPONS[w].name, WEAPONS[w].tint)).join('')}${tile('leap', s.mouse ? '<kbd>Click</kbd>' : cap(s.fire[0]), 'Leap', WEAPONS.claws.tint)}<u></u>${tile('fix', cap(s.ab.h), 'Repair', '#6ee08c')}${tile('strike', cap(s.call), 'Air strike', pickupOf('strike').css)}${tile('tilt', cap(s.raise) + cap(s.lower), 'Tilt', '#7fe3ff')}${tile('shot', '', '', '#fff')}${tile('shield', '', 'Shield', pickupOf('shield').css)}${tile('speed', '', 'Speed', pickupOf('speed').css)}${tile('mic', cap('KeyV'), '', '#6ee08c')}</div>`;
     const q = c => el.querySelector('.' + c);
-    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: KeyName.map(), word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], leap: q('leap'), fix: q('fix'), strike: q('strike'), lock: q('lock'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed'), mic: q('mic') };
+    return { el, codes: codes.join(), color: p.color, name: many ? p.name : '', gun: p.weapon, map: KeyName.map(), word: q('word'), how: q('how'), guns: [...el.querySelectorAll('.gun')], leap: q('leap'), fix: q('fix'), strike: q('strike'), tilt: q('tilt'), shot: q('shot'), shield: q('shield'), speed: q('speed'), mic: q('mic') };
   }
   // Only what has changed is touched.
   const text = (el, t) => { const s = el.querySelector('span'); if (s._was !== t) { s._was = t; s.textContent = t; } };
@@ -197,7 +197,6 @@ const Keys = (() => {
       state(r.fix, cd > 0 ? 'dim' : hurt ? 'lit' : ''); fill(r.fix, 1 - cd / AB.h.total);
       state(r.strike, p.strike ? 'lit' : 'dim');
     }
-    show(r.lock, !out && !!w.flat); state(r.lock, p.lockOn ? 'on' : ''); text(r.lock, p.lockOn ? 'Locked' : 'Lock');
     show(r.tilt, !out && !!w.elev);
     if (w.elev) { const deg = Math.round(p.elev * 180 / Math.PI); text(r.tilt, `Tilt ${deg > 0 ? '+' : deg < 0 ? '−' : ''}${Math.abs(deg)}°`); }
     const armed = p.next ? pickupOf(p.next) : p.rapid ? pickupOf('rapid') : null;
@@ -306,7 +305,6 @@ localSeats.kb = (p, dt) => {
   const out = {
     aim, fire, press, elev,
     ...(x || y ? steer(p, Math.atan2(x, -y), 1) : { move: 0, turn: 0 }),
-    lock: !!keys[s.lock] || struck.has(s.lock),
     call: Keys.strike(p),
   };
   if (s.mouse && weaponOf(p).key === 'artillery') {
@@ -355,11 +353,10 @@ function sendViewInput(dt) {
     const a = mouseAngleFrom(own);
     if (a != null) { ax = Math.round(Math.sin(a) * 100); ay = Math.round(-Math.cos(a) * 100); }
   }
-  const lock = keys.ShiftLeft || keys.ShiftRight || struck.has('ShiftLeft') || struck.has('ShiftRight') ? 1 : 0;
   if (phase === 'ready') viewElev = 0;
   viewElev = clamp(viewElev + ((keys.KeyR ? 1 : 0) - (keys.KeyF ? 1 : 0)) * 12 / 30 + wheel, -15, 15);
   wheel = 0;
-  const s = `i,${ix},${iy},${ax},${ay},${fire},${lock},${Math.round(viewElev * 10)}`;
+  const s = `i,${ix},${iy},${ax},${ay},${fire},${Math.round(viewElev * 10)}`;
   if (s !== lastViewInput) { lastViewInput = s; View.sendInput(s); }
   Keys.done();
 }

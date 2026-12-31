@@ -99,7 +99,7 @@ The same game as on a phone, the camera right behind your tank, with the mouse i
 
 | In the fight, with a sniper | Down the sniper's scope |
 |---|---|
-| ![Phone: the drive stick, a column with Repair, Call, the sniper's Scope and Lock, and the aim dial](docs/screenshots/phone-controller.jpg) | ![Phone: an enemy tank in the crosshair, zoomed in, with the turning stick on the left and Fire on the right](docs/screenshots/phone-scope.jpg) |
+| ![Phone: the drive stick, a column with Repair, Call and the sniper's Scope, and the aim dial](docs/screenshots/phone-controller.jpg) | ![Phone: an enemy tank in the crosshair, zoomed in, with the drive stick on the left, the zoom and Fire on the right](docs/screenshots/phone-scope.jpg) |
 
 | Placing an air strike | The table at the end |
 |---|---|
@@ -302,12 +302,13 @@ Nothing goes through cover: a shell stops at the first wall, rock or container i
 
 **Shooting up and down.** The sniper shoots level, until you look through its scope and tilt the barrel. The cannon and the shotgun sort it out themselves: point at an enemy standing higher or lower than you, within their reach, and the barrel lifts or dips to meet them.
 
-**The cannon has a closer look too.** The camera comes to the right shoulder of the barrel and a red line shows where the shell will land, on a small cross that turns red on an enemy. It reaches 31 m instead of 24, sticks a little to whoever it is on, and the tank goes on driving at 80% of its speed. Behind your own tank it is the crosshair button or a right click. On a controller it is **Aim**, the button beside Lock, and the phone becomes the picture: the **left stick goes on driving**, up being the way you look, and **dragging anywhere else aims**, FIRE included. With a controller you are not hidden the way a sniper is: your line stays on the big screen, in red, so they can see it on them and move.
+**The cannon has a closer look too.** The camera comes to the right shoulder of the barrel and a red line shows where the shell will land, on a small cross that turns red on an enemy. It reaches 31 m instead of 24, sticks a little to whoever it is on, and the tank goes on driving at 80% of its speed. Behind your own tank it is the crosshair button or a right click. On a controller it is **Aim**, the last button in the middle, and the phone becomes the picture: the **left stick goes on driving**, up being the way you look, and **dragging anywhere else aims**, FIRE included. With a controller you are not hidden the way a sniper is: your line stays on the big screen, in red, so they can see it on them and move.
 
 **The sniper's scope, on a controller.** Tap **Scope**, in the same place, and the phone becomes the gun's sight: the battlefield as seen down the barrel, with the shell going exactly where the crosshair is.
 
-- It opens zoomed right out. **Pinch** with two fingers to zoom in, up to 6×, and back out again. The closer the picture, the slower the gun turns, so it is easy to hold on somebody far away.
-- The **left stick** turns the turret and tilts the barrel, gently at first and faster the further you push. It goes 32° down and 26° up, so you can shoot off the edge of a deck at a tank right below. The tank itself stands still.
+- The **left stick goes on driving**, at a bit over half the speed, up being the way you look.
+- **Dragging anywhere else aims**, FIRE included. The barrel goes 32° down and 26° up, so you can shoot off the edge of a deck at a tank right below.
+- It opens zoomed right out. **Pinch** with two fingers next to each other to zoom in, up to 6×, and back out again, or tap the round button beside FIRE for 2× and 4×. The closer the picture, the slower the gun turns, so it is easy to hold on somebody far away.
 - **FIRE** is on the right. The ring around it fills as the gun reloads.
 - **Exit scope**, at the top right, brings the normal controls back with the barrel level again. Being destroyed does too.
 - With somebody in the crosshair it shows their name and how far away they are.
@@ -327,8 +328,8 @@ Aiming used to be the hard part. It is now built around showing you what the gun
 - **One solid line** from the muzzle to wherever the shell stops. No dots to count and no ring to read: the line ends where the shot ends, whether that is a wall, a rock, a tank, the arena's edge or the dirt at the end of the gun's range. It is the shell's own path, so for the cannon and the shotgun it runs straight and then bends down with them. Artillery shows a dotted arc and a circle instead, because a lobbed shell comes down somewhere you cannot see along — and the arc is the shell's real path, worked out the same way the shell flies, so the circle is where it lands. If a wall is in the way, the circle stops at the wall.
 - **The dial is the turret.** Point it and the gun is already there — no sweep to wait out. Past the dead zone, the direction you are pushing is the direction the gun faces.
 - **The tank goes where you push, at once.** Nobody waits for the hull: it swings round on the move, by the shorter way, so a tank may well be going backwards or, for a moment, sideways.
-- **The turret keeps its own heading.** The hull swings round underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots and the assist lock still sweep at the gun's slew rate — that is what makes a bot beatable.
-- **Assist lock** (cannon, shotgun and sniper): tap the lock button with an enemy roughly under your gun and the turret tracks them, leading a moving target; a locked sniper tilts itself too. Tap again to let go. Artillery has no lock and no magnetism — the shell goes exactly where you put it.
+- **The turret keeps its own heading.** The hull swings round underneath the gun rather than dragging it along, so driving never costs you the angle you had lined up. Bots still sweep at the gun's slew rate — that is what makes a bot beatable.
+- **A little help.** Point within a few degrees of an enemy and the gun is on them, so it does not slide straight past. Not with artillery: the shell goes exactly where you put it.
 - **The trigger is the aim dial itself.** Inside the dashed circle it only aims; push the knob past that circle and the gun fires. Artillery has no dashed circle: drag to place, let go to fire. One thumb, no reaching for a button.
 - The aim knob is a **ring, not a disc**, so the needles stay readable under your thumb: a bright one for where the turret has actually got to, a faint one for the hull, and a white dot for where you are asking the gun to go. Watching the gap close is the aim. The ring around the dial refills as you reload.
 
@@ -453,10 +454,9 @@ That is for the two shells together, half of it each. A shield stops the first o
 - **Right dial:** aim and fire. There is a dead zone in the middle; past it, the gun points wherever you are pushing, straight away. Push past the dashed circle to shoot, and hold it out there to keep firing. With artillery, drag to place the circle and let go to fire.
 - **Start:** before every round, along with your choice of gun. A team game asks once, before the match, along with your side.
 - **Spawn:** after being destroyed in a team game. It counts down 3 seconds by itself, unless you touch the guns.
-- **Scope** (sniper) or **Aim** (cannon): beside Lock. Turns the phone into the gun's sight, with Fire on the right and the way out at the top right. In the sniper's scope the left stick aims and a pinch zooms. Beside the cannon's barrel the left stick drives and dragging aims.
+- **Scope** (sniper) or **Aim** (cannon): in the middle. Turns the phone into the gun's sight, with Fire on the right and the way out at the top right. The left stick drives and dragging aims; in the sniper's scope a pinch zooms.
 - **Repair:** the self-heal, when it has filled up.
 - **Call:** under Repair. Lights up while you are holding an air strike, and opens its map.
-- **Lock:** assist lock on and off. Not shown for artillery.
 - **In the other games** the buttons that are of no use are not there. A line at the top says what matters right now: how long the bomb has left, that a zombie is close, that the slab under you is going. As a zombie, push the right dial out to leap.
 - Nothing else: the session's mode, number of teams, arena and length are chosen where the game is hosted.
 - Phones vibrate on charge, fire, hits, pickups, captures and match point. Each phone shows its live ping.
@@ -471,7 +471,6 @@ That is for the two shells together, half of it each. A shield stops the first o
 | Pick a gun | `1` `2` `3` `4` | `7` `8` `9` `0`, or `1` to `4` on the number pad |
 | Repair | `Q` | `/` |
 | Air strike | `E`, to the spot under the pointer | `L`, to the enemy your gun is closest to pointing at |
-| Lock | left `Shift` | right `Shift` |
 | Tilt the sniper | `R` and `F`, or the mouse wheel | `'` and `;` |
 | Mute or unmute yourself, once [voice chat](#voice-chat) is on | `V` | |
 

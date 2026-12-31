@@ -294,19 +294,17 @@ function seatFor(id, name, screenId, hand) {
 
 function onClientMsg(id, body) {
   const c0 = body.charCodeAt(0);
-  if (c0 === 105) {               // 'i' = input: i,x,y,ax,ay,f,lock[,sniper tilt in tenths of a degree, from a keyboard]
+  if (c0 === 105) {               // 'i' = input: i,x,y,ax,ay,f[,sniper tilt in tenths of a degree, from a keyboard]
     const p = byId.get(id); if (!p) return;
     const a = body.split(',');
     p.input.x = clamp(+a[1] / 100, -1, 1) || 0; p.input.y = clamp(+a[2] / 100, -1, 1) || 0;
     p.input.ax = clamp(+a[3] / 100, -1, 1) || 0; p.input.ay = clamp(+a[4] / 100, -1, 1) || 0;
-    const f = a[5] === '1', lk = a[6] === '1';
+    const f = a[5] === '1';
     // Latch the press. A quick tap can begin and end between two frames, and a
     // trigger that silently does nothing is the worst feeling in the game.
     if (f && !p.input.f) p.input.tap++;
-    if (lk && !p.input.lock) p.input.lockTap = true;
     p.input.f = f;
-    p.input.lock = lk;
-    if (a[7] !== undefined) p.input.elev = clamp(+a[7] / 10 * Math.PI / 180 || 0, -CFG.elevMax, CFG.elevMax);
+    if (a[6] !== undefined) p.input.elev = clamp(+a[6] / 10 * Math.PI / 180 || 0, -CFG.elevMax, CFG.elevMax);
     return;
   }
   if (c0 === 106) {               // 'j' = input from a phone that plays: j,x,y,heading,f,how far out the artillery ring is
@@ -374,7 +372,7 @@ function onClientMsg(id, body) {
     clients.delete(id);
     VoiceHub.drop(id);
     if (!p) { refreshLobby(); return; }
-    p.connected = false; p.input.x = p.input.y = p.input.ax = p.input.ay = 0; p.input.f = false; p.input.lock = false;
+    p.connected = false; p.input.x = p.input.y = p.input.ax = p.input.ay = 0; p.input.f = false;
     p.scope = null; p.mapT = 0;
     const now = performance.now();
     p.goneAt = now;
@@ -468,7 +466,7 @@ function syncAim(dt) {
     if (p.kind !== 'pad' || !p.connected || p.screen === p.id) continue;      // a screen has it in its stream
     const tr = Math.round(wrap(p.h + p.tr) * 100), hull = Math.round(p.h * 100);
     const ch = Math.round(p.charge * 100);
-    const fl = (p.cool <= 0 ? 1 : 0) | (p.lockOn ? 2 : 0) | (p.aligned ? 4 : 0) | (p.charging ? 8 : 0);
+    const fl = (p.cool <= 0 ? 1 : 0) | (p.aligned ? 4 : 0) | (p.charging ? 8 : 0);
     rawTo(p.id, `a,${tr},${hull},${ch},${fl},${Math.round(p.cool * 100)},${Math.round(p.elev * 1000)}`);
   }
 }
@@ -521,7 +519,6 @@ function openScope(p, on) {
   if (!on) { p.scope = null; p.elev = 0; }
   else if (p.alive && weaponOf(p).sight && (phase === 'play' || phase === 'lobby')) {
     p.scope = { yaw: wrap(p.h + p.tr), pitch: weaponOf(p).elev ? p.elev : 0 };
-    p.lockOn = null;
     netWorld(p.id);
   }
   syncPads(true);
@@ -583,7 +580,7 @@ function netFrame(dt) {
   const f = {
     t: 'f', v: worldVer, ph: phase, cl: r2(clock), rd: round,
     k: players.map(p => [r2(p.x), r2(p.y), r2(p.z), r2(p.h), r2(p.tr), r2(Math.max(0, p.hp)),
-      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.lockOn ? 64 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 13
+      (p.alive ? 1 : 0) | (p.shieldT > 0 || p.shieldHold ? 2 : 0) | (p.charging ? 4 : 0) | (p.carrying != null ? 8 : 0) | (p.waiting ? 16 : 0) | (p.group.visible ? 32 : 0) | (p.boostT > 0 ? 128 : 0) | (p.strike ? 256 : 0) | (p.scope ? 512 : 0) | (p.laser ? 1024 : 0) | (p.next ? 2048 << SPECIAL.indexOf(p.next) : 0) | p.rapid << 13
       | (p.undead ? 32768 : 0) | (p.slowT > 0 ? 65536 : 0) | (p.bomb ? 131072 : 0) | (p.leapT > 0 ? 262144 : 0),
       r2(p.charge), r2(p.elev), r2(p.cool), p.alive || !match.respawn ? 0 : p.hold ? -1 : r2(Math.max(0.01, p.respawnT))]),
     s: shells.map(s => [r2(s.x), r2(s.y), r2(s.z), shellSize(s.w, s.kind), players.indexOf(s.owner), ...(s.kind ? [SPECIAL.indexOf(s.kind) + 1] : [])]),

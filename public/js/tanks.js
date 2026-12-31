@@ -222,7 +222,7 @@ function makePlayer(kind, id, name, opts) {
   const p = {
     kind, id, name: name || (kind === 'cpu' ? botName() : COLORS[colorIdx % COLORS.length].name), colorIdx,
     color: COLORS[colorIdx % COLORS.length].hex, team: null, connected: true, screen: opts.screen || null, hand: !!opts.hand, desk: opts.hand === 2,
-    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false, tap: 0, lockTap: false, elev: 0, shot: null, yaw: null, reach: 0 }, kbScheme: null,
+    input: { x: 0, y: 0, ax: 0, ay: 0, f: false, tap: 0, elev: 0, shot: null, yaw: null, reach: 0 }, kbScheme: null,
     weapon: kind === 'cpu' ? WEAPON_KEYS[(Math.random() * WEAPON_KEYS.length) | 0] : 'cannon',
     kills: 0, deaths: 0, wins: 0, shots: 0, hits: 0, caps: 0, waiting: false,
     x: 0, z: 0, y: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true,
@@ -231,7 +231,7 @@ function makePlayer(kind, id, name, opts) {
     boostT: 0, boostFx: 0, strike: false, scope: null, dragAim: false, queuedShot: null, laser: false,
     hold: false, fresh: false, outT: 0, mapT: 0, wish: null,
     undead: false, bomb: false, slowT: 0, skid: 0, leapT: 0, thrown: null,
-    lockOn: null, lockPrev: false, carrying: null, aligned: false,
+    carrying: null, aligned: false,
     ai: kind === 'cpu' ? { target: null, retarget: 0, hurtBy: null, hurtT: 0, crateT: rand(2, 8), brawl: 0, stuck: 0, revT: 0, revWay: 0, react: 0.6, strikeT: 1, wander: rand(0, TAU), goal: null, goalT: 0, path: null, pathTo: null, pathT: 0, checkT: 0, cx: 0, cz: 0, eyeOn: null, track: 0, sway: 0, swayTo: 0, swayT: 0, far: 0, farOff: 0, farTo: 0, hide: null, hideT: 0, side: Math.random() < 0.5 ? 1 : -1, sideT: 0 } : null,
     smokeT: 0, dustT: 0, tone: null, lastSync: '', goneAt: 0, byeAt: 0, freeAt: 0,
     streak: 0, best: 0, multi: 0, multiAt: 0,
@@ -316,7 +316,6 @@ function removePlayer(p) {
   scene.remove(p.loadRing);
   p.tag.remove(); stopTone(p);
   tanksInRound = tanksInRound.filter(t => t !== p);
-  for (const q of players) if (q.lockOn === p) q.lockOn = null;
   dropFlagOf(p, false);
   if (match.teams && phase === 'ready') { settleSides(); lineUp(); }
   refreshLobby();
@@ -326,7 +325,7 @@ function removePlayer(p) {
 function placeAt(p, s) { p.x = s.x; p.z = s.z; p.h = s.h; p.y = groundHeight(p.x, p.z); p.vx = p.vz = 0; }
 const placeAtSpawn = (p, i) => placeAt(p, match.teams ? teamSpawn(p.team || 0, i) : ffaSpawn(i));
 function resetTank(p) {
-  p.tr = 0; p.turret.rotation.y = 0; p.lockOn = null;
+  p.tr = 0; p.turret.rotation.y = 0;
   for (const k in AB) p.cd[k] = phase === 'lobby' ? 0 : AB[k].total;
   p.shieldT = 0; p.shieldHold = false; p.next = null; p.rapid = p.held = 0; p.elev = 0; p.vfall = 0;
   p.boostT = 0; p.strike = false; p.scope = null; p.dragAim = false; p.queuedShot = null; p.input.shot = null;
@@ -791,7 +790,7 @@ function killTank(t, killer) {
   const ended = t.streak || 0;
   t.alive = false; t.hp = 0; t.charging = false; t.aimRing.visible = false; t.aimDot.visible = false; t.guide.count = 0; t.beam.visible = false;
   stopTone(t);
-  t.shieldT = 0; t.shieldHold = false; t.next = null; t.rapid = 0; t.bubble.visible = false; t.lockOn = null;
+  t.shieldT = 0; t.shieldHold = false; t.next = null; t.rapid = 0; t.bubble.visible = false;
   t.boostT = 0; t.strike = false; t.scope = null; t.dragAim = false; t.queuedShot = null; t.laser = false; t.loadRing.visible = false;
   t.deaths++;
   const self = !killer || killer === t;
@@ -851,25 +850,6 @@ function assistAngle(p, want) {
   return best ? angleTo(p, best) : want;
 }
 
-function acquireLock(p) {
-  const w = weaponOf(p), aim = p.h + p.tr;
-  if (!w.flat) return false;                  // artillery is aimed by hand, always
-  let best = null, score = 1e9;
-  for (const q of liveTanks()) {
-    if (!q.alive || !isEnemy(p, q)) continue;
-    const d = Math.hypot(q.x - p.x, q.z - p.z);
-    if (d > 80) continue;
-    const err = Math.abs(wrap(angleTo(p, q) - aim));
-    if (err > CFG.lockCone) continue;
-    const s = err * 14 + d * 0.1;
-    if (s < score) { score = s; best = q; }
-  }
-  p.lockOn = best;
-  if (best) { sendTo(p, { t: 'buzz', ms: [18, 30, 18] }); sfxTone(0.1, 880, 1320, 0.1, 'square'); }
-  else sendTo(p, { t: 'buzz', ms: 10 });
-  return !!best;
-}
-
 // ---------------- Simulation ----------------
 // The trigger pulled with nothing in the breech.
 function clunk(p) { soundAt(p.x, p.z); sfxTone(0.08, 300, 180, 0.08, 'square'); soundAt(); }
@@ -892,37 +872,28 @@ function updateTank(p, dt, ctl, enabled) {
     if (ctl.call) callAirStrike(p, ctl.call.x, ctl.call.z);
     if (p.scope && !w.sight) p.scope = null;
 
-    // Assist lock: press to grab the target under your gun, press again to let go.
-    if (ctl.lock && !p.lockPrev) { if (p.lockOn) p.lockOn = null; else acquireLock(p); }
-    p.lockPrev = !!ctl.lock;
-    if (p.lockOn && (!w.flat || !p.lockOn.alive || !liveTanks().includes(p.lockOn) || Math.hypot(p.lockOn.x - p.x, p.lockOn.z - p.z) > 90)) p.lockOn = null;
     const by = p.scope && heldGun(p, p.scope.yaw, p.scope.pitch);
     if (by) p.elev = by.pitch;
-    else if (w.elev) {
-      // A locked sniper tilts itself, and a keyboard can tilt it. A phone does that
-      // through the scope and nowhere else: out of it, the barrel is level.
-      const q = p.lockOn;
-      const want = q ? Math.atan2(q.y - p.y, Math.max(1, Math.hypot(q.x - p.x, q.z - p.z) - CFG.muzzleFwd)) : ctl.elev;
-      if (want != null) p.elev = clamp(want, -CFG.elevMax, CFG.elevMax);
-    }
+    // A keyboard can tilt the sniper. A phone does that through the scope and nowhere
+    // else: out of it, the barrel is level.
+    else if (w.elev && ctl.elev != null) p.elev = clamp(ctl.elev, -CFG.elevMax, CFG.elevMax);
 
     move = ctl.move; way = ctl.way;
     swing(p, ctl.turn, dt);
 
     // No magnetism on artillery either: a lobbed shot is placed exactly.
-    let want = p.lockOn ? leadAngle(p, p.lockOn, w) : ctl.aim == null ? null : w.flat && p.kind !== 'cpu' ? assistAngle(p, ctl.aim) : ctl.aim;
+    let want = ctl.aim == null ? null : w.flat && p.kind !== 'cpu' ? assistAngle(p, ctl.aim) : ctl.aim;
     if (by) {
       p.tr = wrap(by.yaw - p.h);
       p.aligned = true;
     } else if (want != null) {
       const err = wrap(wrap(want - p.h) - p.tr);
-      if (p.kind !== 'cpu' && !p.lockOn) {
+      if (p.kind !== 'cpu') {
         // The dial is the turret: point it and the gun is already there.
         p.tr = wrap(want - p.h);
         p.aligned = true;
       } else {
-        // Bots and the assist lock still sweep - the gun's slew rate is what
-        // makes a bot beatable and what makes a tracked target feel tracked.
+        // Bots still sweep: the gun's slew rate is what makes a bot beatable.
         const rate = w.turret * (ctl.rate == null ? 1 : ctl.rate) * (0.25 + 0.75 * c01(Math.abs(err) / 0.7));
         const step = rate * dt;
         p.tr = wrap(p.tr + clamp(err, -step, step));

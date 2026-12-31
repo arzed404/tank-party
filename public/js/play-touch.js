@@ -248,9 +248,9 @@ const Thumbs = (() => {
   }
   // On the phone that runs the game this is one of its seats.
   localSeats.touch = p => {
-    if (!aims || !p.scope) return { ...drive(p), ...gun(p), lock: false };
+    if (!aims || !p.scope) return { ...drive(p), ...gun(p) };
     p.scope.yaw = Eye.yaw; p.scope.pitch = Eye.pitch;
-    return { ...drive(p), ...gun(p), aim: null, lock: false };
+    return { ...drive(p), ...gun(p), aim: null };
   };
   // And in somebody else's game it is sent: thirty times a second at the most, and
   // once a second at the least, in case the other side has started over since.

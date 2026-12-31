@@ -170,7 +170,7 @@ function updateLabels() {
     p.tagCh.style.opacity = p.charging && !p.dragAim ? 1 : 0;       // a dragged ring has no charge to show
     p.tagChB.style.width = (p.charge * 100).toFixed(0) + '%';
     p.tag.classList.toggle('off', p.kind === 'pad' && !p.connected);
-    const badge = phase === 'ready' && p.ready ? 'READY' : p.next ? pickupOf(p.next).name.toUpperCase() : p.rapid ? `RAPID ×${p.rapid}` : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : p.lockOn ? 'LOCK' : '';
+    const badge = phase === 'ready' && p.ready ? 'READY' : p.next ? pickupOf(p.next).name.toUpperCase() : p.rapid ? `RAPID ×${p.rapid}` : p.carrying != null ? 'FLAG' : p.strike ? 'STRIKE' : p.boostT > 0 ? 'BOOST' : (p.shieldHold || p.shieldT > 0) ? 'SHIELD' : '';
     // Before a round it matters who is ready; after that what the game itself says about them.
     const own = phase !== 'ready' && rule().badge ? rule().badge(p) : null, [text, color] = own || [badge, p.next || p.rapid ? pickupOf(p.next || 'rapid').css : ''];
     if (p.tagBadge.textContent !== text) p.tagBadge.textContent = text;

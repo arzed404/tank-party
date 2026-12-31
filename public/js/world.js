@@ -611,7 +611,7 @@ function scatter(n, minEdge, parts, spread) {
 }
 
 // Does terrain or an obstacle block the straight line between two points?
-// Used by blasts, by the AI and by the assist lock.
+// Used by blasts and by the AI.
 function lineBlocked(x0, y0, z0, x1, y1, z1) {
   const dx = x1 - x0, dz = z1 - z0, L = Math.hypot(dx, dz);
   const steps = Math.min(320, Math.max(4, Math.ceil(L / 0.4)));

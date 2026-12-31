@@ -159,7 +159,7 @@ input:focus{outline:none;border-color:var(--fg)}
 .needle.on::before{background:var(--ok)}
 .dead .zone,.dead #abil{opacity:.35}
 
-/* Repair, calling the air strike, what you are carrying, the scope and the assist lock */
+/* Repair, calling the air strike, what you are carrying and the scope */
 #abil{display:flex;flex-direction:column;gap:7px;justify-content:center;width:80px;flex:none}
 .ab{position:relative;flex:1;max-height:110px;min-height:54px;border:0;border-radius:16px;padding:0;color:var(--fg);
   background:conic-gradient(var(--c) calc(var(--p,0) * 1turn),rgba(255,255,255,.07) 0);touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:800 10px var(--body);letter-spacing:.05em;text-transform:uppercase;isolation:isolate}
@@ -175,9 +175,6 @@ input:focus{outline:none;border-color:var(--fg)}
 @keyframes abpulse{50%{filter:brightness(1.18)}}
 @media (prefers-reduced-motion:reduce){.ab.ready{animation:none}}
 
-#lockBtn{flex:none;height:50px;border-radius:14px;border:2px solid var(--line);background:var(--panel);color:var(--dim);font:800 12px var(--body);letter-spacing:.08em;text-transform:uppercase;touch-action:manipulation;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
-#lockBtn small{font-weight:600;font-size:10px;opacity:.7}
-#lockBtn.on{border-color:var(--hot);color:#10161b;background:var(--hot)}
 /* The way into the sniper's scope, and to the cannon's shoulder. It stays clear of
    the aim dial, where a thumb would keep landing on it. */
 #scopeBtn{flex:1;max-height:84px;min-height:46px;padding:0;border-radius:16px;border:2px solid rgba(142,234,255,.65);background:rgba(142,234,255,.13);color:#8eeaff;
@@ -200,29 +197,24 @@ input:focus{outline:none;border-color:var(--fg)}
   .ab svg{width:18px;height:18px}
   #buff{height:32px}
   #buff small{display:none}
-  #lockBtn{height:38px}
 }
 @media (orientation:landscape) and (max-height:265px){
   #buff{height:24px}
-  #lockBtn{height:30px}
-  #lockBtn small{display:none}
 }
 /* With no room round the dials, their labels would only be printed across them. */
-@media (orientation:landscape) and (max-height:265px),(orientation:portrait) and (max-height:540px){
+@media (orientation:landscape) and (max-height:265px),(orientation:portrait) and (max-height:600px){
   .zone .hint,#aimZone .wname{display:none}
 }
-/* Five of them, with the scope: the same idea, only sooner. */
+/* Four of them, with the scope: the same idea, only sooner. */
 @media (orientation:landscape) and (max-height:430px){
   #abil.scoped{gap:5px}
   #abil.scoped .ab,#abil.scoped #scopeBtn{min-height:40px}
   #abil.scoped svg{width:19px;height:19px}
   #abil.scoped #buff{height:40px}
-  #abil.scoped #lockBtn{height:38px}
 }
 @media (orientation:landscape) and (max-height:330px){
   #abil.scoped #buff{height:24px}
-  #abil.scoped #buff small,#abil.scoped #lockBtn small{display:none}
-  #abil.scoped #lockBtn{height:30px}
+  #abil.scoped #buff small{display:none}
 }
 @media (orientation:landscape) and (max-height:265px){
   #abil.scoped{gap:4px}
@@ -301,7 +293,12 @@ input:focus{outline:none;border-color:var(--fg)}
 #scopeFire.cool{color:rgba(255,255,255,.55);background-image:radial-gradient(circle at 50% 38%,#6b4a44,#43302c 70%)}
 #scopeFire.cool .load{stroke:var(--hot)}
 #scopeFire.held{transform:scale(.95)}
+/* Closer in three steps, for when neither hand has two fingers to spare. */
+#scopeZoom{position:absolute;right:calc(max(30px,env(safe-area-inset-right) + 18px) + 134px);bottom:calc(max(34px,env(safe-area-inset-bottom) + 22px) + 8px);width:54px;height:54px;padding:0;border-radius:50%;border:2px solid rgba(142,234,255,.55);background:rgba(8,12,16,.7);color:#c9f4ff;font:800 15px var(--body);font-variant-numeric:tabular-nums;touch-action:manipulation;z-index:2}
+#scopeZoom:active{transform:scale(.95)}
+#scope.shoulder #scopeZoom{display:none}
 @media (orientation:portrait){
+  #scopeZoom{right:calc(max(30px,env(safe-area-inset-right) + 18px) + 34px);bottom:calc(max(34px,env(safe-area-inset-bottom) + 22px) + 136px)}
   #glass{bottom:36%}
   #scopeStick{top:auto;height:36%;width:56%}
 }
@@ -426,11 +423,9 @@ input:focus{outline:none;border-color:var(--fg)}
   #abil{flex-direction:row;width:auto;height:66px;flex:none;align-items:stretch}
   .ab{max-height:none;flex:1.4}
   #buff{flex:1;height:auto;min-width:92px}
-  #lockBtn{width:96px;height:auto;flex:none}
   #scopeBtn{flex:1.4;max-height:none;min-height:0}
   #abil.scoped{gap:6px}
   #abil.scoped #buff{min-width:74px;padding:0 3px}
-  #abil.scoped #lockBtn{width:64px}
 }
 @media (orientation:portrait) and (max-width:380px){ .bar{gap:6px} #ping{min-width:0;white-space:nowrap} #teamTag:not([hidden])~#ping{display:none} }
 </style>
@@ -482,7 +477,6 @@ input:focus{outline:none;border-color:var(--fg)}
       <div id="buff"><b>&mdash;</b><small>no pickup</small></div>
       <button type="button" id="scopeBtn" hidden aria-label="Aim down the gun">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg><span>Scope</span></button>
-      <button type="button" id="lockBtn">Lock<small>assist</small></button>
     </div>
     <div id="aimZone" class="zone">
       <div class="base">
@@ -521,13 +515,14 @@ input:focus{outline:none;border-color:var(--fg)}
       <path class="mark" d="M-15-15l7 7M15-15l-7 7M-15 15l7-7M15 15l-7-7"/>
     </svg>
     <div id="scopeRead"><b></b><span></span></div>
-    <div id="scopeTip">Pinch to zoom in</div>
+    <div id="scopeTip"></div>
   </div>
   <div id="scopeWait">Opening&hellip;</div>
   <div id="scopeHp"><b></b></div>
-  <div id="scopeStick" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Turn the gun</div></div>
+  <div id="scopeStick" class="zone"><div class="base"></div><div class="knob"></div><div class="hint">Drive</div></div>
   <button type="button" id="scopeFire" aria-label="Fire">
     <svg viewBox="0 0 122 122" aria-hidden="true"><circle class="track" cx="61" cy="61" r="56"/><circle class="load" cx="61" cy="61" r="56" pathLength="1"/></svg>Fire</button>
+  <button type="button" id="scopeZoom" aria-label="Zoom">1&times;</button>
   <button type="button" id="scopeExit">Exit scope</button>
 </section>
 
@@ -546,7 +541,7 @@ input:focus{outline:none;border-color:var(--fg)}
 'use strict';
 // This page's own version. It only joins a game of the same version: BUILD in
 // js/core.js, which is bumped together with this one.
-const PAGE_BUILD = 13;
+const PAGE_BUILD = 14;
 const store = {
   get(k){ try { return localStorage.getItem(k); } catch(e){ return null; } },
   set(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -569,10 +564,10 @@ function giveUpIfLost(){
   return true;
 }
 let state = { phase:'lobby', alive:false, wp:'cannon' };
-const input = { x:0, y:0, ax:0, ay:0, f:0, lock:0 };
+const input = { x:0, y:0, ax:0, ay:0, f:0 };
 let lastSent = '', lastSendAt = 0, sendTimer = 0;
 // Live turret feedback from the big screen: where the gun points right now.
-const live = { tr:0, hull:0, charge:0, ready:1, locked:0, aligned:0, cool:0, tilt:0, at:0 };
+const live = { tr:0, hull:0, charge:0, ready:1, aligned:0, cool:0, tilt:0, at:0 };
 
 // ---------- Networking ----------
 const params = new URLSearchParams(location.search);
@@ -678,7 +673,7 @@ setInterval(() => {
 const raw = s => link.send(s);
 
 function pushInput(force){
-  const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f},${input.lock}`;
+  const s = `i,${input.x},${input.y},${input.ax},${input.ay},${input.f}`;
   const now = performance.now();
   if (!force && s === lastSent) return;
   if (!force && now - lastSendAt < 8) { clearTimeout(sendTimer); sendTimer = setTimeout(() => pushInput(true), 8); return; }
@@ -732,7 +727,7 @@ function onMessage(data){
     live.tr = (+a[1] || 0) / 100; live.hull = (+a[2] || 0) / 100;
     live.charge = (+a[3] || 0) / 100;
     const fl = +a[4] || 0;
-    live.ready = fl & 1; live.locked = fl & 2; live.aligned = fl & 4; live.charging = fl & 8;
+    live.ready = fl & 1; live.aligned = fl & 4; live.charging = fl & 8;
     live.cool = (+a[5] || 0) / 100; live.tilt = (+a[6] || 0) / 1000; live.at = performance.now();
     return;
   }
@@ -876,7 +871,7 @@ function leaveRoom(why){
   Sight.close(); StrikeMap.close();
   state = { phase:'lobby', alive:false, wp:'cannon' };
   seated = lobbyHidden = false;
-  input.x = input.y = input.ax = input.ay = input.f = input.lock = 0;
+  input.x = input.y = input.ax = input.ay = input.f = 0;
   lobbing = null;
   $('#toast').hidden = true;
   $('#pad').hidden = true; $('#join').hidden = false;
@@ -1072,11 +1067,11 @@ document.querySelectorAll('.ab').forEach(b => b.addEventListener('pointerdown', 
   buzz(b.classList.contains('ready') ? 20 : 8);
 }));
 
-// ---------- Fire trigger and assist lock ----------
+// ---------- Fire trigger ----------
 // The trigger lives on the aim dial: push the knob past the dashed circle and the
 // gun goes off, and keeps firing while you hold it out there. Artillery is
 // different: drag its ring to where the shell should land and let go to fire.
-const aimZone = $('#aimZone'), lockBtn = $('#lockBtn');
+const aimZone = $('#aimZone');
 function setFire(on){
   if (on === !!input.f) return;
   input.f = on ? 1 : 0;
@@ -1084,12 +1079,6 @@ function setFire(on){
   buzz(on ? 10 : 18);
   pushInput(true);
 }
-lockBtn.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  input.lock = 1; pushInput(true); buzz(14);
-  setTimeout(() => { input.lock = 0; pushInput(true); }, 90);
-});
-
 // ---------- Sticks ----------
 const R = 62;
 function makeStick(zone, travel, onMove, onEnd, onExtra){
@@ -1217,13 +1206,9 @@ function dials(now){
   wantNeedle.hidden = wantDeg == null;
   if (wantDeg != null) wantNeedle.style.transform = `rotate(${wantDeg.toFixed(1)}deg)`;
   hullNeedle.style.transform = `rotate(${degFor(live.hull).toFixed(1)}deg)`;
-  aimNeedle.classList.toggle('on', !!live.aligned || !!live.locked);
-  lockBtn.classList.toggle('on', !!live.locked);
+  aimNeedle.classList.toggle('on', !!live.aligned);
   const mode = aimMode();
   aimZone.classList.toggle('lob', mode === 'lob');
-  // Artillery is aimed freehand, so it has no lock.
-  const lobber = mode === 'lob';
-  if (lockBtn.hidden !== lobber) lockBtn.hidden = lobber;
 
   // The ring around the aim dial: charge while you hold it out, reload while cooling.
   const w = gunNow(s);
@@ -1241,7 +1226,7 @@ function dials(now){
     : cls === 'cool' ? `${w.name} · reloading` : lobbing ? `${w.name} · ${Math.round(lerp(LOB_REACH[0], LOB_REACH[1], lobbing.frac))} m` : w.name;
   if ($('#fireWeapon').textContent !== wn) $('#fireWeapon').textContent = wn;
   const ht = mode === 'lob' ? (lobbing ? (cls === 'cool' ? 'Let go · it fires once loaded' : 'Let go to fire · centre to cancel') : 'Drag to place · let go to fire')
-      : live.locked ? 'Locked on · push out to fire' : w.leap ? 'Aim · push out to leap' : 'Aim · push out to fire';
+      : w.leap ? 'Aim · push out to leap' : 'Aim · push out to fire';
   if ($('#aimHint').textContent !== ht) $('#aimHint').textContent = ht;
 
   const ab = s.ab;

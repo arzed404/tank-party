@@ -233,9 +233,9 @@ const View = (() => {
       connected: true, screen: null, weapon: 'cannon',
       kills: 0, deaths: 0, wins: 0, caps: 0, shots: 0, hits: 0, waiting: false, own: false,
       x: 0, y: 0, z: 0, h: 0, tr: 0, vx: 0, vz: 0, hp: 1, alive: true, charge: 0, charging: false,
-      cool: 0, shieldT: 0, next: null, carrying: null, lockOn: null, cd: { h: 0, s: 0, o: 0 }, elev: 0, ready: false,
+      cool: 0, shieldT: 0, next: null, carrying: null, cd: { h: 0, s: 0, o: 0 }, elev: 0, ready: false,
       boostT: 0, boostFx: 0, dustT: 0, smokeT: 0, strike: false, scope: null, hold: false, respawnT: 0, mouse: false,
-      input: { x: 0, y: 0, ax: 0, ay: 0, f: false, lock: false }, ai: null, tone: null, lastSync: '',
+      input: { x: 0, y: 0, ax: 0, ay: 0, f: false }, ai: null, tone: null, lastSync: '',
     };
     attachAvatar(p);
     players.push(p);
@@ -361,7 +361,7 @@ const View = (() => {
       const fl = k[6];
       p.alive = !!(fl & 1); p.shieldT = (fl & 2) ? 1 : 0; p.charging = !!(fl & 4);
       p.carrying = (fl & 8) && s.g ? s.g.findIndex(g => g[4] === i) : null;
-      p.waiting = !!(fl & 16); p.group.visible = !!(fl & 32); p.lockOn = (fl & 64) ? p : null;
+      p.waiting = !!(fl & 16); p.group.visible = !!(fl & 32);
       p.charge = k[7]; p.elev = k[8];
       p.cool = k[9]; p.boostT = (fl & 128) ? 1 : 0;
       p.strike = !!(fl & 256); p.scope = (fl & 512) ? p : null; p.laser = !!(fl & 1024);

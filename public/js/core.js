@@ -6,7 +6,7 @@
 // versions cannot be trusted to understand each other, so whichever is behind is
 // turned away and told to reopen. Bump it, here and in PAGE_BUILD in pad.html,
 // with every release that touches the phone page or the messages.
-const BUILD = 13;
+const BUILD = 14;
 
 const $ = s => document.querySelector(s);
 const TAU = Math.PI * 2;
@@ -123,12 +123,11 @@ const CFG = {
   floor: -0.05,              // ground below this is water or a ravine: never driveable
   scopeUp: 26 * Math.PI / 180, scopeDown: 32 * Math.PI / 180,   // how far a barrel tilts while somebody is aiming down it
   steady: 0.055,             // from beside the barrel: it comes to rest on an enemy this close to the crosshair, in radians
-  elevMax: 15 * Math.PI / 180,  // and without it: on the assist lock, or by hand from a keyboard
+  elevMax: 15 * Math.PI / 180,  // and without it: by hand, from a keyboard
   respawn: 3, spawnShield: 2.2, // seconds until a destroyed tank goes back in by itself
   firstSpawn: 12,               // the same for somebody who has only just joined
   maxPlayers: 8,
   flagDrag: 0.85, aimAssist: 0.08,           // radians of magnetism toward a target under the reticle
-  lockCone: 0.6,             // half-angle the assist lock searches in
 };
 
 // FFA colours, then one palette per team so friend and foe read at a glance.
@@ -153,8 +152,8 @@ const BOT_NAMES = ['Rusty', 'Bolt', 'Mako', 'Pike', 'Vega', 'Crank', 'Nomad', 'T
 
 // `guns`: the numbers that pick a gun when two people share the keyboard.
 const KB_SCHEMES = [
-  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], lock: 'ShiftLeft', ab: { h: 'KeyQ' }, call: 'KeyE', mouse: true, raise: 'KeyR', lower: 'KeyF', guns: ['Digit1', 'Digit2', 'Digit3', 'Digit4'] },
-  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], lock: 'ShiftRight', ab: { h: 'Slash' }, call: 'KeyL', mouse: false, raise: 'Quote', lower: 'Semicolon', guns: ['Digit7', 'Digit8', 'Digit9', 'Digit0'] },
+  { label: 'WASD + mouse', up: 'KeyW', down: 'KeyS', left: 'KeyA', right: 'KeyD', fire: ['Space'], ab: { h: 'KeyQ' }, call: 'KeyE', mouse: true, raise: 'KeyR', lower: 'KeyF', guns: ['Digit1', 'Digit2', 'Digit3', 'Digit4'] },
+  { label: 'Arrows + Enter', up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', fire: ['Enter', 'NumpadEnter'], ab: { h: 'Slash' }, call: 'KeyL', mouse: false, raise: 'Quote', lower: 'Semicolon', guns: ['Digit7', 'Digit8', 'Digit9', 'Digit0'] },
 ];
 // What is printed on a key. Keys are known by where they are, so that they are in reach on
 // every keyboard; where the browser can tell, the name is the one on the keyboard at hand.
